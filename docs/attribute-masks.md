@@ -601,3 +601,42 @@ driven by `syncNapeHint()` and appears only for that key/face pair.
 (`bottom_row`: texture row 7 touches the chin). Rows 6–7 therefore paint the
 **back** of the head, not the chin. This is unchanged and still mirrored in the
 atlas; painting on `hair_length.*` is the supported path either way.
+
+## The nape warning was below the fold (2026-11-29)
+
+The nape banner shipped inside the controls sidebar, **after** every control:
+measured `top=1457px` in a 900px viewport. So the one thing meant to stop
+"paint the chin, see nothing" was itself invisible — the user painted on the
+atlas, saw no warning, published, and the mask had zero render effect.
+
+Fixes:
+
+- The banner now lives inside the **viewer pane** as an absolutely positioned
+  overlay (`left/right/bottom: 8px`), so it is on screen without scrolling.
+  Measured after the change: `top=764, bottom=872` in a 900px viewport.
+- `paintFaceCell()` (the 3D-viewer paint path) now refreshes and raises the
+  warning too; previously only the atlas path (`paintTexel`) did, so painting in
+  3D gave no signal at all.
+- `tests/test_mask_editor.py::test_nape_hint_lives_in_the_always_visible_viewer_pane`
+  pins the placement: the element must sit between `<div id="viewer">` and the
+  controls sidebar, and the CSS must be `position: absolute`.
+
+## Test isolation was hiding the hair masks (2026-11-29)
+
+`tests/conftest.py` replaces `attribute_masks.load_masks` with a view that keeps
+only `hood.*`, `headwear.*` and `hood_fit.*`, so shape tests stay stable when the
+user promotes new masks. That filter also applied to the **production-asset
+invariants**, which therefore read an empty dict and passed without checking
+anything:
+
+```
+pytest    -> test_production_asset_has_no_style_owned_nape PASSED  (0.06s)
+direct    -> FAILED: hair_style.bob.L1.head.bottom (8 cells)
+```
+
+A published asset with an 8-cell style nape went through unnoticed.
+
+`conftest.use_real_attribute_masks()` opts a single test out of the filter, and
+the asset invariant calls it (plus asserts hair keys are present, so it can never
+pass vacuously again). Verified by injecting the exact bad payload: the test now
+fails with the offending key.

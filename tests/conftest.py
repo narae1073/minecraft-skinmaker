@@ -16,6 +16,27 @@ from backend import stats as conversion_stats
 _REAL_LOAD_MASKS = AM.load_masks
 _HEAD_PREFIXES = ("hood.", "headwear.", "hood_fit.")
 
+# Set to True by a test that must inspect the real committed asset (e.g. the
+# hair-mask invariants). The default keeps shape tests stable when the user
+# promotes new masks, but that same filter made the hair-mask guards read an
+# empty dict and pass vacuously — a real bug slipped through that way.
+# Tests that do this should call ``use_real_attribute_masks()``.
+_real_asset_requested = False
+
+
+def use_real_attribute_masks():
+    """Let this test see the real production asset instead of the head-only view."""
+    global _real_asset_requested
+    _real_asset_requested = True
+
+
+@pytest.fixture(autouse=True)
+def _reset_real_asset_request():
+    global _real_asset_requested
+    _real_asset_requested = False
+    yield
+    _real_asset_requested = False
+
 
 @pytest.fixture(autouse=True)
 def _disable_rate_limit(monkeypatch):
@@ -28,6 +49,8 @@ def _disable_rate_limit(monkeypatch):
 def _isolate_production_attribute_masks(monkeypatch):
     def _load(path=None):
         masks = _REAL_LOAD_MASKS(path)
+        if _real_asset_requested:
+            return masks
         return {k: v for k, v in masks.items() if k.startswith(_HEAD_PREFIXES)}
 
     monkeypatch.setattr(AM, "load_masks", _load)

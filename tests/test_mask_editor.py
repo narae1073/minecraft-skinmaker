@@ -660,3 +660,26 @@ def test_publish_diff_hides_stub_keys_from_the_preselection(tmp_path, monkeypatc
     r = c.post("/api/publish", json={"keys": ["hood.up"]})
     assert r.status_code == 400
     assert "empty stub" in r.json()["error"]
+
+
+def test_nape_hint_lives_in_the_always_visible_viewer_pane():
+    """The nape warning must not sit below the fold.
+
+    It shipped inside the right-hand sidebar, below every control: measured at
+    top=1457px in a 900px viewport, so nobody ever saw it — exactly the bug it
+    existed to prevent. Keep it inside the viewer section (the middle pane) and
+    positioned as an overlay.
+    """
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+    viewer_at = html.index('<div id="viewer"></div>')
+    hint_at = html.index('id="napeHint"')
+    # The controls sidebar starts after the viewer section.
+    sidebar_at = html.index('<aside class="panel controls">')
+    assert viewer_at < hint_at < sidebar_at, (
+        "napeHint must live in the viewer section, not the controls sidebar"
+    )
+    # And it must be an overlay, not a block that pushes layout down.
+    style = html[html.index(".napeHint {"):html.index(".napeHint {") + 400]
+    assert "position: absolute" in style
