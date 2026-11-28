@@ -544,3 +544,60 @@ Local asset rebuilt from `HEAD` with only the intended 1px `bob` edit
 **Result.** Painting the full nape on any `hair_length.*` reaches **every** style:
 8 styles × 4 lengths → 64/64 cells. With the shipped asset unchanged, the nape
 still matches the unmasked render exactly (no regression).
+
+## Publishing: placeholder keys must not be preselected (2026-11-28)
+
+**Symptom.** `프로덕션에 반영 → 선택 반영` failed with:
+
+```
+refusing to replace a populated mask with an empty stub:
+headwear.beanie, headwear.cap, hood.down, hood.up, hood_fit.shallow
+```
+
+None of those keys had been edited.
+
+**Cause.** `_seed_for` returns `{}` for `hood.*`, `headwear.*`, `hood_fit.*`,
+`beard.*`, `top_garment.*` and ~30 other keys (there is no procedural seed for
+them). `_defaults` then runs `_normalize_key(..., fill_missing=True)`, which pads
+every face with zeros — 34 faces of zeros per untouched key. Those placeholders
+differ from production's real masks, so `diff_masks` reported them as `changed`,
+and the dialog **checked them by default**. The merge guard (added earlier that
+day) then refused, which is why the publish failed instead of wiping the hood.
+
+Note this is unrelated to the default combo being `hoodie` + `hood: up`; that
+only affects which skin the preview shows.
+
+**Fix — two layers:**
+
+1. `mask_publish.stub_keys(draft, production)` classifies placeholder entries.
+   A stub is all-zero **and** pads in faces production never defined, so a
+   deliberate clear (emptying a mask production also defines) is still a real
+   edit. `/api/publish/diff` removes stubs from `diff.changed` and lists them in
+   a new `stubs` field; the dialog leaves them unchecked and badges them
+   `시드 없음`. They stay selectable for an intentional wipe.
+2. The merge guard stays as the backstop.
+
+**Result.** The dialog now preselects only real edits:
+
+```
+before: changed = [hair_style.bob, headwear.beanie, headwear.cap,
+                   hood.down, hood.up, hood_fit.shallow]
+after:  changed = [hair_style.bob]      stubs = 15 (unchecked)
+```
+
+## Painting the nape: which key, and why nothing appeared (2026-11-28)
+
+`head.bottom` is length-owned (see the previous section), so the renderer
+discards a style's copy of that face. Painting it on `hair_style.*` therefore
+looked broken: the atlas drew the cells but the render ignored them. Measured on
+the saved draft — painting 8 nape cells on `hair_style.bob` changed the render by
+**exactly zero** pixels.
+
+The editor now says so: selecting `head.bottom` while a `hair_style.*` key is
+active shows a gold banner and a `hair_length로 전환` button. The banner is
+driven by `syncNapeHint()` and appears only for that key/face pair.
+
+`head.bottom` is also stored in texture rows, and Minecraft flips the bottom face
+(`bottom_row`: texture row 7 touches the chin). Rows 6–7 therefore paint the
+**back** of the head, not the chin. This is unchanged and still mirrored in the
+atlas; painting on `hair_length.*` is the supported path either way.

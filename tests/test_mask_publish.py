@@ -111,3 +111,37 @@ def test_merge_refuses_to_publish_an_empty_stub_over_a_real_mask(tmp_path):
 
     # Nothing was written: the real mask survives.
     assert MP.load_masks_file(asset)["hood.up"] == real
+
+
+def test_is_all_zero_and_is_empty_stub_classify_the_three_cases():
+    """Stub / deliberate clear / real mask must be distinguishable."""
+    filled = {"L1": {"head.front": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    padded_stub = {"L1": {"head.front": [[0] * 8 for _ in range(8)],
+                          "body.front": [[0] * 8 for _ in range(12)]}, "L2": {}}
+    deliberate_clear = {"L1": {"head.front": [[0] * 8 for _ in range(8)]}, "L2": {}}
+
+    assert not MP.is_all_zero(filled)
+    assert MP.is_all_zero(padded_stub)
+    assert MP.is_all_zero(deliberate_clear)
+
+    # A stub pads in faces the reference never had.
+    assert MP.is_empty_stub(padded_stub, filled)
+    # Clearing only the faces production defines is a real edit.
+    assert not MP.is_empty_stub(deliberate_clear, filled)
+    # Without a reference, "entirely empty" is the only signal.
+    assert MP.is_empty_stub(deliberate_clear)
+    assert not MP.is_empty_stub(filled)
+
+
+def test_stub_keys_separates_placeholders_from_real_edits():
+    real = {"L1": {"head.front": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    padded_stub = {"L1": {"head.front": [[0] * 8 for _ in range(8)],
+                          "body.front": [[0] * 8 for _ in range(12)]}, "L2": {}}
+    production = {"hood.up": real, "hair_style.bob": real}
+    draft = {
+        "hood.up": padded_stub,        # placeholder over a real mask
+        "hair_style.bob": {"L1": {"head.front": [[1] * 8 for _ in range(7)] + [[1, 1, 1, 1, 1, 1, 0, 1]]},
+                           "L2": {}},  # a genuine 1-cell edit
+        "beard.full": padded_stub,     # placeholder, not in production at all
+    }
+    assert MP.stub_keys(draft, production) == ["beard.full", "hood.up"]
