@@ -941,3 +941,10 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - draft의 `hood.*`/`headwear.*` 5키는 전부 0으로 비어 있다(에디터가 시드하지 않음). 그대로 반영하면 후드가 지워지므로 선택 publish에서 제외해야 한다.
   - 검증: 반영 후 `scripts/render_photo_sheet.py --asset assets/attribute_masks.json` → production vs draft **최대 채널 차이 0**, 7장 사진 × 3스타일 × 4길이 전부 일치(`out/theme/129-prod-published.png`). 후드/모자 마스크 셀 수 불변(hood.up head.front 8, hood.down L2 head.back 16, headwear.cap head.front 8). 드레이프: long_straight 4/14/30/46, bob 10/10/10/10(수정 반영), no-drape 스타일 4/4/4/4. `pytest -q` → **839 passed in 255.61s**.
   - 백업: `out/mask_editor/backup/attribute_masks.20261128T115746644368Z.json`(반영 직전), `…20261122T130242325251Z.json`(원본 5키).
+
+- 2026-11-28 (턱/목덜미 마스크가 실제로 그려지게, `fix/nape-length-owned`): "에디터에서 턱(head.bottom)에 머리카락을 칠해도 미리보기에 안 나온다"의 진짜 원인 두 개를 고쳤다. **직접 그리지는 않았고, 그릴 수 있게만 만들었다.**
+  - **정정**: 직전 세션에서 "프로덕션에 bob의 0짜리 턱 마스크가 올라가 있다"고 진단했는데 **틀렸다**. 배포 클론과 `HEAD` 모두 8개 스타일 전부 `head.bottom`이 `ABSENT`다. 0은 **로컬 asset이 오염된 결과**였다(105KB → 288KB, 후드/모자 마스크까지 0으로 덮임). 로컬 asset을 `HEAD`에서 재구성하고 의도한 1px bob 수정만 다시 적용했다(`hair_style.bob.L1.head.front[7][6]` 1→0, 전체 diff 1줄).
+  - **버그 1 (렌더)**: 옛 draft에는 `hair_style.bob.head.bottom` 0 그리드가 남아 있었다. style ∩ length를 AND하므로 `0 ∩ anything = 0` → `hair_length.*`에 턱을 다 칠해도 **0/64셀**. 수정: `render._hair_mask_grid`가 `head.bottom`을 length 소유로 보고 style 그리드를 무시(2018 L2 폴백 경로 포함). 이제 낡은 데이터가 길이 편집을 거부하지 못한다.
+  - **버그 2 (발행)**: standalone 에디터는 모든 값을 시드하므로 draft에 손대지 않은 키의 **전부-0 스텁**이 들어 있다. 이게 "changed"로 보이고 publish 다이얼로그에서 기본 체크되어 **후드/모자를 지웠다**. 수정: `mask_publish._is_empty_stub` + `merge_masks` 가 실 마스크를 스텁으로 덮으려 하면 `ValueError`. 스텁 판정은 "비었고 + 프로덕션에 없던 면을 패딩함"이라 의도적 초기화는 여전히 가능. 실제 사고 데이터로 재현해 차단 확인.
+  - **검증**: `hair_length.*`에 턱 8행을 칠하면 8스타일 × 4길이 전부 **64/64셀**. 배포 asset 그대로면 턱은 unmasked 렌더와 **완전히 동일**(회귀 없음). 신규 테스트 `test_stale_style_nape_does_not_block_the_length_nape`(수정 전 0/64로 실패), `test_merge_refuses_to_publish_an_empty_stub_over_a_real_mask`.
+  - draft 정리: `hair_style.bob.L1.head.bottom` 제거(백업 `out/mask_editor/attribute_masks.before-napstub-clean.json`).

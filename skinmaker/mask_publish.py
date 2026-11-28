@@ -40,6 +40,34 @@ def diff_masks(draft: dict, production: dict) -> dict[str, list[str]]:
     }
 
 
+def _is_empty_stub(entry, reference=None) -> bool:
+    """True when a draft entry is a zero-filled placeholder, not a real edit.
+
+    The standalone editor seeds every maskable value, so its draft holds entries
+    for keys the user never touched: all-zero grids for *every* face. Those look
+    "changed" against production and default to checked in the publish dialog,
+    which silently wiped the hood.
+
+    A deliberate clear (the user empties a mask production also defines) is not
+    a stub: it keeps production's face set. A stub is empty *and* pads in faces
+    production never had.
+    """
+    if not isinstance(entry, dict):
+        return True
+    extra_faces = 0
+    for layer, grids in entry.items():
+        if not isinstance(grids, dict):
+            continue
+        known = ((reference or {}).get(layer) or {}) if isinstance(reference, dict) else {}
+        for face, grid in grids.items():
+            for row in grid or ():
+                if any(row):
+                    return False
+            if face not in known:
+                extra_faces += 1
+    return extra_faces > 0
+
+
 def merge_masks(asset_path: str | Path, approval_path: str | Path,
                 draft_path: str | Path, keys: list[str], *,
                 backup_dir: str | Path, approved_by: str = "editor") -> dict:
@@ -61,6 +89,18 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
     previous = {}
     if asset_path.is_file():
         previous = load_masks_file(asset_path)
+
+    # Refuse to overwrite a real mask with an empty stub. The editor seeds every
+    # maskable value, so the draft carries all-zero entries for keys the user
+    # never touched; those look "changed" against production and default to
+    # checked in the publish dialog, which silently wiped the hood.
+    wiped = [key for key in keys
+             if key in previous and not _is_empty_stub(previous[key])
+             and _is_empty_stub(draft[key], previous[key])]
+    if wiped:
+        raise ValueError(
+            "refusing to replace a populated mask with an empty stub: "
+            + ", ".join(sorted(wiped)[:5]))
 
     merged = dict(previous)
     for key in keys:
