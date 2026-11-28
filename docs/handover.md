@@ -956,3 +956,5 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - 검증: `pytest -q` → **847 passed in 253.48s**. JS `node --test` 3파일 19 pass. 라이브 `/api/publish/diff` → `changed=[hair_style.bob]`, `stubs` 15개. 스크린샷 `out/theme/130-nape-hint.png`.
   - draft 정리: `hair_style.bob.head.bottom` 8셀 제거(버려지던 값), bob 엔트리를 배포본과 동기화(1px 수정 유지). 백업 `out/mask_editor/attribute_masks.before-nape-style-clean.json`.
   - 한계: 아틀라스는 여전히 원본 마스크를 그린다(AND 결과·`bottom_row` 반영은 범위에서 제외). 대신 배너로 "여기 칠한 값은 반영 안 됨"을 명시한다.
+  - 배포: 러너 `skinmaker-home`이 **offline**이라 GitHub Actions 배포(run `46151119539`)가 시작 직후 `cancelled`로 실패했다. 릴리스 클론은 이미 `71d434c`였으므로 호스트에서 `./scripts/deploy.sh`로 수동 배포 → 847 passed, 재시작 22:53:23 KST, health 200, `/edit/lib/*` 5개 전부 200. **러너가 offline이면 자동 배포가 조용히 취소된다** — 배포 후 `gh run list`로 conclusion을 확인할 것.
+  - 최종 확인: 프로덕션 에디터 `/api/publish/diff` → `changed=[]`, `stubs=15` (기본 선택 없음). `hair_length.long` 턱 8행을 칠하고 실제 `/api/preview`를 렌더 → **64/64셀**.
