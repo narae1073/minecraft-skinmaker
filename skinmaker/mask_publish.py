@@ -40,7 +40,21 @@ def diff_masks(draft: dict, production: dict) -> dict[str, list[str]]:
     }
 
 
-def _is_empty_stub(entry, reference=None) -> bool:
+def is_all_zero(entry) -> bool:
+    """True when a mask entry paints no cells at all."""
+    if not isinstance(entry, dict):
+        return True
+    for grids in entry.values():
+        if not isinstance(grids, dict):
+            continue
+        for grid in grids.values():
+            for row in grid or ():
+                if any(row):
+                    return False
+    return True
+
+
+def is_empty_stub(entry, reference=None) -> bool:
     """True when a draft entry is a zero-filled placeholder, not a real edit.
 
     The standalone editor seeds every maskable value, so its draft holds entries
@@ -50,22 +64,35 @@ def _is_empty_stub(entry, reference=None) -> bool:
 
     A deliberate clear (the user empties a mask production also defines) is not
     a stub: it keeps production's face set. A stub is empty *and* pads in faces
-    production never had.
+    production never had. Without a reference, "empty" is enough.
     """
+    if not is_all_zero(entry):
+        return False
     if not isinstance(entry, dict):
         return True
-    extra_faces = 0
+    if not isinstance(reference, dict):
+        return True
     for layer, grids in entry.items():
         if not isinstance(grids, dict):
             continue
-        known = ((reference or {}).get(layer) or {}) if isinstance(reference, dict) else {}
-        for face, grid in grids.items():
-            for row in grid or ():
-                if any(row):
-                    return False
+        known = (reference.get(layer) or {}) if isinstance(reference.get(layer), dict) else {}
+        for face in grids:
             if face not in known:
-                extra_faces += 1
-    return extra_faces > 0
+                return True
+    return False
+
+
+def stub_keys(draft: dict, production: dict) -> list[str]:
+    """Keys whose draft entry is a placeholder rather than a real edit.
+
+    A key absent from production is a stub only when it is entirely empty, since
+    there is no reference to tell a deliberate blank from an untouched seed.
+    """
+    out = []
+    for name, entry in draft.items():
+        if is_empty_stub(entry, production.get(name)):
+            out.append(name)
+    return sorted(out)
 
 
 def merge_masks(asset_path: str | Path, approval_path: str | Path,
@@ -95,8 +122,8 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
     # never touched; those look "changed" against production and default to
     # checked in the publish dialog, which silently wiped the hood.
     wiped = [key for key in keys
-             if key in previous and not _is_empty_stub(previous[key])
-             and _is_empty_stub(draft[key], previous[key])]
+             if key in previous and not is_empty_stub(previous[key])
+             and is_empty_stub(draft[key], previous[key])]
     if wiped:
         raise ValueError(
             "refusing to replace a populated mask with an empty stub: "

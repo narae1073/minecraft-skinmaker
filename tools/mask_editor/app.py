@@ -374,11 +374,17 @@ def publish_diff():
     except (OSError, ValueError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     diff = MP.diff_masks(draft_masks, prod_masks)
+    # Placeholder entries (the editor seeds every maskable value, so untouched
+    # keys are all-zero) must not be preselected: merging one over a real mask
+    # erases it. Keep them listed so they can still be chosen deliberately.
+    stubs = MP.stub_keys(draft_masks, prod_masks)
+    stub_set = set(stubs)
+    diff["changed"] = [k for k in diff["changed"] if k not in stub_set]
     return JSONResponse({
         "draft": str(draft), "asset": str(MASK_ASSET),
         "draft_keys": len(draft_masks), "prod_keys": len(prod_masks),
         "counts": {key: len(value) for key, value in diff.items()},
-        "diff": diff,
+        "diff": diff, "stubs": stubs,
     }, headers={"Cache-Control": "no-store"})
 
 

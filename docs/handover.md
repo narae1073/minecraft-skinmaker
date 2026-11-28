@@ -948,3 +948,11 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - **버그 2 (발행)**: standalone 에디터는 모든 값을 시드하므로 draft에 손대지 않은 키의 **전부-0 스텁**이 들어 있다. 이게 "changed"로 보이고 publish 다이얼로그에서 기본 체크되어 **후드/모자를 지웠다**. 수정: `mask_publish._is_empty_stub` + `merge_masks` 가 실 마스크를 스텁으로 덮으려 하면 `ValueError`. 스텁 판정은 "비었고 + 프로덕션에 없던 면을 패딩함"이라 의도적 초기화는 여전히 가능. 실제 사고 데이터로 재현해 차단 확인.
   - **검증**: `hair_length.*`에 턱 8행을 칠하면 8스타일 × 4길이 전부 **64/64셀**. 배포 asset 그대로면 턱은 unmasked 렌더와 **완전히 동일**(회귀 없음). 신규 테스트 `test_stale_style_nape_does_not_block_the_length_nape`(수정 전 0/64로 실패), `test_merge_refuses_to_publish_an_empty_stub_over_a_real_mask`.
   - draft 정리: `hair_style.bob.L1.head.bottom` 제거(백업 `out/mask_editor/attribute_masks.before-napstub-clean.json`).
+
+- 2026-11-28 (프로덕션 반영 다이얼로그 + 턱 안내, `fix/publish-stub-dialog`): "턱에 칠해도 3D/아틀라스에 안 보이고, 반영하면 스텁 오류" 두 증상을 고쳤다.
+  - **반영 실패 원인**: `_seed_for`가 `hood.*`/`headwear.*`/`hood_fit.*`/`beard.*`/`top_garment.*` 등 40여 키에 `{}`를 돌려주고, `_defaults`의 `_normalize_key(fill_missing=True)`가 34개 면을 전부 0으로 패딩한다. 이 자리표시자가 프로덕션 실마스크와 달라 "changed"로 잡히고 다이얼로그가 **기본 체크**했다. 어제 넣은 merge 가드가 이를 거부해 발행이 실패한 것 — 즉 가드는 정상, 선택 UI가 문제였다. **기본 콤보가 후드티인 것과는 무관**.
+  - 수정: `mask_publish.stub_keys`/`is_empty_stub`(공개) 추가. 스텁 = 전부 0 **이면서** 프로덕션이 정의하지 않은 면을 패딩한 것 → 의도적 초기화는 실제 편집으로 유지. `/api/publish/diff`가 스텁을 `diff.changed`에서 빼고 `stubs`로 분리, 다이얼로그는 체크 해제 + `시드 없음` 배지(의도적 삭제는 여전히 선택 가능). merge 가드는 백스톱으로 유지.
+  - **턱 안내**: `head.bottom`은 length 소유라 style 사본은 렌더가 버린다. 저장된 draft에서 `hair_style.bob`에 8셀을 칠해도 렌더 차이 **0픽셀**이었다(아틀라스만 거짓 표시). 이제 `hair_style.*` + `head.bottom` 선택 시 금색 배너 + `hair_length로 전환` 버튼(`syncNapeHint`). QA로 4가지 상태 검증(style+nape 표시 / length+nape 숨김 / style+다른면 숨김 / 버튼 클릭 시 hair_length로 이동).
+  - 검증: `pytest -q` → **847 passed in 253.48s**. JS `node --test` 3파일 19 pass. 라이브 `/api/publish/diff` → `changed=[hair_style.bob]`, `stubs` 15개. 스크린샷 `out/theme/130-nape-hint.png`.
+  - draft 정리: `hair_style.bob.head.bottom` 8셀 제거(버려지던 값), bob 엔트리를 배포본과 동기화(1px 수정 유지). 백업 `out/mask_editor/attribute_masks.before-nape-style-clean.json`.
+  - 한계: 아틀라스는 여전히 원본 마스크를 그린다(AND 결과·`bottom_row` 반영은 범위에서 제외). 대신 배너로 "여기 칠한 값은 반영 안 됨"을 명시한다.

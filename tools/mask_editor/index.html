@@ -435,6 +435,12 @@ select {
 
 #comboWarn { color: var(--mc-gold); min-height: 16px; font-size: 16px; }
 .status { color: var(--mc-ink-faint); font-size: 16px; min-height: 18px; margin-top: 8px; }
+.napeHint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px;
+  padding: 8px 10px; font-size: 15px; color: var(--mc-ink);
+  background: color-mix(in srgb, var(--mc-gold) 16%, transparent);
+  border: 2px solid var(--mc-gold); }
+.napeHint[hidden] { display: none; }
+.napeHint button { font-size: 14px; padding: 4px 8px; }
 .meta { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 .skin {
   width: 96px;
@@ -529,6 +535,9 @@ input:focus-visible {
 .publishTag { color: var(--mc-ink-faint); font-size: 12px; }
 .publishTag.add { color: var(--mc-emerald); }
 .publishTag.change { color: var(--mc-gold); }
+.publishTag.stub { color: var(--mc-red, #d9634f); }
+.publishRow.stub { opacity: 0.75; }
+.publishRow.stub code { text-decoration: line-through; }
 .publishActions { display: flex; gap: 8px; justify-content: flex-end; }
 .publishStatus { min-height: 18px; margin: 8px 0 0; color: var(--mc-gold); font-size: 14px; }
 
@@ -698,6 +707,10 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <p class="hint saveHint">저장 = 마스크만 저장 · 스킨 만들기 = PNG 생성 (변경 후 4초 뒤 자동 저장)</p>
     </div>
     <div class="status" id="status">불러오는 중…</div>
+    <div class="napeHint" id="napeHint" hidden>
+      <span id="napeHintText"></span>
+      <button type="button" id="napeSwitchBtn">hair_length로 전환</button>
+    </div>
     <div class="meta"><img id="skin" class="skin" alt="64x64 skin" /><span class="hint">L1은 어두운 원단, L2는 밝은 원단으로 합성된다.</span></div>
   </aside>
 </main>

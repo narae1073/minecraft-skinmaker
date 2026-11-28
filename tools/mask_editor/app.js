@@ -342,6 +342,35 @@ function updateStatus() {
   }
   const notice = state.notice ? ` · ${state.notice}` : '';
   cell.textContent = `${maskName()} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px (우클릭·Shift = 지우개) · model=${state.model}${notice}`;
+  syncNapeHint();
+}
+
+// The nape (head.bottom) is owned by hair_length: the renderer ignores a style's
+// copy of that face, so anything painted on hair_style.*.head.bottom is silently
+// discarded. Say so instead of letting the atlas show a mask that never renders.
+function syncNapeHint() {
+  const box = $('#napeHint');
+  if (!box) return;
+  const text = $('#napeHintText');
+  const btn = $('#napeSwitchBtn');
+  const onNape = state.face === 'head.bottom';
+  const onStyle = String(state.key || '').startsWith('hair_style');
+  const show = onNape && onStyle;
+  box.hidden = !show;
+  if (!show) return;
+  if (text) {
+    text.textContent = '턱(head.bottom)은 hair_length가 결정해요. '
+      + '여기 hair_style에 칠한 값은 렌더에 반영되지 않아요.';
+  }
+  if (btn) {
+    // hair_style and hair_length share only `short`, so don't require the same
+    // value: swap key and let setKey pick a valid length for this key.
+    btn.hidden = false;
+    btn.onclick = () => {
+      setKey('hair_length');
+      updateStatus();
+    };
+  }
 }
 
 // ---- history ---------------------------------------------------------------
@@ -466,11 +495,25 @@ function paintTexel(U, V, value) {
   if (!box) return false;
   state.layer = box.layer;
   state.face = box.face;
+  // Sync first: the warning depends on which face is selected, and the user may
+  // change key/value before touching the box.
+  syncNapeHint();
   let changed = false;
   for (const [u, v] of brushCells(U - box.x, V - box.y, state.brush, box.w, box.h)) {
     changed = setLocal(box, u, v, value) || changed;
   }
+  if (changed) noteNapePaint();
   return changed;
+}
+
+// Painting the nape on a style key looks like it works (the atlas draws it) but
+// the renderer discards it, so say so once per stroke instead of letting the
+// user publish a mask that never renders.
+function noteNapePaint() {
+  if (state.face !== 'head.bottom') return;
+  if (!String(state.key || '').startsWith('hair_style')) return;
+  state.notice = '턱은 hair_length 소유 — 여기 칠한 값은 렌더에 반영 안 됨';
+  syncNapeHint();
 }
 
 // 3D hits are face-local already.
@@ -678,6 +721,7 @@ function setKey(k) {
   scheduleDraw(); overlayPreview();
   if (!JOB) schedulePreview();
   updateStatus();
+  syncNapeHint();
 }
 
 function setValue(v) {
@@ -691,6 +735,7 @@ function setValue(v) {
   syncTabs(); scheduleDraw(); overlayPreview();
   if (!JOB) schedulePreview();
   updateStatus();
+  syncNapeHint();
 }
 
 function setMode(m) {
@@ -1440,9 +1485,10 @@ function initPublish() {
 
 function publishDialog(payload) {
   const diff = payload.diff || {};
+  const stubs = new Set(payload.stubs || []);
   const added = diff.added || [];
   const changed = diff.changed || [];
-  const candidates = [...new Set([...changed, ...added])].sort();
+  const candidates = [...new Set([...changed, ...added, ...stubs])].sort();
   const overlay = document.createElement('div');
   overlay.className = 'publishOverlay';
   const panel = document.createElement('div');
@@ -1456,25 +1502,31 @@ function publishDialog(payload) {
   title.textContent = '프로덕션에 반영';
   const summary = document.createElement('p');
   summary.className = 'publishSummary';
-  summary.textContent = `초안 키 ${payload.draft_keys ?? '?'} · 프로덕션 키 ${payload.prod_keys ?? '?'} · 변경 ${changed.length} · 새 키 ${added.length}`;
+  summary.textContent = `초안 키 ${payload.draft_keys ?? '?'} · 프로덕션 키 ${payload.prod_keys ?? '?'}`
+    + ` · 변경 ${changed.length} · 새 키 ${added.length}`
+    + (stubs.size ? ` · 시드 없음 ${stubs.size}` : '');
   const notice = document.createElement('p');
   notice.className = 'publishNotice';
-  notice.textContent = '변경된 키만 기본 선택됩니다. 새 키는 직접 선택해야 하며, 반영 후 커밋/PR/배포가 필요합니다.';
+  notice.textContent = '변경된 키만 기본 선택됩니다. 새 키는 직접 선택해야 하며, 반영 후 커밋/PR/배포가 필요합니다.'
+    + (stubs.size ? ' "시드 없음" 키는 에디터가 한 번도 시드하지 않은 빈 마스크예요 — 그대로 반영하면 기존 마스크가 지워집니다.' : '');
   const list = document.createElement('div');
   list.className = 'publishList';
 
   for (const key of candidates) {
+    const isStub = stubs.has(key);
     const row = document.createElement('label');
-    row.className = 'publishRow';
+    row.className = isStub ? 'publishRow stub' : 'publishRow';
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.value = key;
-    box.checked = changed.includes(key);
+    // A stub is never preselected: merging an all-zero placeholder over a real
+    // mask erases it (that is how the hood got wiped).
+    box.checked = !isStub && changed.includes(key);
     const code = document.createElement('code');
     code.textContent = key;
     const tag = document.createElement('span');
-    tag.className = `publishTag ${added.includes(key) ? 'add' : 'change'}`;
-    tag.textContent = added.includes(key) ? '새 키' : '변경';
+    tag.className = `publishTag ${isStub ? 'stub' : added.includes(key) ? 'add' : 'change'}`;
+    tag.textContent = isStub ? '시드 없음' : added.includes(key) ? '새 키' : '변경';
     row.append(box, code, tag);
     list.append(row);
   }

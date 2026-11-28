@@ -621,3 +621,42 @@ def test_publish_is_opt_in_diffs_and_merges_selected_keys(tmp_path, monkeypatch)
     assert record["sha256"] == body["sha256"]
     assert Path(body["backup"]).is_file()
     assert c.post("/api/publish", json={"keys": ["nope.x"]}).status_code == 400
+
+
+def test_publish_diff_hides_stub_keys_from_the_preselection(tmp_path, monkeypatch):
+    """An untouched (all-zero) draft key must not be preselected for publishing.
+
+    The standalone editor seeds every maskable value, so hood.* / headwear.* sit
+    in the draft as all-zero placeholders. They compare as "changed" against the
+    real production masks and were checked by default, which wiped the hood.
+    """
+    import json
+    asset = tmp_path / "asset.json"
+    approval = tmp_path / "approval.json"
+    real = {"L1": {"head.front": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    stub = {"L1": {"head.front": [[0] * 8 for _ in range(8)],
+                   "body.front": [[0] * 8 for _ in range(12)]}, "L2": {}}
+    edited = {"L1": {"head.front": [[1] * 8 for _ in range(7)] + [[1, 1, 1, 1, 1, 1, 0, 1]]},
+              "L2": {}}
+    asset.write_text(json.dumps({"version": 1, "masks": {"hood.up": real, "hair_style.bob": real}}),
+                     encoding="utf-8")
+    draft = tmp_path / "attribute_masks.json"
+    draft.write_text(json.dumps({"version": 1, "masks": {
+        "hood.up": stub, "hair_style.bob": edited, "beard.full": stub,
+    }}), encoding="utf-8")
+    monkeypatch.setattr(mod, "MASK_ASSET", asset)
+    monkeypatch.setattr(mod, "MASK_APPROVAL", approval)
+    monkeypatch.setenv(mod.PUBLISH_ENV, "1")
+    c = TestClient(mod.app)
+
+    payload = c.get("/api/publish/diff").json()
+    # The real edit stays preselectable; the placeholders are pulled out.
+    assert payload["diff"]["changed"] == ["hair_style.bob"]
+    assert payload["stubs"] == ["beard.full", "hood.up"]
+    # They are still offered, so a deliberate clear remains possible.
+    assert "beard.full" in payload["diff"]["added"]
+
+    # And the merge guard still refuses one if it is chosen anyway.
+    r = c.post("/api/publish", json={"keys": ["hood.up"]})
+    assert r.status_code == 400
+    assert "empty stub" in r.json()["error"]
