@@ -265,10 +265,18 @@ def test_every_style_inherits_the_length_nape():
 
 
 def test_production_asset_has_no_style_owned_nape():
-    """The committed asset must follow the same split as the seeds."""
+    """The committed asset must follow the same split as the seeds.
+
+    Reads the *real* asset: conftest hides non-head keys by default, which made
+    this assertion vacuous (it passed on an empty dict while the published asset
+    carried an 8-cell style nape).
+    """
+    from conftest import use_real_attribute_masks
     from skinmaker import attribute_masks as AM
 
+    use_real_attribute_masks()
     asset = AM.load_masks()
+    assert any(k.startswith("hair_") for k in asset), "hair masks missing from the asset"
     offenders = []
     for name, entry in asset.items():
         if not name.startswith("hair_style."):
@@ -278,8 +286,8 @@ def test_production_asset_has_no_style_owned_nape():
                 cells = sum(map(sum, (entry[layer] or {})["head.bottom"]))
                 offenders.append(f"{name}.{layer}.head.bottom ({cells} cells)")
     assert not offenders, (
-        "style masks must not constrain the nape — an all-zero grid there blocks "
-        f"hair on the chin for every length: {offenders}"
+        "style masks must not constrain the nape — the renderer ignores the face, "
+        f"so publishing it changes nothing: {offenders}"
     )
 
 

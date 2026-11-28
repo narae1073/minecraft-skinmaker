@@ -435,10 +435,11 @@ select {
 
 #comboWarn { color: var(--mc-gold); min-height: 16px; font-size: 16px; }
 .status { color: var(--mc-ink-faint); font-size: 16px; min-height: 18px; margin-top: 8px; }
-.napeHint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px;
+.napeHint { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 8px 10px; font-size: 15px; color: var(--mc-ink);
-  background: color-mix(in srgb, var(--mc-gold) 16%, transparent);
-  border: 2px solid var(--mc-gold); }
+  background: color-mix(in srgb, var(--mc-gold) 92%, black);
+  border: 2px solid var(--mc-gold); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 .napeHint[hidden] { display: none; }
 .napeHint button { font-size: 14px; padding: 4px 8px; }
 .meta { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
@@ -676,6 +677,10 @@ body:not([data-job]) #valueTabs { display: none !important; }
   <section class="panel editor">
     <div id="viewer"></div>
     <div class="viewerHint">좌클릭 칠하기 · 우클릭 회전 · 휠 줌</div>
+    <div class="napeHint" id="napeHint" hidden>
+      <span id="napeHintText"></span>
+      <button type="button" id="napeSwitchBtn">hair_length로 전환</button>
+    </div>
   </section>
   <aside class="panel controls">
     <div class="sectionTitle" id="comboTitle">조합 미리보기 (16 keys)</div>
@@ -707,10 +712,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <p class="hint saveHint">저장 = 마스크만 저장 · 스킨 만들기 = PNG 생성 (변경 후 4초 뒤 자동 저장)</p>
     </div>
     <div class="status" id="status">불러오는 중…</div>
-    <div class="napeHint" id="napeHint" hidden>
-      <span id="napeHintText"></span>
-      <button type="button" id="napeSwitchBtn">hair_length로 전환</button>
-    </div>
     <div class="meta"><img id="skin" class="skin" alt="64x64 skin" /><span class="hint">L1은 어두운 원단, L2는 밝은 원단으로 합성된다.</span></div>
   </aside>
 </main>

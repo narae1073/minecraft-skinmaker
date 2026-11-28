@@ -958,3 +958,10 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - 한계: 아틀라스는 여전히 원본 마스크를 그린다(AND 결과·`bottom_row` 반영은 범위에서 제외). 대신 배너로 "여기 칠한 값은 반영 안 됨"을 명시한다.
   - 배포: 러너 `skinmaker-home`이 **offline**이라 GitHub Actions 배포(run `46151119539`)가 시작 직후 `cancelled`로 실패했다. 릴리스 클론은 이미 `71d434c`였으므로 호스트에서 `./scripts/deploy.sh`로 수동 배포 → 847 passed, 재시작 22:53:23 KST, health 200, `/edit/lib/*` 5개 전부 200. **러너가 offline이면 자동 배포가 조용히 취소된다** — 배포 후 `gh run list`로 conclusion을 확인할 것.
   - 최종 확인: 프로덕션 에디터 `/api/publish/diff` → `changed=[]`, `stubs=15` (기본 선택 없음). `hair_length.long` 턱 8행을 칠하고 실제 `/api/preview`를 렌더 → **64/64셀**.
+
+- 2026-11-29 (턱 배너 가시성 + 테스트 격리 버그, `fix/nape-banner-visible`): 사용자가 아틀라스에서 턱을 칠해 `프로덕션에 반영`까지 했지만 렌더 효과가 0이었다. **내 진단이 틀렸고 사용자 말이 맞았다 — 3D에서 칠한 게 아니라 아틀라스에서 칠했는데 배너를 못 본 것.**
+  - **원인 1 (가시성)**: 배너가 사이드바 맨 아래(`top=1457px`, 뷰포트 900px)라 **화면 밖**이었다. 경고를 만들고 경고를 못 보게 만든 셈. 수정: 뷰어 패널 안 절대배치 오버레이로 이동 → `top=764, bottom=872`(900px 뷰포트), 스크롤 없이 보임. `paintFaceCell`(3D 경로)에도 `noteNapePaint`/`syncNapeHint` 추가(아틀라스 경로만 커버돼 있었음). 배치 회귀 테스트 추가.
+  - **원인 2 (테스트 무력화)**: `tests/conftest.py`의 autouse fixture가 `load_masks`를 hood/headwear/hood_fit만 남기도록 감싼다. 그래서 `test_production_asset_has_no_style_owned_nape`가 **빈 dict를 검사하고 통과**했다(pytest PASSED / 직접 호출 FAILED). 어제 "가드 추가"가 실제로 작동하지 않았던 이유. 수정: `conftest.use_real_attribute_masks()` opt-out 추가, 해당 테스트가 호출 + hair 키 존재를 assert(공허 통과 방지). 나쁜 payload를 주입해 실제로 실패하는 것 확인.
+  - **자산 정리**: 발행된 `hair_style.bob` 턱 8셀은 렌더 효과 0(24/64 → 24/64 동일)이라 폐기하고, 같은 발행에 되돌아갔던 1px bob 수정(`head.front[7][6]=0`)을 복구했다. `git checkout -- assets/` 로 HEAD 상태 복원(HEAD가 이미 올바름). draft도 재동기화(백업 `out/mask_editor/attribute_masks.before-resync2.json`).
+  - 검증: `pytest -q` → **848 passed in 212.46s**. 브라우저 QA(1440×900): 배너 `onScreen: true`, 콘솔 에러 0, 전환 버튼 동작. `/api/publish/diff` → `changed=[]`, `stubs=15`.
+  - 교훈: **경고 UI는 뷰포트 안에 있어야 한다.** 스크린샷을 큰 뷰포트로 찍고 스크롤해서 확인한 것이 착시였다 — 실제 사용 뷰포트(900px)로 측정해야 했다.

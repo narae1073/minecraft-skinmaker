@@ -522,10 +522,12 @@ function paintFaceCell(face, layer, u, v, value) {
   if (!box) return false;
   state.layer = layer;
   state.face = face;
+  syncNapeHint();
   let changed = false;
   for (const [cu, cv] of brushCells(u, v, state.brush, box.w, box.h)) {
     changed = setLocal(box, cu, cv, value) || changed;
   }
+  if (changed) noteNapePaint();
   return changed;
 }
 
