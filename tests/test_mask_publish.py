@@ -85,3 +85,29 @@ def test_selection_errors_do_not_touch_the_asset(tmp_path):
         MP.merge_masks(asset, approval, draft, ["hood.up", "hood.up"], backup_dir=tmp_path / "backup")
     assert asset.read_bytes() == before
     assert not approval.exists()
+
+
+def test_merge_refuses_to_publish_an_empty_stub_over_a_real_mask(tmp_path):
+    """An all-zero draft entry must not erase a populated production mask.
+
+    The standalone editor seeds every maskable value, so its draft holds stub
+    entries for keys it never touched (all 34 faces of zeros). Those stubs show
+    up as "changed" against production and are checked by default in the publish
+    dialog, which silently wiped the hood and headwear masks.
+    """
+    asset = tmp_path / "asset.json"
+    approval = tmp_path / "approval.json"
+    draft = tmp_path / "draft.json"
+    real = {"L1": {"head.front": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    # What the standalone draft actually stores for an untouched key: zeros for
+    # every face of the body, not just the faces production defines.
+    blank = {"L1": {"head.front": [[0] * 8 for _ in range(8)],
+                    "body.front": [[0] * 8 for _ in range(12)]}, "L2": {}}
+    asset.write_text(json.dumps({"version": 1, "masks": {"hood.up": real}}), encoding="utf-8")
+    draft.write_text(json.dumps({"version": 1, "masks": {"hood.up": blank, "hair_style.bob": real}}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="hood.up"):
+        MP.merge_masks(asset, approval, draft, ["hood.up"], backup_dir=tmp_path / "bak")
+
+    # Nothing was written: the real mask survives.
+    assert MP.load_masks_file(asset)["hood.up"] == real

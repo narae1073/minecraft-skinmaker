@@ -1117,11 +1117,19 @@ def _combine_mask_grids(a, b):
 def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str = "head"):
     style = attrs.get("hair_style") or "short"
     length = attrs.get("hair_length") or "short"
-    style_grid = AM.get_mask(masks, "hair_style", style, layer, part, face)
+    # The nape is a length feature: hair_length.* owns how far the hair reaches
+    # under the chin. Stale data (old drafts, and assets published from them) may
+    # still carry an all-zero head.bottom on a style, and ANDing that would make
+    # 0 ∩ anything = 0 — painting the nape on the length would silently do
+    # nothing. So a style never constrains this one face.
+    length_owned_face = part == "head" and face == "bottom"
+    style_grid = None if length_owned_face else AM.get_mask(
+        masks, "hair_style", style, layer, part, face)
     length_grid = AM.get_mask(masks, "hair_length", length, layer, part, face)
     grid = _combine_mask_grids(style_grid, length_grid)
     if grid is None and layer == "L2":
-        style_grid = AM.get_mask(masks, "hair_style", style, "L1", part, face)
+        style_grid = None if length_owned_face else AM.get_mask(
+            masks, "hair_style", style, "L1", part, face)
         length_grid = AM.get_mask(masks, "hair_length", length, "L1", part, face)
         grid = _combine_mask_grids(style_grid, length_grid)
     return grid

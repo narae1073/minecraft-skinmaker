@@ -467,3 +467,80 @@ curl -X POST -H "X-Editor-Token: $TOKEN" -H 'Content-Type: application/json' \
   -d '{"keys":["hair_style.short",...,"hair_length.very_long"]}' \
   http://127.0.0.1:8765/api/publish
 ```
+
+## The nape (`head.bottom`) belongs to hair_length (2026-11-28)
+
+> **Correction:** the cause paragraph below was wrong — see "Nape: corrected
+> diagnosis and the real fix" at the end of this file. Production never carried
+> the all-zero `bob` nape; that zero came from a polluted local asset. The design
+> conclusion (nape is length-owned) still holds, and the guard that enforces it
+> is real.
+
+**Symptom.** Painting the chin/nape in the editor did nothing in the preview.
+
+**Cause.** `apply_head_masks` does `AND(hair_style.X.head.bottom, hair_length.Y.head.bottom)`.
+`hair_style.bob` had been published with an **all-zero** `head.bottom`, which is
+an explicit "no hair here" constraint: `0 ∩ anything = 0`. Every other style had
+no `head.bottom` at all (no constraint) and therefore inherited the length's
+nape normally.
+
+That zero came from an old draft: `bob` was edited and published before the
+style/length split, and the split only removed `head.bottom` from freshly
+generated seeds. (In fact production was clean; the zero lived in the local
+draft and asset. The renderer fix below makes it impossible regardless.)
+
+**Fix.** Remove `head.bottom` from every `hair_style.*` entry, and make the
+renderer ignore any style copy that survives stale data. With that, the
+`hair_length.*` mask is the single owner of the nape:
+
+| mask | nape cells (seed) |
+|---|---|
+| `hair_style.*` | none — never constrains the nape |
+| `hair_length.short` | 1 row |
+| `hair_length.medium` | 2 rows |
+| `hair_length.long` | 3 rows |
+| `hair_length.very_long` | 4 rows |
+
+**What this enables.** Painting `head.bottom` on any `hair_length.*` mask reaches
+**every** style at that length. Verified: setting the full 8 rows on each length
+gives 64/64 nape cells for all 8 styles × 4 lengths.
+
+**Guard.** `tests/test_attribute_masks.py` now fails if any style mask (seed or
+committed asset) contains `head.bottom`, and asserts that a length's nape reaches
+every style.
+
+Note: the mask key must match the attributes' length (`hair_length.medium` only
+applies when `hair_length=medium`), so a mask painted on one length does not
+affect the others by design.
+
+## Nape: corrected diagnosis and the real fix (2026-11-28)
+
+The earlier note above was **wrong about production**. It claimed the published
+asset carried an all-zero `hair_style.bob.head.bottom`. It did not: the deployed
+release clone and `HEAD` both have that face `ABSENT` for all 8 styles. The
+zeroes were an artifact of a **polluted local asset**, which had been rewritten
+by a publish that merged all-zero draft stubs over the real hood/headwear masks
+(105 KB → 288 KB, hood wiped).
+
+Two independent bugs were behind the "can't paint the chin" report:
+
+1. **Stale style nape vetoes the length nape.** Old drafts still carry
+   `hair_style.bob.head.bottom` as an all-zero grid. Style ∩ length is ANDed, so
+   `0 ∩ anything = 0`: painting the whole nape on `hair_length.*` produced 0/64
+   cells. The renderer now treats `head.bottom` as length-owned and ignores the
+   style's copy (`_hair_mask_grid`), so stale data cannot veto a length edit.
+   Fresh seeds already omit the face, so this only matters for old saves.
+
+2. **Publishing all-zero stubs wipes real masks.** The standalone editor seeds
+   every maskable value, so the draft holds all-zero entries for keys nobody
+   touched. They read as "changed" and are checked by default in the publish
+   dialog. `mask_publish.merge_masks` now raises instead of replacing a populated
+   mask with a stub — a stub being empty *and* padding in faces production never
+   defined, so a deliberate clear still works.
+
+Local asset rebuilt from `HEAD` with only the intended 1px `bob` edit
+(`L1.head.front` row 7 → `11000001`); all hood/headwear cell counts restored.
+
+**Result.** Painting the full nape on any `hair_length.*` reaches **every** style:
+8 styles × 4 lengths → 64/64 cells. With the shipped asset unchanged, the nape
+still matches the unmasked render exactly (no regression).

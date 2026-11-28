@@ -208,3 +208,113 @@ def test_hair_masks_reproduce_the_procedural_coverage():
             if bare != masked:
                 bad.append(f"{style}+{length}: -{len(bare - masked)} +{len(masked - bare)}")
     assert not bad, f"hair masks changed the hair footprint: {bad}"
+
+
+def test_hair_style_never_owns_the_bottom_face():
+    """The nape (`head.bottom`) is a length feature, so no style may clip it.
+
+    A style mask that stores an all-zero `head.bottom` permanently forbids the
+    nape: style ∩ length is ANDed, so 0 ∩ length = 0 no matter what the user
+    paints on hair_length.*. That is what happened to `bob` (a 0-filled bottom
+    from an old draft was published), while every other style simply omits the
+    face and therefore inherits the length's nape.
+    """
+    seeds = _hair_seeds()
+    offenders = []
+    for name, entry in seeds.items():
+        if not name.startswith("hair_style."):
+            continue
+        for layer in ("L1", "L2"):
+            if "head.bottom" in (entry.get(layer) or {}):
+                offenders.append(f"{name}.{layer}.head.bottom")
+    assert not offenders, f"style masks must not constrain the nape: {offenders}"
+
+
+def test_every_style_inherits_the_length_nape():
+    """Whatever the length paints on head.bottom must reach every style."""
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+    from skinmaker.canvas import rgba, shade
+
+    base = {
+        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+    }
+    observed = Q._observed()
+    seeds = _hair_seeds()
+    # A nape mask that covers the whole bottom face, applied as a length would.
+    full = {"L1": {"head.bottom": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    hair = {k: v for k, v in seeds.items() if k.startswith("hair_style.")}
+    # Key the nape mask to the same length the attributes use.
+    hair["hair_length.long"] = full
+
+    ref = shade(rgba(observed.hair.hex), R.FACE_SHADE["bottom"])[:3]
+
+    def bottom_hair(canvas):
+        return sum(1 for v in range(8) for u in range(8)
+                   if max(abs(a - b) for a, b in zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
+
+    bad = []
+    for style in ("short", "pixie", "bob", "long_straight", "long_wavy", "curly", "ponytail", "bun"):
+        attrs = A.validate(dict(base, hair_style=style, hair_length="long"))
+        got = bottom_hair(R.render(observed, attrs, (), mask_override=hair))
+        if got != 64:
+            bad.append((style, got))
+    assert not bad, f"styles did not inherit the length's nape: {bad}"
+
+
+def test_production_asset_has_no_style_owned_nape():
+    """The committed asset must follow the same split as the seeds."""
+    from skinmaker import attribute_masks as AM
+
+    asset = AM.load_masks()
+    offenders = []
+    for name, entry in asset.items():
+        if not name.startswith("hair_style."):
+            continue
+        for layer in ("L1", "L2"):
+            if "head.bottom" in (entry.get(layer) or {}):
+                cells = sum(map(sum, (entry[layer] or {})["head.bottom"]))
+                offenders.append(f"{name}.{layer}.head.bottom ({cells} cells)")
+    assert not offenders, (
+        "style masks must not constrain the nape — an all-zero grid there blocks "
+        f"hair on the chin for every length: {offenders}"
+    )
+
+
+def test_stale_style_nape_does_not_block_the_length_nape():
+    """A stale all-zero `head.bottom` on a style must be ignored, not obeyed.
+
+    Old drafts (and assets published from them) can still carry
+    `hair_style.X.head.bottom` as an all-zero grid. Because the renderer ANDs
+    style ∩ length, that zero is an explicit "no hair here" that silently
+    cancels every nape cell the user paints on `hair_length.*`. The nape is a
+    length feature, so the renderer must drop the style's copy rather than let
+    stale data veto it.
+    """
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+    from skinmaker.canvas import rgba, shade
+
+    base = {
+        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+    }
+    observed = Q._observed()
+    ref = shade(rgba(observed.hair.hex), R.FACE_SHADE["bottom"])[:3]
+
+    def bottom_hair(canvas):
+        return sum(1 for v in range(8) for u in range(8)
+                   if max(abs(a - b) for a, b in zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
+
+    masks = {
+        # Stale style entry that forbids the whole nape.
+        "hair_style.bob": {"L1": {"head.bottom": [[0] * 8 for _ in range(8)]}, "L2": {}},
+        # The user paints the whole nape on the length.
+        "hair_length.long": {"L1": {"head.bottom": [[1] * 8 for _ in range(8)]}, "L2": {}},
+    }
+    attrs = A.validate(dict(base, hair_style="bob", hair_length="long"))
+    got = bottom_hair(R.render(observed, attrs, (), mask_override=masks))
+    assert got == 64, f"stale style nape blocked the length nape ({got}/64 cells)"
