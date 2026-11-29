@@ -20,4 +20,4 @@ jobs:
       PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
       - name: Deploy the release checkout
-        run: /home/achi/Programming/skinmaker-release/scripts/deploy.sh
+        run: /home/achi/Programming/skinmaker-release/scripts/deploy.sh --auto

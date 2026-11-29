@@ -5,6 +5,9 @@
 #   ./scripts/deploy.sh --skip-tests    # emergency hotfix
 #   ./scripts/deploy.sh --no-pull       # deploy the current checkout
 #   ./scripts/deploy.sh --masks-only    # assets/ only: pull, restart, health
+#   ./scripts/deploy.sh --auto          # what CI uses: --masks-only when the
+#                                       # pull touches nothing but assets/,
+#                                       # otherwise a normal deploy
 #
 # --masks-only skips pip, the frontend build and pytest, so it is only safe when
 # nothing but produced assets changed. It refuses to run otherwise, because a
@@ -22,12 +25,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKIP_TESTS=0
 NO_PULL=0
 MASKS_ONLY=0
+AUTO=0
 for arg in "$@"; do
   case "$arg" in
     --skip-tests) SKIP_TESTS=1 ;;
     --no-pull) NO_PULL=1 ;;
     --masks-only) MASKS_ONLY=1; SKIP_TESTS=1 ;;
-    *) echo "usage: $0 [--skip-tests] [--no-pull] [--masks-only]" >&2; exit 2 ;;
+    --auto) AUTO=1 ;;
+    *) echo "usage: $0 [--skip-tests] [--no-pull] [--masks-only] [--auto]" >&2; exit 2 ;;
   esac
 done
 
@@ -51,6 +56,25 @@ if [ "$NO_PULL" = 0 ]; then
   git pull --ff-only
 fi
 
+# --auto (what CI uses): take the fast path only when the commits we just pulled
+# touch nothing but assets/ and deploy.sh. Anything else needs the frontend build
+# and the test suite, so fall through to a normal deploy.
+if [ "$AUTO" = 1 ]; then
+  if [ "$NO_PULL" = 1 ]; then
+    echo "--auto compares against the pull, so drop --no-pull" >&2
+    exit 1
+  fi
+  auto_changed="$(git diff --name-only "$BASE_COMMIT" HEAD -- . \
+    ':(exclude)assets' ':(exclude)scripts/deploy.sh' || true)"
+  if [ "$BASE_COMMIT" != "$(git rev-parse HEAD)" ] && [ -z "$auto_changed" ]; then
+    echo "== auto: $(git rev-list --count "$BASE_COMMIT"..HEAD) commit(s), assets only -> --masks-only"
+    MASKS_ONLY=1
+    SKIP_TESTS=1
+  else
+    echo "== auto: code changed -> full deploy"
+  fi
+fi
+
 # --masks-only skips the frontend build, so it is only safe when the frontend
 # sources have not moved since the build that frontend/dist came from. Compare
 # the working tree against the recorded build commit, not against the pull:
@@ -65,23 +89,46 @@ if [ "$MASKS_ONLY" = 1 ]; then
     built_commit="$(cat "$ROOT/.frontend-build-commit")"
   fi
   if [ -z "$built_commit" ] || ! git cat-file -e "$built_commit^{commit}" 2>/dev/null; then
-    echo "refusing --masks-only: no recorded frontend build commit." >&2
-    echo "run ./scripts/deploy.sh once so the frontend is built and recorded." >&2
-    exit 1
+    if [ "$AUTO" = 1 ]; then
+      echo "== auto: no recorded frontend build -> full deploy"
+      MASKS_ONLY=0
+      SKIP_TESTS=0
+    else
+      echo "refusing --masks-only: no recorded frontend build commit." >&2
+      echo "run ./scripts/deploy.sh once so the frontend is built and recorded." >&2
+      exit 1
+    fi
   fi
-  offending="$(git diff --name-only "$built_commit" HEAD -- . ':(exclude)assets' ':(exclude)scripts/deploy.sh' || true)"
+  offending=""
+  if [ "$MASKS_ONLY" = 1 ]; then
+    offending="$(git diff --name-only "$built_commit" HEAD -- . ':(exclude)assets' ':(exclude)scripts/deploy.sh' || true)"
+  fi
   if [ -n "$offending" ]; then
-    echo "refusing --masks-only: changes since the last frontend build need a rebuild:" >&2
-    printf '%s\n' "$offending" | sed 's/^/  /' >&2
-    echo "re-run without --masks-only so the frontend is rebuilt." >&2
-    exit 1
+    if [ "$AUTO" = 1 ]; then
+      echo "== auto: frontend moved since the last build -> full deploy"
+      MASKS_ONLY=0
+      SKIP_TESTS=0
+    else
+      echo "refusing --masks-only: changes since the last frontend build need a rebuild:" >&2
+      printf '%s\n' "$offending" | sed 's/^/  /' >&2
+      echo "re-run without --masks-only so the frontend is rebuilt." >&2
+      exit 1
+    fi
   fi
   if [ ! -s "$ROOT/frontend/dist/index.html" ]; then
-    echo "refusing --masks-only: frontend/dist is missing or empty" >&2
-    echo "run ./scripts/deploy.sh once to rebuild it." >&2
-    exit 1
+    if [ "$AUTO" = 1 ]; then
+      echo "== auto: no usable frontend build on disk -> full deploy"
+      MASKS_ONLY=0
+      SKIP_TESTS=0
+    else
+      echo "refusing --masks-only: frontend/dist is missing or empty" >&2
+      echo "run ./scripts/deploy.sh once to rebuild it." >&2
+      exit 1
+    fi
   fi
-  echo "== masks-only: $(git rev-list --count "$built_commit"..HEAD) commit(s) since the frontend build, assets only"
+  if [ "$MASKS_ONLY" = 1 ]; then
+    echo "== masks-only: $(git rev-list --count "$built_commit"..HEAD) commit(s) since the frontend build, assets only"
+  fi
 fi
 
 if [ "$MASKS_ONLY" = 0 ]; then
