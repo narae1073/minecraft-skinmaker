@@ -108,12 +108,16 @@ def absorb_hair_lengths(masks: dict) -> dict:
                 if varying:
                     grid_set[layer] = varying
             per_length[length] = grid_set
-        # The shared faces must survive outside `lengths`, so seed them from any
-        # length (they are equal by construction) where the entry has none.
+        # Only faces that are IDENTICAL at every length belong at the top level.
+        # Copying a per-length face up as well would store the same grid twice;
+        # the per-length value wins on read, so it looked harmless while making
+        # the asset disagree with the seeder and doubling the nape grid.
         for layer in AM.LAYERS:
             shared = dict(resolved.get(layer) or {})
             for face, grid in full[known[0]][layer].items():
-                if face not in shared:
+                if face in shared:
+                    continue
+                if all(full[o][layer].get(face) == grid for o in known):
                     shared[face] = grid
             if shared:
                 resolved[layer] = shared
