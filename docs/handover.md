@@ -965,3 +965,11 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - **자산 정리**: 발행된 `hair_style.bob` 턱 8셀은 렌더 효과 0(24/64 → 24/64 동일)이라 폐기하고, 같은 발행에 되돌아갔던 1px bob 수정(`head.front[7][6]=0`)을 복구했다. `git checkout -- assets/` 로 HEAD 상태 복원(HEAD가 이미 올바름). draft도 재동기화(백업 `out/mask_editor/attribute_masks.before-resync2.json`).
   - 검증: `pytest -q` → **848 passed in 212.46s**. 브라우저 QA(1440×900): 배너 `onScreen: true`, 콘솔 에러 0, 전환 버튼 동작. `/api/publish/diff` → `changed=[]`, `stubs=15`.
   - 교훈: **경고 UI는 뷰포트 안에 있어야 한다.** 스크린샷을 큰 뷰포트로 찍고 스크롤해서 확인한 것이 착시였다 — 실제 사용 뷰포트(900px)로 측정해야 했다.
+
+- 2026-11-29 (헤어 마스크 편집 반영, `feat/hair-mask-edits`): 개발자 에디터의 헤어 마스크 수정을 프로덕션에 반영·배포했다. 사용자가 "모든 수정은 내 의도대로 한 것"이라 확인.
+  - 내용: `hair_length.medium/long/very_long`의 몸통 드레이프 강화(`body.front` L1/L2), `hair_style.long_straight/long_wavy`에 **몸통 마스크 신규**(0→44/40 L1, 0→50/24 L2), `bob/bun/curly/ponytail/long_*`의 머리 좌우 +5 및 front 증가.
+  - **의도적 동작 변화 2가지 (배포 전 확인받음)**: (1) style이 몸통 드레이프를 갖게 되어 `long_straight+short`가 0→44셀. 즉 "긴 스타일 + 짧은 길이"가 이제 짧게 안 보인다. (2) `long_wavy+very_long`=40으로 `+long`(40) 이하 — style이 상한을 걸어 very_long 단조 증가가 깨진다.
+  - 정리: `hair_style.bob`의 0셀 `head.bottom`(렌더가 style 사본을 무시하므로 무효) 제거, approval sha 재계산. draft도 동기화(백업 `out/mask_editor/attribute_masks.before-bob-clean-2.json`) → publish diff `changed=[]`.
+  - 검증: `pytest -q` → **848 passed in 196.72s**. 배포 후 라이브 자산으로 드레이프 측정(bob 6/6/6/6, long_straight 44/24/42/44, long_wavy 40/22/40/40, curly 0/24/47/60), approval sha 일치, style nape 없음.
+  - 배포: PR #157, 머지 `2221e8c`, run `46245462933` **success**, 재시작 18:06:15 KST, health 200.
+  - 시각 자료: `out/theme/131-hair-publish-verify.png` (OLD | NEW, 5스타일 × 4길이).
