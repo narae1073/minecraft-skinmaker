@@ -189,16 +189,6 @@ def _seed_hair(key: str, value: str) -> dict:
     l1 = {}
     for face in ("top", "front", "right", "left", "back", "bottom"):
         f = LAYOUT.face("head", face, 0)
-        # head_hair_out is the exact set the pipeline painted on L1 head (with
-        # the bottom face already in texture rows), so a cell it lists is hair
-        # and a cell it omits is not.
-        l1[f"head.{face}"] = [
-            [1 if (face, u, v) in head_cells else 0 for u in range(f.w)]
-            for v in range(f.h)
-        ]
-    l1 = {}
-    for face in ("top", "front", "right", "left", "back", "bottom"):
-        f = LAYOUT.face("head", face, 0)
         # head_hair_out already carries texture rows (bottom is stored reversed),
         # so the grid is built straight from it.
         l1[f"head.{face}"] = [

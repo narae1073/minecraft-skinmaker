@@ -1114,8 +1114,15 @@ def _combine_mask_grids(a, b):
     return [[1 if a[v][u] and b[v][u] else 0 for u in range(w)] for v in range(h)]
 
 
-def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str = "head"):
-    style = attrs.get("hair_style") or "short"
+def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str = "head",
+                    style: str | None = None):
+    # `style` is the *effective* style the renderer paints (see
+    # HS.effective_hair_style). Deriving it here from attrs would disagree with
+    # the pixels whenever the VLM's style is missing or coerced: the head is
+    # then drawn as the length's fallback style while the masks clip against
+    # `short`, so the mask erased hair the renderer had just painted.
+    if style is None:
+        style = attrs.get("hair_style") or "short"
     length = attrs.get("hair_length") or "short"
     # The nape is a length feature: hair_length.* owns how far the hair reaches
     # under the chin. Stale data (old drafts, and assets published from them) may
@@ -1153,7 +1160,7 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
         def covered(u: int, v: int) -> bool:
             return hgrid is not None and v < len(hgrid) and u < len(hgrid[v]) and bool(hgrid[v][u])
 
-        l1 = _hair_mask_grid(masks, attrs, face, "L1")
+        l1 = _hair_mask_grid(masks, attrs, face, "L1", "head", style)
         if l1:
             for v, row in enumerate(l1):
                 for u, bit in enumerate(row):
@@ -1164,7 +1171,7 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
                             canvas.put("head", face, u, v, shade(hair_c, FACE_SHADE.get(face, 1.0)), 0)
                     elif (face, u, v) in hair_cells:
                         canvas.put("head", face, u, v, shade(skin_c, FACE_SHADE.get(face, 1.0)), 0)
-        l2 = _hair_mask_grid(masks, attrs, face, "L2")
+        l2 = _hair_mask_grid(masks, attrs, face, "L2", "head", style)
         if l2:
             for v, row in enumerate(l2):
                 for u, bit in enumerate(row):
@@ -1185,7 +1192,8 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
 
 
 def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
-                          masks: dict, body_cells: set, hide_back: bool = False) -> None:
+                          masks: dict, body_cells: set, hide_back: bool = False,
+                          style: str | None = None) -> None:
     """Clip/add the body hair drape from hair_style/hair_length masks.
 
     L1 hair cells outside the mask are restored to the top colour; mask cells are
@@ -1196,7 +1204,7 @@ def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
     for face in ("front", "back", "right", "left"):
         if face == "back" and hide_back:
             continue
-        l1 = _hair_mask_grid(masks, attrs, face, "L1", "body")
+        l1 = _hair_mask_grid(masks, attrs, face, "L1", "body", style)
         if l1:
             f = canvas.layout.face("body", face, 0)
             for v in range(min(len(l1), f.h)):
@@ -1205,7 +1213,7 @@ def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
                         canvas.put("body", face, u, v, shade(hair_c, FACE_SHADE.get(face, 1.0)), 0)
                     elif (face, u, v) in body_cells:
                         canvas.put("body", face, u, v, shade(top_c, FACE_SHADE.get(face, 1.0)), 0)
-        l2 = _hair_mask_grid(masks, attrs, face, "L2", "body")
+        l2 = _hair_mask_grid(masks, attrs, face, "L2", "body", style)
         if l2:
             f = canvas.layout.face("body", face, 1)
             for v in range(min(len(l2), f.h)):
@@ -1525,7 +1533,8 @@ def render(
                             allow_eye_fringe=attrs.get("hood") not in ("up", "down"))
     apply_head_masks(canvas, colors, attrs, masks, style, hair_cells)
     apply_body_hair_masks(canvas, colors, attrs, masks, body_cells,
-                          hide_body_back_hair or hide_back_drape or attrs.get("hood") == "up")
+                          hide_body_back_hair or hide_back_drape or attrs.get("hood") == "up",
+                          style=style)
     if noise_seed is not None:
         # Reference-shaded hair keeps its strands: block noise would stamp
         # 2-3px squares over them (refs have no such texture on hair).

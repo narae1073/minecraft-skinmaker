@@ -326,3 +326,157 @@ def test_stale_style_nape_does_not_block_the_length_nape():
     attrs = A.validate(dict(base, hair_style="bob", hair_length="long"))
     got = bottom_hair(R.render(observed, attrs, (), mask_override=masks))
     assert got == 64, f"stale style nape blocked the length nape ({got}/64 cells)"
+
+
+def test_published_hair_masks_do_not_leak_a_drape():
+    """The committed asset must not paint torso hair the renderer would not.
+
+    Reads the *real* asset, not the seeder: ``test_hair_masks_reproduce_the_
+    procedural_coverage`` builds its masks from ``attribute_seeds``, so it
+    validates the seeder forever and never noticed that production drifted from
+    it. Two published entries were wrong in exactly the way the ownership table
+    forbids:
+
+    * ``hair_style.long_straight`` / ``long_wavy`` carried ``body.front`` grids.
+      Style ∩ length is ANDed, and a style-owned body grid cannot be clipped by
+      a length, so ``long_straight + short`` rendered 44 torso cells instead of
+      0 — a waist-length cape over a short haircut.
+    * ``hair_style.bob`` carried a 6-cell ``body.front``. A no-drape style must
+      *clip* the body with all-zeros (what ``_seed_hair`` writes); a non-zero
+      grid instead **adds** hair, so bob leaked a drape at every length.
+
+    Deliberate depth changes on ``hair_length.*`` are allowed: at ``medium`` and
+    above a draping style is expected to reach deeper than the rule renderer.
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+    from skinmaker.canvas import rgba, shade
+
+    use_real_attribute_masks()
+    from skinmaker import attribute_masks as AM
+
+    asset = AM.load_masks()
+    assert any(k.startswith("hair_") for k in asset), "hair masks missing from the asset"
+
+    base = {
+        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+    }
+    observed = Q._observed()
+    ref = shade(rgba(observed.hair.hex), R.FACE_SHADE["front"])[:3]
+
+    def torso_hair(canvas):
+        face = canvas.layout.face("body", "front", 0)
+        return sum(1 for v in range(face.h) for u in range(face.w)
+                   if max(abs(a - b) for a, b in
+                          zip(canvas.get("body", "front", u, v)[:3], ref)) <= 45)
+
+    no_drape = ("short", "pixie", "bob", "ponytail", "bun")
+    styles = no_drape + ("long_straight", "long_wavy", "curly")
+    lengths = ("short", "medium", "long", "very_long")
+
+    leaks = []
+    for style in styles:
+        for length in lengths:
+            attrs = A.validate(dict(base, hair_style=style, hair_length=length))
+            bare = torso_hair(R.render(observed, attrs, (), mask_override={}))
+            masked = torso_hair(R.render(observed, attrs, (), mask_override=asset))
+            # A no-drape style never drapes, and nothing drapes at `short`.
+            must_match = style in no_drape or length == "short"
+            if must_match and masked != bare:
+                leaks.append(f"{style}+{length}: {bare} -> {masked}")
+            # Anything the masks add at medium+ must be extra depth, never less
+            # than the rule renderer (a mask may not shorten a drape either).
+            if not must_match and masked < bare:
+                leaks.append(f"{style}+{length}: shortened {bare} -> {masked}")
+
+    assert not leaks, f"published hair masks change the drape: {leaks}"
+
+
+def test_hair_masks_only_target_parts_the_renderer_reads():
+    """Hair masks are read for `head` and `body` only.
+
+    ``_hair_mask_grid`` is never called with an arm or leg part, so a hair grid
+    on those parts is unreachable data: the editor's atlas shows the face and
+    lets you paint it, and nothing renders. ``hair_length.very_long`` shipped an
+    all-zero ``r_arm.front`` for the "the drape reaches the forearm" intent,
+    which the renderer has never implemented.
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+
+    use_real_attribute_masks()
+    asset = AM.load_masks()
+    assert any(k.startswith("hair_") for k in asset), "hair masks missing from the asset"
+
+    allowed = ("head.", "body.")
+    offenders = [
+        f"{name}.{layer}.{face}"
+        for name, entry in asset.items() if name.startswith("hair_")
+        for layer in ("L1", "L2")
+        for face in (entry.get(layer) or {})
+        if not face.startswith(allowed)
+    ]
+    assert not offenders, (
+        "hair grids on parts the renderer never reads (paint is a silent no-op): "
+        f"{offenders}"
+    )
+
+
+def test_masks_follow_the_effective_style_when_the_vlm_style_is_missing():
+    """Masks must clip against the style the renderer actually paints.
+
+    When the VLM's `hair_style` is missing or invalid, `render()` does not draw
+    `short` — it falls back to the style that matches the length
+    (`HS.effective_hair_style`: medium -> bob, long -> long_straight,
+    very_long -> long_wavy). `_hair_mask_grid` used to re-derive the style from
+    `attrs` instead of taking the resolved one, so the head was painted as the
+    fallback style and then clipped by `hair_style.short`: 26 head cells vanished.
+
+    The assertion is an equivalence, not a magic number: rendering with the style
+    left implicit must equal rendering with that same style named explicitly.
+    A bare "delta is small" threshold passed even with the bug present, because
+    the intentional length-depth edits already account for a few cells.
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attributes as A
+    from skinmaker import hairstencil as HS
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+
+    use_real_attribute_masks()
+    from skinmaker import attribute_masks as AM
+
+    asset = AM.load_masks()
+    base = {
+        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+    }
+    observed = Q._observed()
+
+    def head(canvas):
+        return [
+            canvas.get("head", face, u, v)
+            for face in ("top", "front", "left", "right", "back")
+            for v in range(8) for u in range(8)
+        ]
+
+    problems = []
+    for length in ("medium", "long", "very_long"):
+        implicit = A.validate(dict(base, hair_length=length))
+        assert "hair_style" in implicit.missing
+        # The fallback depends on the *length's* stencil, so resolve it with the
+        # same one render() uses for this length.
+        fallback = HS.effective_hair_style("", length, HS.rule_stencil(length))
+        explicit = A.validate(dict(base, hair_length=length, hair_style=fallback))
+        got = head(R.render(observed, implicit, (), mask_override=asset))
+        want = head(R.render(observed, explicit, (), mask_override=asset))
+        if got != want:
+            delta = sum(1 for a, b in zip(got, want) if a != b)
+            problems.append(f"{length} (fallback {fallback}): {delta} head cells differ")
+    assert not problems, (
+        "mask lookup disagreed with the drawn style when hair_style fell back: "
+        f"{problems}"
+    )
