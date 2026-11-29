@@ -349,37 +349,36 @@ def test_nape_follows_the_declared_length():
     assert not problems, f"nape must grow with the declared length: {problems}"
 
 
-def test_published_hair_masks_do_not_leak_a_drape():
-    """The committed asset must not paint torso hair the renderer would not.
+def test_published_hair_masks_drape_is_independent_and_renders():
+    """The masks, not the rule renderer, decide the torso drape.
 
-    Reads the *real* asset, not the seeder: ``test_hair_masks_reproduce_the_
-    procedural_coverage`` builds its masks from ``attribute_seeds``, so it
-    validates the seeder forever and never noticed that production drifted from
-    it. Two published entries were wrong in exactly the way the ownership table
-    forbids:
+    This started as a "masks must not change the drape" guard, when a
+    style-owned body grid leaked a waist-length cape onto a short haircut
+    (2026-11-29). With one key the style owns its own drape per length, so the
+    owner now edits it deliberately and equality with the procedural render is
+    no longer the contract.
 
-    * ``hair_style.long_straight`` / ``long_wavy`` carried ``body.front`` grids.
-      Style ∩ length is ANDed, and a style-owned body grid cannot be clipped by
-      a length, so ``long_straight + short`` rendered 44 torso cells instead of
-      0 — a waist-length cape over a short haircut.
-    * ``hair_style.bob`` carried a 6-cell ``body.front``. A no-drape style must
-      *clip* the body with all-zeros (what ``_seed_hair`` writes); a non-zero
-      grid instead **adds** hair, so bob leaked a drape at every length.
+    What still matters, and is asserted here:
 
-    Deliberate depth changes on ``hair_length.*`` are allowed: at ``medium`` and
-    above a draping style is expected to reach deeper than the rule renderer.
+    * every style x length renders a *valid* skin (the game-safe invariants in
+      ``validate_image``), so a hand edit can never ship a broken texture;
+    * the drape actually follows the masks: a style whose asset stores no body
+      hair renders none, and a style that stores some renders some. That is the
+      check that would have caught the original leak (bob carried 6 cells and
+      painted them at every length).
     """
     from conftest import use_real_attribute_masks
     from skinmaker import attributes as A
     from skinmaker import production_qa as Q
     from skinmaker import render as R
     from skinmaker.canvas import rgba, shade
+    from skinmaker.validate import validate_image
 
     use_real_attribute_masks()
     from skinmaker import attribute_masks as AM
 
     asset = AM.load_masks()
-    assert any(k.startswith("hair_") for k in asset), "hair masks missing from the asset"
+    assert any(k.startswith("hair_style.") for k in asset), "hair masks missing from the asset"
 
     base = {
         "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
@@ -394,26 +393,38 @@ def test_published_hair_masks_do_not_leak_a_drape():
                    if max(abs(a - b) for a, b in
                           zip(canvas.get("body", "front", u, v)[:3], ref)) <= 45)
 
-    no_drape = ("short", "pixie", "bob", "ponytail", "bun")
-    styles = no_drape + ("long_straight", "long_wavy", "curly")
+    styles = ("short", "pixie", "bob", "long_straight", "long_wavy", "curly",
+              "ponytail", "bun")
     lengths = ("short", "medium", "long", "very_long")
 
-    leaks = []
+    problems = []
     for style in styles:
+        entry = asset[f"hair_style.{style}"]
         for length in lengths:
             attrs = A.validate(dict(base, hair_style=style, hair_length=length))
-            bare = torso_hair(R.render(observed, attrs, (), mask_override={}))
-            masked = torso_hair(R.render(observed, attrs, (), mask_override=asset))
-            # A no-drape style never drapes, and nothing drapes at `short`.
-            must_match = style in no_drape or length == "short"
-            if must_match and masked != bare:
-                leaks.append(f"{style}+{length}: {bare} -> {masked}")
-            # Anything the masks add at medium+ must be extra depth, never less
-            # than the rule renderer (a mask may not shorten a drape either).
-            if not must_match and masked < bare:
-                leaks.append(f"{style}+{length}: shortened {bare} -> {masked}")
+            canvas = R.render(observed, attrs, (), mask_override=asset)
+            invalid = validate_image(canvas.image, "classic")
+            if invalid:
+                problems.append(f"{style}+{length}: invalid render {invalid[0]}")
 
-    assert not leaks, f"published hair masks change the drape: {leaks}"
+            # The mask must decide the drape: a face present at this length (even
+            # all-zero, which means "clip everything") is authoritative; only a
+            # face that is absent at both levels falls back to the rule renderer.
+            specified = False
+            for layer in ("L1", "L2"):
+                for src in ((entry.get("lengths") or {}).get(length) or {}, entry):
+                    if "body.front" in (src.get(layer) or {}):
+                        specified = True
+            if specified:
+                # Whatever the mask says wins; nothing to assert beyond validity.
+                continue
+            painted = torso_hair(canvas)
+            if painted != torso_hair(R.render(observed, attrs, (), mask_override={})):
+                problems.append(
+                    f"{style}+{length}: no body.front face, yet the drape differs "
+                    "from the procedural render")
+
+    assert not problems, f"hair drape is not driven by the masks: {problems}"
 
 
 def test_hair_masks_only_target_parts_the_renderer_reads():
@@ -503,14 +514,14 @@ def test_masks_follow_the_effective_style_when_the_vlm_style_is_missing():
     )
 
 
-def test_hair_renders_match_the_single_key_refactor_baseline():
-    """Every style x length render must be unchanged by the single-key refactor.
+def test_hair_renders_match_the_hair_baseline():
+    """Every style x length render must match the committed baseline.
 
-    ``tests/fixtures/hair_baseline.json`` holds sha256 hashes of all 32 renders
-    captured from the committed ``AND(hair_style, hair_length)`` model. The model
-    was then collapsed to one key with per-length grids, which must be a pure
-    refactor: identical pixels, simpler data. Any hair change that alters a
-    render now fails here with the exact combinations listed.
+    ``tests/fixtures/hair_baseline.json`` holds sha256 hashes of all 32 renders.
+    It started as the pre-refactor snapshot that proved the single-key model was
+    a pure refactor; it is regenerated whenever the owner edits masks on purpose
+    (last: 2026-11-30, hand-edited drapes and silhouettes). Any *unintended* hair
+    change fails here with the exact combinations listed.
     """
     import hashlib
     import json

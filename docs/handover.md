@@ -51,7 +51,12 @@ Consequences that have already caused outages:
 4. `head.bottom` is stored in texture rows and Minecraft flips that face
    (`bottom_row`): texture row 7 touches the chin. Rows 6-7 therefore paint the
    **back** of the head, not the chin. The atlas does not compensate.
-5. **Drape depth belongs to the length, not to the style's shared grid.** The
+5. **The drape is owner-edited data, not a derivation** (2026-11-30). A stored
+   `body.front` at a length decides the drape there, all-zero included. Do not
+   "fix" it toward the procedural render. The guards that remain: every
+   style x length must render a *valid* skin, and a length with no stored
+   `body.front` must match the rule render.
+6. **Drape depth belongs to the length, not to the style's shared grid.** The
    2026-11-29 incident: `long_straight`/`long_wavy` shipped shared `body.front`
    grids, so `long_straight + short` painted **44** torso cells instead of 0 (a
    cape over a short haircut), and `bob` added 6 cells at *every* length. Both
@@ -128,7 +133,7 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 852 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 855 tests. Never pipe
   to `tail` when judging a result.
 - `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.

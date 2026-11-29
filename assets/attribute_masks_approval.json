@@ -1,8 +1,8 @@
 {
  "approved": true,
  "approved_by": "editor",
- "approved_at": "2026-11-29",
+ "approved_at": "2026-11-30",
  "policy": "attribute-masks-2026-11-02",
- "sha256": "ff9c95587ff3c752bcb86ac501e669a70635b69370599e88b4cc1f5888f19131",
+ "sha256": "7c03dc8c21e0eed75aeec82d78c2807f2793e77728a131f912910973a9194bba",
  "artifact": "assets/attribute_masks.json"
 }
