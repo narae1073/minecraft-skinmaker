@@ -53,10 +53,24 @@ approval is a separate human step.
 
 Added editor keys with a head post-pass:
 
-- `hair_style` (8 values) and `hair_length` (4 values): L1 hair cells outside the
-  combined mask are restored to skin; L1 mask cells are painted with the hair
-  colour; L2 is clipped to the same mask (falls back to the L1 grid when L2 is
-  absent). When both style and length masks exist they intersect.
+- `hair_style` (8 values): **one key owns the hair.** L1 hair cells outside the
+  mask are restored to skin; L1 mask cells are painted with the hair colour; L2
+  is clipped to the same mask (falls back to the L1 grid when L2 is absent).
+  Each entry nests a grid set per length under `lengths`:
+
+  ```json
+  "hair_style.long_straight": {
+    "L1": {"head.*": "..."},            // shared head silhouette
+    "lengths": {"short": {"L1": {"body.front": "..."}}, "very_long": {...}}
+  }
+  ```
+
+  Only faces that differ by length live under `lengths`; the head silhouette is
+  stored once at the top level. `AM.get_hair_mask` resolves
+  per-length → shared → legacy. There is no `hair_length.*` mask key any more
+  (2026-11-29): the old `AND(hair_style, hair_length)` split made both keys
+  overlap on `body.*`, so a style-owned drape could never be shortened and an
+  all-zero length grid silently vetoed every style's paint.
 - `beard` (`stubble`, `full`): mask cells add hair-shaded beard cells on the
   head front (there is no procedural beard).
 - Editor preview uses `hood=none` for hair/beard so cells are visible; hood up

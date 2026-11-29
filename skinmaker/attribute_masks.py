@@ -66,6 +66,9 @@ def _split_key(key: str) -> tuple[str, str] | None:
 
 
 SLIM_KEY = "slim"
+# Reserved sub-key on a hair_style entry holding one grid set per hair length.
+# ``{"lengths": {"long": {"L1": {...}}, ...}}``. See get_hair_mask.
+LENGTHS_KEY = "lengths"
 
 
 def resolve_model(masks: dict, model: str) -> dict:
@@ -73,8 +76,8 @@ def resolve_model(masks: dict, model: str) -> dict:
 
     An entry's ``"slim"`` sub-dict holds grids for the slim-only arm faces (3 px
     wide, not 4). For ``model == "slim"`` those grids replace the entry's
-    classic ones; for classic the sub-dict is dropped. Everything else passes
-    through unchanged.
+    classic ones; for classic the sub-dict is dropped. Per-length hair grids
+    (``lengths``) are resolved the same way so slim hair keeps its shape.
     """
     if not masks:
         return masks
@@ -84,10 +87,22 @@ def resolve_model(masks: dict, model: str) -> dict:
             out[name] = entry
             continue
         resolved = {layer: dict(entry.get(layer) or {}) for layer in LAYERS}
+        slim = entry.get(SLIM_KEY) or {}
         if model == "slim":
             for layer in LAYERS:
-                for face, grid in ((entry.get(SLIM_KEY) or {}).get(layer) or {}).items():
+                for face, grid in (slim.get(layer) or {}).items():
                     resolved[layer][face] = grid
+        if LENGTHS_KEY in entry:
+            lengths: dict = {}
+            for length, layers in hair_lengths(entry).items():
+                base = {layer: dict((layers or {}).get(layer) or {}) for layer in LAYERS}
+                if model == "slim":
+                    slim_lengths = ((slim.get(LENGTHS_KEY) or {}).get(length) or {})
+                    for layer in LAYERS:
+                        for face, grid in (slim_lengths.get(layer) or {}).items():
+                            base[layer][face] = grid
+                lengths[length] = base
+            resolved[LENGTHS_KEY] = lengths
         out[name] = resolved
     return out
 
@@ -131,13 +146,28 @@ def validate_asset(data: dict) -> list[str]:
         if not isinstance(entry, dict):
             errors.append(f"{key}: layers must be an object")
             continue
-        classic = {k: v for k, v in entry.items() if k != SLIM_KEY}
+        classic = {k: v for k, v in entry.items() if k not in (SLIM_KEY, LENGTHS_KEY)}
         check_layers(key, classic)
         if SLIM_KEY in entry:
             if not isinstance(entry[SLIM_KEY], dict):
                 errors.append(f"{key}.slim: must be an object")
             else:
                 check_layers(f"{key}.slim", entry[SLIM_KEY])
+        if LENGTHS_KEY in entry:
+            if not key.startswith("hair_style."):
+                errors.append(f"{key}.lengths: only hair_style entries may hold per-length grids")
+            elif not isinstance(entry[LENGTHS_KEY], dict):
+                errors.append(f"{key}.lengths: must be an object")
+            else:
+                allowed = ENUMS["hair_length"]
+                for length, layers in entry[LENGTHS_KEY].items():
+                    if length not in allowed:
+                        errors.append(f"{key}.lengths: invalid length {length!r}")
+                    elif not isinstance(layers, dict):
+                        errors.append(f"{key}.lengths.{length}: layers must be an object")
+                    else:
+                        check_layers(f"{key}.lengths.{length}",
+                                     {k: v for k, v in layers.items() if k != SLIM_KEY})
     return errors
 
 
@@ -148,6 +178,52 @@ def has_mask(masks: dict, key: str, value: str) -> bool:
 def get_mask(masks: dict, key: str, value: str, layer: str, part: str, face: str):
     entry = (masks or {}).get(f"{key}.{value}") or {}
     return (entry.get(layer) or {}).get(f"{part}.{face}")
+
+
+def hair_lengths(entry) -> dict:
+    """Per-length sub-grids of a ``hair_style.*`` entry, if it has any."""
+    if not isinstance(entry, dict):
+        return {}
+    lengths = entry.get(LENGTHS_KEY)
+    return lengths if isinstance(lengths, dict) else {}
+
+
+def get_hair_mask(masks: dict, style: str, length: str, layer: str, part: str, face: str):
+    """Hair grid for one style at one length.
+
+    A style that owns per-length grids is the single source of truth: the hair
+    model used to be ``AND(hair_style, hair_length)``, which made two keys fight
+    over ``body.*`` and silently vetoed paint on either side. Lengths now live
+    *inside* the style.
+
+    Only faces that actually differ by length are stored under ``lengths``; the
+    rest (the whole head silhouette) stays at the entry's top level. A per-length
+    entry therefore overrides the top-level grid for that face, and a missing one
+    falls back to it. Legacy assets without ``lengths`` still intersect with
+    ``hair_length.*`` so an unmigrated file renders exactly as before.
+    """
+    entry = (masks or {}).get(f"hair_style.{style}")
+    per_length = hair_lengths(entry).get(length)
+    if isinstance(per_length, dict):
+        grid = (per_length.get(layer) or {}).get(f"{part}.{face}")
+        if grid is not None:
+            return grid
+        return (entry.get(layer) or {}).get(f"{part}.{face}")
+    # Legacy path: AND the style grid with the separate length grid.
+    style_grid = get_mask(masks, "hair_style", style, layer, part, face)
+    length_grid = get_mask(masks, "hair_length", length, layer, part, face)
+    return combine_grids(style_grid, length_grid)
+
+
+def combine_grids(a, b):
+    """Cell-wise AND that treats a missing side as "no constraint"."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    h = min(len(a), len(b))
+    w = min(len(a[0]), len(b[0]))
+    return [[1 if a[v][u] and b[v][u] else 0 for u in range(w)] for v in range(h)]
 
 
 def legacy_hood_masks(masks: dict) -> dict | None:

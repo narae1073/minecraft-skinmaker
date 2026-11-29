@@ -45,7 +45,7 @@ from skinmaker import attribute_seeds as AS  # noqa: E402
 from skinmaker.attribute_seeds import (  # noqa: E402,F401
     COMBO_ENUMS, COMBO_KEYS, DEFAULT_COMBO, DIMS, FACES, LAYERS, LAYOUT, LENGTH_STYLE, MASKABLE,
     PARTS, PART_FACES, SLIM_FACES, SLIM_LAYOUT, _blank, _normalize_key, _refill_top_body,
-    _slim_rects, _zero_body_back_hair, SCHEMA, _COMBO_BASE)
+    _slim_rects, _zero_body_back_hair, _normalize_hair_style, SCHEMA, _COMBO_BASE)
 
 
 def _photo_base() -> dict:
@@ -265,8 +265,14 @@ def _migrate_draft_if_legacy() -> None:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (OUT / f"attribute_masks.pre-v3-{stamp}.json").write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
     masks = dict(doc["masks"])
+    # The hair model collapsed: hair_length.* is absorbed into each hair_style
+    # entry as per-length grids. Any old hair_* entry is replaced by a reseed so
+    # the draft matches the new shape (old drafts cannot be converted losslessly
+    # once the AND was applied).
+    for name in [n for n in masks if n.startswith(("hair_style.", "hair_length."))]:
+        masks.pop(name, None)
     for name, grid in _seed_masks().items():
-        if name.startswith(("hair_style.", "hair_length.")):
+        if name.startswith("hair_style."):
             masks[name] = grid
     # Legacy top masks may hold a partial body; refill it once here, since the
     # v3 load path no longer does it.
@@ -310,29 +316,22 @@ def _defaults() -> dict:
             migrate = not from_draft or schema < SCHEMA
             if src is None:
                 src = _seed_for(key, value)
-            elif migrate and key == "hair_length" and isinstance(src, dict):
-                # Migration: old drafts seeded hair_length bodies from
-                # long_straight, so short/medium carried a long body drape.
-                # Preserve the user's head edits; replace body faces with the
-                # new length-matched seed.
-                seed = _seed_hair(key, value)
-                src = {layer: dict(src.get(layer, {}) or {}) for layer in LAYERS}
-                for layer in LAYERS:
-                    for face in FACES:
-                        if face.startswith("body."):
-                            src[layer][face] = seed[layer].get(face) or _blank(face)
+            elif migrate and key == "hair_style" and isinstance(src, dict) and not AM.hair_lengths(src):
+                # A pre-v4 draft stores the style's head grids only. Re-seed so
+                # every length is present; hand-edited head faces would be lost
+                # with the old AND model anyway, so a clean seed is safer.
+                src = _seed_for(key, value)
             if migrate and key == "top_garment" and value != "none" and isinstance(src, dict):
                 # A saved top mask can have a partial body (e.g. back=2 cells).
                 # Refill body faces; keep the user's arm/leg edits.
                 src = _refill_top_body(src)
-            if key in ("hair_style", "hair_length"):
+            if key == "hair_style":
                 if isinstance(src, dict):
-                    # Hood up/down hides body-back hair in every hair mask.
+                    # Hood up/down hides body-back hair at every length.
                     src = _zero_body_back_hair(src)
-                # Hair splits one attribute across two keys (style = head,
-                # length = body); padding a missing face with zeros would clip
-                # the other mask and make every entry look edited.
-                masks[name] = _normalize_key(src, fill_missing=False)
+                # Missing faces stay missing: an omitted face means "no
+                # constraint", an all-zero grid means "clip all".
+                masks[name] = _normalize_hair_style(src)
                 continue
             masks[name] = _normalize_key(src)
     return masks

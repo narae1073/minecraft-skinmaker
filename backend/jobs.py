@@ -299,10 +299,14 @@ def seed_context(record: dict, index: int) -> AS.SeedContext:
 def _normalized(entry: dict) -> dict:
     """Canonicalise a mask entry without inventing faces.
 
-    Hair masks split one attribute across two keys (style owns the head, length
-    owns the body), so a missing face means "no constraint". Padding it with
-    zeros would both clip the other mask and make every hair entry look edited.
+    A missing face means "no constraint", while an all-zero grid means "clip
+    all" — padding with zeros would make every hair entry look edited. Hair
+    styles carry per-length grids, so they need the nesting-aware normaliser;
+    using the flat one dropped ``lengths`` and reported all eight styles as
+    changed on every request.
     """
+    if isinstance(entry, dict) and AM.LENGTHS_KEY in entry:
+        return AS._normalize_hair_style(entry)
     return AS._normalize_key(entry, fill_missing=False)
 
 

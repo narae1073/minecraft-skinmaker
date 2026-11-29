@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 851 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 852 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -149,28 +149,31 @@ Never deploy from a dev checkout. The DSH checkout
 button **only writes the local `assets/attribute_masks.json`**. It is not a
 deploy — commit and merge it like any other change.
 
-Three rules, each learned from an incident (details in
-`docs/attribute-masks.md`):
+Rules, each learned from an incident (details in `docs/attribute-masks.md`):
 
-- **Hair masks ship as a set.** `hair_length.*` without the matching
-  `hair_style.*` leaks a drape onto no-drape styles.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).
 - **An all-zero face means "clip all", not "no constraint".** Do not "clean up"
   empty faces: removing the 21 in the hair masks changed 24 of 32 renders.
-- **A style must not own a `body.*` face.** Style ∩ length is ANDed and the
-  style side has no length to clip it, so a style-owned drape can never be
-  shortened (2026-11-29: `long_straight + short` painted 44 torso cells instead
-  of 0; `bob` added 6 at every length). No-drape styles clip with all zeros.
+- **Hair is one key.** `hair_style.*` nests a grid set per length under
+  `lengths`; there is no `hair_length.*` mask key. Only faces that vary by
+  length belong under `lengths` — the head silhouette is stored once at the top
+  level (nesting it four times bloated the asset 5x for nothing).
+- **Do not reintroduce a second hair key.** The old `AND(hair_style, hair_length)`
+  split overlapped on `body.*`, so a style-owned drape could never be shortened
+  and an all-zero length grid silently vetoed paint (2026-11-29:
+  `long_straight + short` painted 44 torso cells instead of 0).
 
 Guarding a change: invariants that read the **asset** must call
 `conftest.use_real_attribute_masks()`. A mask test that builds its masks from
 `attribute_seeds` validates the seeder forever and can never see a bad publish —
 that is exactly how the style-drape leak shipped.
 
-The nape (`head.bottom`) is owned by `hair_length.*`; the renderer ignores a
-style's copy, and the editor warns when you paint the wrong one.
+`tests/fixtures/hair_baseline.json` pins all 32 style x length renders; any hair
+change that alters one fails `test_hair_renders_match_the_single_key_refactor_baseline`
+with the exact combinations. Regenerate deliberately with
+`scripts/hair_baseline.py` only when the pixel change is intended.
 
 ## Public site
 
@@ -218,7 +221,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 851 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 852 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job

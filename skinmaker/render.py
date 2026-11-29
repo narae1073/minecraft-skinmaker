@@ -1105,15 +1105,6 @@ def _legacy_head_l2(canvas, put, stencil, hair_length: str, length: str, style: 
 
 
 
-def _combine_mask_grids(a, b):
-    if a is None:
-        return b
-    if b is None:
-        return a
-    h = min(len(a), len(b)); w = min(len(a[0]), len(b[0]))
-    return [[1 if a[v][u] and b[v][u] else 0 for u in range(w)] for v in range(h)]
-
-
 def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str = "head",
                     style: str | None = None):
     # `style` is the *effective* style the renderer paints (see
@@ -1124,21 +1115,15 @@ def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str =
     if style is None:
         style = attrs.get("hair_style") or "short"
     length = attrs.get("hair_length") or "short"
-    # The nape is a length feature: hair_length.* owns how far the hair reaches
-    # under the chin. Stale data (old drafts, and assets published from them) may
-    # still carry an all-zero head.bottom on a style, and ANDing that would make
-    # 0 ∩ anything = 0 — painting the nape on the length would silently do
-    # nothing. So a style never constrains this one face.
-    length_owned_face = part == "head" and face == "bottom"
-    style_grid = None if length_owned_face else AM.get_mask(
-        masks, "hair_style", style, layer, part, face)
-    length_grid = AM.get_mask(masks, "hair_length", length, layer, part, face)
-    grid = _combine_mask_grids(style_grid, length_grid)
+    # One key decides the hair: hair_style owns the head silhouette *and* how far
+    # the drape/nape reaches at each length (AM.get_hair_mask). The old
+    # AND(hair_style, hair_length) split made two keys overlap on body.* — a
+    # style-owned drape could never be shortened, and an all-zero length grid
+    # vetoed every style's paint. The nape no longer needs a special case: it is
+    # simply a per-length face inside the style.
+    grid = AM.get_hair_mask(masks, style, length, layer, part, face)
     if grid is None and layer == "L2":
-        style_grid = None if length_owned_face else AM.get_mask(
-            masks, "hair_style", style, "L1", part, face)
-        length_grid = AM.get_mask(masks, "hair_length", length, "L1", part, face)
-        grid = _combine_mask_grids(style_grid, length_grid)
+        grid = AM.get_hair_mask(masks, style, length, "L1", part, face)
     return grid
 
 

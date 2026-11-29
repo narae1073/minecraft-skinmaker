@@ -82,6 +82,40 @@ main {
 
 .atlasPanel { padding: 8px; }
 
+/* What is being edited, directly above the atlas. The atlas shows geometry only,
+   so without this the selected attribute/value (and hair length) is invisible
+   while painting. Sticky so it stays readable when the atlas scrolls. */
+.maskTargetBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: var(--mc-panel-3, #332c25);
+  border: 2px solid var(--mc-edge);
+  border-left: 4px solid var(--mc-gold);
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+.maskTargetBar .mtLabel {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--mc-ink-faint);
+  text-transform: uppercase;
+}
+.maskTargetBar .mtValue { font-size: 15px; word-break: break-all; }
+.maskTargetBar .mtValue .mtSep { color: var(--mc-ink-faint); margin: 0 2px; }
+.maskTargetBar .mtValue .mtAttr { color: var(--mc-ink); }
+.maskTargetBar .mtValue .mtVal { color: var(--mc-gold); font-weight: 700; }
+.maskTargetBar .mtMeta { margin-left: auto; font-size: 12px; color: var(--mc-ink-dim); white-space: nowrap; }
+.maskTargetBar .mtLengths { display: flex; gap: 4px; align-items: center; }
+.maskTargetBar .mtLengths button { font-size: 12px; padding: 2px 6px; }
+.maskTargetBar .mtLengths button.active { background: var(--mc-gold); color: #1b1712; }
+.maskTargetBar[hidden] { display: none; }
+
 #atlasWrap {
   max-height: calc(100vh - 150px);
   overflow: auto;
@@ -628,6 +662,12 @@ body:not([data-job]) #valueTabs { display: none !important; }
     <button type="button" class="mobileTab" data-mobile-tab="attrs" role="tab" aria-selected="false">속성</button>
   </nav>
   <section class="panel atlasPanel">
+    <div class="maskTargetBar" id="maskTargetBar" hidden>
+      <span class="mtLabel">수정 중</span>
+      <span class="mtValue" id="maskTargetValue"></span>
+      <span class="mtLengths" id="maskTargetLengths" hidden></span>
+      <span class="mtMeta" id="maskTargetMeta"></span>
+    </div>
     <div class="toolbar">
       <div class="group">
         <span class="gtitle">보기</span>
@@ -709,7 +749,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <div class="row">
         <button id="seedBtn" title="현재 key/value 만 seed로">이 값만 seed로</button>
       </div>
-      <p class="hint saveHint">저장 = 마스크만 저장 · 스킨 만들기 = PNG 생성 (변경 후 4초 뒤 자동 저장)</p>
+      <p class="hint saveHint">저장 = 마스크만 저장 · 스킨 만들기 = PNG 생성 (자동 저장 없음 — Ctrl+S 로 저장)</p>
     </div>
     <div class="status" id="status">불러오는 중…</div>
     <div class="meta"><img id="skin" class="skin" alt="64x64 skin" /><span class="hint">L1은 어두운 원단, L2는 밝은 원단으로 합성된다.</span></div>
@@ -743,7 +783,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <dt>3D: 우클릭 드래그</dt><dd>회전</dd>
       <dt>Ctrl+Z</dt><dd>되돌리기</dd>
       <dt>Ctrl+Y · Ctrl+Shift+Z</dt><dd>다시 실행</dd>
-      <dt>Ctrl+S</dt><dd>지금 저장 (변경 후 4초 뒤 자동 저장)</dd>
+      <dt>Ctrl+S</dt><dd>지금 저장 (자동 저장 없음)</dd>
       <dt>?</dt><dd>이 도움말 열기 / 닫기</dd>
     </dl>
   </div>
