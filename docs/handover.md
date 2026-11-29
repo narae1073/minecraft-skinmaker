@@ -1000,3 +1000,42 @@ Production only deploys from `master`; the release clone runs
 
 Never use file copying (`cp` into the release clone) as a "fast" path: the next
 `git pull --ff-only` reverts it.
+
+## Deploy timings, measured (2026-11-29)
+
+A "fast deploy" was promised at ~1 min and actually took several minutes. The
+bottleneck was measured, not guessed:
+
+| step | time |
+|---|---|
+| `npm ci` | 3.0s |
+| `npm run lint` | 2.2s |
+| `npm run build` | 0.9s |
+| `pip install -q` | 0.5s |
+| `systemctl restart` | 0.15s |
+| **`pytest -q`** | **230s** |
+
+The frontend is ~6s in total; **pytest is the whole cost**. So `--skip-tests`
+only saves those 230s, and a "fast deploy" is still 3-4 minutes, not one. The
+earlier "~1 min" figure counted neither pytest nor CI.
+
+Two more costs were mine, not the pipeline's: I waited with fixed `sleep 200` /
+`sleep 290` between checks (CI finishes in ~120s, deploys in ~200s), and merging
+a PR triggers the automatic deploy, so a manual `--masks-only` on top of it
+queued a second run. Poll with `gh run watch --exit-status`, not a guessed sleep.
+
+### Automatic path selection (this fixes the mask case)
+
+The deploy workflow now runs `deploy.sh --auto`. After the pull it checks whether
+the new commits touch anything but `assets/` (and `deploy.sh`):
+
+- assets only -> `--masks-only`: roughly **30s**, no pip, no build, no pytest
+- anything else -> the normal full deploy
+
+If the auto decision picks the fast path but `--masks-only`'s own guard refuses
+(no recorded frontend build, stale build, missing `dist`), auto **falls back to a
+full deploy** instead of failing the CI job. Verified in a scratch repo: assets
+only fast-paths; a frontend change takes the full path; a missing build record
+starts on the fast path and falls back before skipping anything.
+
+`--skip-tests` and `--masks-only` remain available for manual use.
