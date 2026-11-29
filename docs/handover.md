@@ -1039,3 +1039,23 @@ only fast-paths; a frontend change takes the full path; a missing build record
 starts on the fast path and falls back before skipping anything.
 
 `--skip-tests` and `--masks-only` remain available for manual use.
+
+### Bootstrap gotcha: the runner reads deploy.sh before pulling it
+
+The workflow calls `$release/scripts/deploy.sh --auto`, but that file is only
+updated by the deploy itself. So the first run after changing the script ran the
+**old** script, which rejected the unknown flag (`usage: ... exit code 2`) and
+left the release clone on the previous commit. A manual full deploy was needed to
+bootstrap.
+
+Rule: if a change touches `scripts/deploy.sh` or the flags the workflow passes,
+run one manual `./scripts/deploy.sh` on the host after merging. From then on the
+automatic path picks up the new behaviour.
+
+### Empty mask faces are NOT removable
+
+There are 21 all-zero faces in the hair masks (`hair_style.short.L1.body.front`
+and friends). They look like padding, but they mean **"clip all"**, not "no
+constraint": removing them makes the mask unconstrained, so the length mask takes
+over. Measured — stripping them changed **24 of 32** style x length renders.
+Leave them, and judge a mask by its rendered output, not by its cell count.
