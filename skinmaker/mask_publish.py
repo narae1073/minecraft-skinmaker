@@ -40,6 +40,88 @@ def diff_masks(draft: dict, production: dict) -> dict[str, list[str]]:
     }
 
 
+def absorb_hair_lengths(masks: dict) -> dict:
+    """Collapse ``hair_style`` ∩ ``hair_length`` into per-style length grids.
+
+    The hair model used to be two keys ANDed together. They overlapped on
+    ``body.*``, so a style-owned drape could never be shortened by a length and
+    an all-zero length grid silently vetoed every style's paint (the confusion
+    behind several mask incidents). Lengths now live inside the style:
+
+        "hair_style.X": {"lengths": {"short": {...}, "medium": {...}, ...}}
+
+    Each grid is exactly ``AND(style, length)``, so the rendered result of every
+    style x length pair is unchanged — ``scripts/hair_baseline.py --check``
+    proves it. The ``hair_length.*`` keys are dropped from the result.
+    """
+    from . import attribute_masks as AM
+
+    styles = [k for k in masks if k.startswith("hair_style.")]
+    lengths = [k.split(".", 1)[1] for k in masks if k.startswith("hair_length.")]
+    from .attributes import ENUMS
+    known = [v for v in ENUMS["hair_length"] if v in lengths]
+    if not styles or not known:
+        return masks
+
+    out: dict = {}
+    for name, entry in masks.items():
+        if name.startswith("hair_length."):
+            continue  # absorbed into every style below
+        if not name.startswith("hair_style."):
+            out[name] = entry
+            continue
+        style = name.split(".", 1)[1]
+        if AM.hair_lengths(entry):
+            out[name] = entry  # already migrated
+            continue
+        # Build the full grid set per length, then keep only the faces that
+        # actually differ by length. The head silhouette is identical across all
+        # four lengths, so nesting it four times would bloat the asset 5x for
+        # nothing; the shared faces stay at the entry's top level.
+        full: dict = {}
+        for length in known:
+            grid_set: dict = {}
+            for layer in AM.LAYERS:
+                faces: dict = {}
+                faces_on_layer = set((entry.get(layer) or {}))
+                faces_on_layer |= set(((masks.get(f"hair_length.{length}") or {}).get(layer) or {}))
+                for face in sorted(faces_on_layer):
+                    part, short = face.split(".", 1)
+                    grid = AM.get_hair_mask(
+                        {**masks, f"hair_style.{style}": entry}, style, length,
+                        layer, part, short,
+                    )
+                    if grid is not None:
+                        faces[face] = grid
+                grid_set[layer] = faces
+            full[length] = grid_set
+
+        resolved = {k: v for k, v in entry.items() if k != AM.LENGTHS_KEY}
+        per_length: dict = {}
+        for length in known:
+            grid_set: dict = {}
+            for layer in AM.LAYERS:
+                varying: dict = {}
+                for face, grid in full[length][layer].items():
+                    if any(full[o][layer].get(face) != grid for o in known):
+                        varying[face] = grid
+                if varying:
+                    grid_set[layer] = varying
+            per_length[length] = grid_set
+        # The shared faces must survive outside `lengths`, so seed them from any
+        # length (they are equal by construction) where the entry has none.
+        for layer in AM.LAYERS:
+            shared = dict(resolved.get(layer) or {})
+            for face, grid in full[known[0]][layer].items():
+                if face not in shared:
+                    shared[face] = grid
+            if shared:
+                resolved[layer] = shared
+        resolved[AM.LENGTHS_KEY] = per_length
+        out[name] = resolved
+    return out
+
+
 def is_all_zero(entry) -> bool:
     """True when a mask entry paints no cells at all."""
     if not isinstance(entry, dict):
@@ -97,12 +179,21 @@ def stub_keys(draft: dict, production: dict) -> list[str]:
 
 def merge_masks(asset_path: str | Path, approval_path: str | Path,
                 draft_path: str | Path, keys: list[str], *,
-                backup_dir: str | Path, approved_by: str = "editor") -> dict:
+                backup_dir: str | Path, approved_by: str = "editor",
+                drop_keys: list[str] | None = None) -> dict:
     """Merge ``keys`` from the draft into the production asset.
+
+    ``drop_keys`` removes entries that no longer exist (the hair-length key was
+    absorbed into hair_style, so it has to disappear rather than linger as dead
+    data the renderer ignores).
 
     Returns a summary with the previous/next key counts, the backup path and the
     approval SHA. Raises ``ValueError`` for an invalid selection or asset.
     """
+    drop_keys = list(drop_keys or [])
+    overlap = sorted(set(drop_keys) & set(keys))
+    if overlap:
+        raise ValueError("key both merged and dropped: " + ", ".join(overlap[:5]))
     if not isinstance(keys, list) or not keys:
         raise ValueError("select at least one mask key")
     if len(set(keys)) != len(keys):
@@ -132,6 +223,9 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
     merged = dict(previous)
     for key in keys:
         merged[key] = draft[key]
+    dropped = sorted(k for k in drop_keys if k in merged)
+    for key in drop_keys:
+        merged.pop(key, None)
     payload = {
         "version": 1,
         "source": "mask_editor",
@@ -173,6 +267,7 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
         "changed": [k for k in diff["changed"] if k in keys],
         "previous_entries": len(previous),
         "entries": len(merged),
+        "dropped": dropped,
         "backup": str(backup_path) if backup_path else None,
         "artifact": artifact,
         "approval": str(approval_path),

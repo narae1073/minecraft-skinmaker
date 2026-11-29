@@ -37,27 +37,27 @@ def test_defaults_expose_key_value_tree_and_general_masks():
     r = c.get("/api/defaults")
     assert r.status_code == 200
     j = r.json()
-    assert set(j["maskable"]) == {"hood", "headwear", "hood_fit", "hair_style", "hair_length", "beard", "sleeve_len", "bottom_garment", "closure_type", "collar_type", "pocket_type", "neckwear", "inner_top", "top_garment"}
+    assert set(j["maskable"]) == {"hood", "headwear", "hood_fit", "hair_style", "beard", "sleeve_len", "bottom_garment", "closure_type", "collar_type", "pocket_type", "neckwear", "inner_top", "top_garment"}
     assert "hood.up" in j["masks"] and "headwear.cap" in j["masks"]
     hair_cells = sum(sum(row) for grid in j["masks"]["hair_style.bob"]["L1"].values() for row in grid)
     assert hair_cells > 0
     head_hair_l2 = sum(sum(row) for face, grid in j["masks"]["hair_style.long_wavy"]["L2"].items()
                        if face.startswith("head.") for row in grid)
     assert head_hair_l2 > 0
-    # Style masks own the head only; the body drape belongs to hair_length.*
-    # (2026-11-28), so a draping style must not constrain the body at all.
-    assert not [f for f in j["masks"]["hair_style.long_wavy"]["L1"] if f.startswith("body.")]
-    # Saved drafts from the old seed can carry long body drape on short/medium;
-    # the defaults migration must replace body faces with the length-matched seed.
-    def body_l1(name):
-        return sum(sum(row) for face, grid in j["masks"][name]["L1"].items()
+    # One key owns the hair now: each style nests a grid set per length, so the
+    # drape grows with the declared length inside the same entry.
+    lw = j["masks"]["hair_style.long_wavy"]
+    assert sorted(lw["lengths"]) == ["long", "medium", "short", "very_long"]
+
+    def body_l1(style, length):
+        layers = (lw["lengths"].get(length) or {})
+        return sum(sum(row) for face, grid in (layers.get("L1") or {}).items()
                    if face.startswith("body.") for row in grid)
-    assert body_l1("hair_length.short") == 0
-    # medium seeds with a draping style so its 2-row cap is expressible; an
-    # all-zero body mask would AND the style drape away (2026-11-28).
-    assert body_l1("hair_length.medium") > 0
-    assert body_l1("hair_length.long") > 0
-    assert body_l1("hair_length.very_long") > 0
+
+    assert body_l1("long_wavy", "short") == 0
+    assert body_l1("long_wavy", "medium") > 0
+    assert body_l1("long_wavy", "long") > 0
+    assert body_l1("long_wavy", "very_long") > 0
     assert sum(sum(row) for grid in j["masks"]["beard.full"]["L1"].values() for row in grid) == 0
     inner_cells = sum(sum(row) for grid in j["masks"]["inner_top.shirt"]["L1"].values() for row in grid)
     assert inner_cells > 0
@@ -74,25 +74,24 @@ def test_preview_final_and_mask_modes():
         assert r.json()["skin"].startswith("/out/")
 
 
-def test_hair_length_preview_uses_matching_style():
-    # The old preview always used hair_style=long_straight, so short length
-    # looked like long hair. Match the style to the length instead.
-    assert mod._attrs_for("hair_length", "short").get("hair_style") == "short"
-    # medium must preview with a draping style, matching the seed style.
-    assert mod._attrs_for("hair_length", "medium").get("hair_style") == "long_straight"
-    assert mod._attrs_for("hair_length", "long").get("hair_style") == "long_straight"
-    short = mod._seed_hair("hair_length", "short")
-    very = mod._seed_hair("hair_length", "very_long")
+def test_one_style_entry_covers_every_length():
+    # The hair model is a single key: a style nests one grid set per length, so
+    # the editor shows one tab per style and a length picker inside it.
+    seed = mod._seed_hair("hair_style", "long_straight")
+    assert sorted(seed["lengths"]) == ["long", "medium", "short", "very_long"]
 
-    def count(seed, prefix):
-        return sum(sum(row) for face, grid in seed["L1"].items() if face.startswith(prefix) for row in grid)
+    def count(length, prefix):
+        layers = seed["lengths"][length]
+        return sum(sum(row) for face, grid in (layers.get("L1") or {}).items()
+                   if face.startswith(prefix) for row in grid)
 
-    assert count(short, "body.") == 0
-    assert count(very, "body.") > 0
-    # hair_length owns the nape (head.bottom) and the body, nothing else on the head.
-    assert set(f for f in short["L1"] if f.startswith("head.")) <= {"head.bottom"}
-    assert set(f for f in very["L1"] if f.startswith("head.")) <= {"head.bottom"}
-    assert count(very, "head.") >= count(short, "head.")
+    assert count("short", "body.") == 0
+    assert count("very_long", "body.") > 0
+    assert count("very_long", "body.") >= count("long", "body.") >= count("medium", "body.")
+    # The head silhouette is shared (stored once at the entry's top level), so it
+    # is absent from the per-length sets and cannot drift between lengths.
+    assert not [f for f in (seed.get("L1") or {}) if f.startswith("body.")]
+    assert [f for f in (seed.get("L1") or {}) if f.startswith("head.")]
 
 
 def test_seed_endpoint_returns_current_seed():
@@ -171,10 +170,14 @@ def test_defaults_migrates_top_body_and_hair_back():
     hoodie = j["masks"]["top_garment.hoodie"]["L1"]
     assert sum(sum(row) for face, grid in hoodie.items() if face == "body.back" for row in grid) == 96
     assert sum(sum(row) for face, grid in hoodie.items() if face.startswith("body.") for row in grid) >= 352
-    for name in ("hair_style.long_wavy", "hair_length.long", "hair_style.short"):
+    for name in ("hair_style.long_wavy", "hair_style.short"):
+        entry = j["masks"][name]
         for layer in ("L1", "L2"):
-            assert sum(sum(row) for face, grid in j["masks"][name][layer].items()
+            assert sum(sum(row) for face, grid in entry[layer].items()
                        if face == "body.back" for row in grid) == 0
+            for length, layers in (entry.get("lengths") or {}).items():
+                assert sum(sum(row) for face, grid in (layers.get(layer) or {}).items()
+                           if face == "body.back" for row in grid) == 0, (name, layer, length)
 
 
 def _saved_doc(tmp_path, monkeypatch, doc):
@@ -198,13 +201,18 @@ def test_saved_draft_user_body_edits_survive_reload(tmp_path, monkeypatch):
     assert _cells(j, "body.back") == 0
 
 
-def test_saved_hair_length_user_body_edits_survive_reload(tmp_path, monkeypatch):
-    seed = mod._seed_hair("hair_length", "long")
+def test_saved_hair_body_edits_survive_reload(tmp_path, monkeypatch):
+    seed = mod._seed_hair("hair_style", "long_straight")
     layers = {layer: dict(seed.get(layer, {})) for layer in ("L1", "L2")}
-    layers["L1"]["body.front"] = [[0] * 4 for _ in range(12)]
-    saved = {"version": 1, "schema": mod.SCHEMA, "masks": {"hair_length.long": mod._normalize_key(layers)}}
+    layers["lengths"] = {k: dict(v) for k, v in seed["lengths"].items()}
+    long_set = dict(layers["lengths"]["long"])
+    long_set["L1"] = dict(long_set.get("L1") or {})
+    long_set["L1"]["body.front"] = [[0] * 8 for _ in range(12)]
+    layers["lengths"] = {**layers["lengths"], "long": long_set}
+    saved = {"version": 1, "schema": mod.SCHEMA,
+             "masks": {"hair_style.long_straight": mod._normalize_hair_style(layers)}}
     _saved_doc(tmp_path, monkeypatch, saved)
-    j = mod._defaults()["hair_length.long"]["L1"]
+    j = mod._defaults()["hair_style.long_straight"]["lengths"]["long"]["L1"]
     assert _cells(j, "body.front") == 0
 
 
@@ -380,7 +388,7 @@ def test_legacy_draft_hair_is_migrated_once_with_backup(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "OUT", tmp_path)
     narrow = mod._normalize_key({"L1": {"head.right": [[1, 0, 0, 0, 0, 0, 0, 0]] * 8}, "L2": {}})
     other = mod._seed_for("hood", "up")
-    doc = {"version": 1, "schema": 2, "masks": {"hair_length.short": narrow,
+    doc = {"version": 1, "schema": 2, "masks": {"hair_style.short": narrow,
                                                 "hood.up": mod._normalize_key(other)}}
     path = tmp_path / "attribute_masks.json"
     path.write_text(json.dumps(doc), encoding="utf-8")
@@ -390,14 +398,17 @@ def test_legacy_draft_hair_is_migrated_once_with_backup(tmp_path, monkeypatch):
     assert json.loads(backups[0].read_text(encoding="utf-8"))["schema"] == 2
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["schema"] == mod.SCHEMA
-    assert saved["masks"]["hair_length.short"] == mod._seed_masks()["hair_length.short"]
+    assert saved["masks"]["hair_style.short"] == mod._seed_masks()["hair_style.short"]
+    assert not [k for k in saved["masks"] if k.startswith("hair_length.")], (
+        "the legacy hair_length key must be absorbed, not carried forward"
+    )
     assert saved["masks"]["hood.up"] == doc["masks"]["hood.up"]
     # Second load: already v3, no new backup, no rewrite.
     before = path.read_text(encoding="utf-8")
     mod._defaults()
     assert path.read_text(encoding="utf-8") == before
     assert len(list(tmp_path.glob("attribute_masks.pre-v3-*.json"))) == 1
-    assert "head.right" not in masks["hair_length.short"]["L1"]
+    assert sorted(masks["hair_style.short"]["lengths"]) == ["long", "medium", "short", "very_long"]
 
 
 def test_slim_override_applies_only_to_slim_renders():

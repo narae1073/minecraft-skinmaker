@@ -112,7 +112,9 @@ def test_editor_payload_has_the_atlas_masks_and_baseline(_isolated):
     d = r.json()
     assert d["atlas"]["size"] == 64 and len(d["atlas"]["rects"]["L1"]) == 36
     assert d["slim"]["sub_faces"]
-    assert len(d["masks"]) == 56 and "hair_style.bob" in d["masks"]
+    # 52 = every MASKABLE value; hair_length.* was absorbed into hair_style.'
+    assert len(d["masks"]) == 52 and "hair_style.bob" in d["masks"]
+    assert not [k for k in d["masks"] if k.startswith("hair_length.")]
     assert d["enums"]["top_garment"] and d["combo"]["top_garment"]
     base = _editor(owner, token, baseline=1).json()["masks"]
     assert base == d["masks"]  # nothing edited yet

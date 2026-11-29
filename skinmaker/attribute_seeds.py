@@ -12,14 +12,13 @@ import dataclasses
 from dataclasses import dataclass, field
 from typing import Iterator
 
+from . import attribute_masks as AM
 from . import attributes as A
 from . import hairstencil as HS
 from . import production_qa as Q
 from . import render as R
 from .canvas import rgba, shade
 from .format import get_layout
-
-SCHEMA = 3
 
 
 @dataclass(frozen=True)
@@ -69,7 +68,6 @@ MASKABLE = {
     "headwear": ("beanie", "cap"),
     "hood_fit": ("shallow",),
     "hair_style": ("short", "pixie", "bob", "long_straight", "long_wavy", "curly", "ponytail", "bun"),
-    "hair_length": ("short", "medium", "long", "very_long"),
     "beard": ("stubble", "full"),
     "sleeve_len": ("none", "short", "three_quarter", "long"),
     "bottom_garment": ("jeans", "shorts", "skirt", "pants", "none"),
@@ -80,9 +78,9 @@ MASKABLE = {
     "inner_top": ("none", "shirt", "tee", "knit"),
     "top_garment": ("tee", "hoodie", "jacket", "shirt", "sweater", "vest", "uniform", "apron", "overalls", "dress", "none"),
 }
-# Saved-draft schema. 2 = drafts written by this editor after the one-off
-# body migrations were retired from the load path; user body edits persist.
-SCHEMA = 3
+# Saved-draft schema. 4 = hair lengths nested inside each hair_style entry;
+# 3 = per-key drafts after the one-off body migrations were retired.
+SCHEMA = 4
 # Style used to seed a hair_length mask. It must be a draping style: the
 # seed is capped by the length (style_drape(style, length)), so seeding
 # `medium` with a no-drape style (bob) produced an all-zero body mask that
@@ -161,100 +159,141 @@ def _normalize_key(src, fill_missing: bool = True) -> dict:
     return out
 
 
-def _seed_hair(key: str, value: str) -> dict:
-    """Seed a hair mask with a single responsibility.
+def _normalize_hair_style(src) -> dict:
+    """Normalise a ``hair_style`` entry: shared grids plus per-length grids.
 
-    ``hair_style.*`` describes the **head silhouette** for that style. Draping
-    styles do not constrain the body at all (a missing face = no constraint);
-    styles that never drape clip the body with an all-zero grid so the AND with
-    any length drops the cape.
-
-    ``hair_length.*`` describes **how far the torso drape reaches**, with a
-    length-matched style as the reference. It does not touch the head, so the
-    style mask stays in charge there.
-
-    Together ``AND(style, length)`` reproduces the procedural render exactly,
-    which is what the tests pin.
+    Missing faces stay missing at both levels. A missing face means "no
+    constraint" (the procedural render survives), while an all-zero grid means
+    "clip everything" — the distinction that caused several mask incidents.
     """
-    if key not in ("hair_style", "hair_length"):
-        return {}
-    length = value if key == "hair_length" else "very_long"
-    style = value if key == "hair_style" else LENGTH_STYLE.get(value, "long_straight")
+    out = {"L1": {}, "L2": {}}
+    if not isinstance(src, dict):
+        return out
+    for layer in LAYERS:
+        face_map = src.get(layer) or {}
+        if not isinstance(face_map, dict):
+            continue
+        for face in FACES:
+            grid = face_map.get(face)
+            if isinstance(grid, list):
+                w, h = DIMS[face]
+                out[layer][face] = [
+                    [int(bool(grid[v][u])) if v < len(grid) and u < len(grid[v]) else 0 for u in range(w)]
+                    for v in range(h)
+                ]
+    lengths = src.get(AM.LENGTHS_KEY)
+    if isinstance(lengths, dict) and lengths:
+        nested: dict = {}
+        for length, layers in lengths.items():
+            if not isinstance(layers, dict):
+                continue
+            entry = {}
+            for layer in LAYERS:
+                face_map = layers.get(layer) or {}
+                if not isinstance(face_map, dict):
+                    continue
+                kept = {}
+                for face in FACES:
+                    grid = face_map.get(face)
+                    if isinstance(grid, list):
+                        w, h = DIMS[face]
+                        kept[face] = [
+                            [int(bool(grid[v][u])) if v < len(grid) and u < len(grid[v]) else 0
+                             for u in range(w)]
+                            for v in range(h)
+                        ]
+                if kept:
+                    entry[layer] = kept
+            nested[length] = entry
+        out[AM.LENGTHS_KEY] = nested
+    return out
+
+
+def _hair_target(style: str, length: str) -> dict:
+    """Render one style/length pair with no masks, returning its grids.
+
+    Head L1 comes from the pipeline's own head cells, L2 from the overlay
+    difference, and the body drape from the difference against a short/short
+    baseline. This is the same evidence the old style/length seeds used, so the
+    per-length grids reproduce the procedural render exactly.
+    """
     attrs = A.validate(dict(_ctx().base_values(), hair_length=length, hair_style=style))
-    # Head hair comes from the same pipeline the renderer uses (reference
-    # silhouette + overlay), not from the rule stencil: a rule-stencil seed
-    # cut the side hair when style and length masks were intersected.
     head_cells: set = set()
     target = R.render(_ctx().observed, attrs, (), mask_override={}, head_hair_out=head_cells)
     l1 = {}
     for face in ("top", "front", "right", "left", "back", "bottom"):
         f = LAYOUT.face("head", face, 0)
-        # head_hair_out already carries texture rows (bottom is stored reversed),
-        # so the grid is built straight from it.
         l1[f"head.{face}"] = [
             [1 if (face, u, v) in head_cells else 0 for u in range(f.w)]
             for v in range(f.h)
         ]
-    # Body hair drape: seed L1 and L2 from the procedural target vs a
-    # short-hair baseline. This is the body hair the editor/mask view missed.
     base = dict(attrs.values)
     base["hair_style"] = "short"
     base["hair_length"] = "short"
     baseline = R.render(_ctx().observed, A.validate(base), (), mask_override={})
     l2 = {}
-    # Head L2 hair: the procedural hair overlay. Seed from the overlay-on
-    # target vs an overlay-off baseline so the head L2 hair is selectable too.
     no_overlay = dataclasses.replace(_ctx().observed, hair_overlay=False)
     l2_base = R.render(no_overlay, attrs, (), mask_override={})
     for face in ("top", "front", "right", "left", "back", "bottom"):
         f = LAYOUT.face("head", face, 0)
-        grid = [[1 if target.get("head", face, u, v, 1)[:3] != l2_base.get("head", face, u, v, 1)[:3] else 0
-                 for u in range(f.w)] for v in range(f.h)]
-        if any(any(r) for r in grid):
-            l2[f"head.{face}"] = grid
+        l2[f"head.{face}"] = [
+            [1 if target.get("head", face, u, v, 1)[:3] != l2_base.get("head", face, u, v, 1)[:3] else 0
+             for u in range(f.w)] for v in range(f.h)
+        ]
     body = {}
     for face in ("front", "back", "right", "left"):
         f = LAYOUT.face("body", face, 0)
-        grid1 = [[1 if target.get("body", face, u, v, 0)[:3] != baseline.get("body", face, u, v, 0)[:3] else 0
-                  for u in range(f.w)] for v in range(f.h)]
-        grid2 = [[1 if target.get("body", face, u, v, 1)[:3] != baseline.get("body", face, u, v, 1)[:3] else 0
-                  for u in range(f.w)] for v in range(f.h)]
-        body[(face, "L1")] = grid1
-        body[(face, "L2")] = grid2
-
-    if key == "hair_style":
-        # Style = head shape only. The bottom face (nape length) and body drape
-        # are length features, so they belong to hair_length.* — leaving them
-        # here would clip a short render with a very_long silhouette.
-        for face in ("head.bottom",):
-            l1.pop(face, None)
-            l2.pop(face, None)
-        drape_rows = HS.style_drape(style, length)[0]
-        if drape_rows > 0:
-            return {"L1": l1, "L2": l2}
-        # No-drape styles clip the body explicitly so any length mask intersects
-        # to nothing.
-        for face in ("front", "back", "right", "left"):
-            f = LAYOUT.face("body", face, 0)
-            l1[f"body.{face}"] = [[0] * f.w for _ in range(f.h)]
-        return {"L1": l1, "L2": l2}
-
-    # hair_length = body drape + nape length; the rest of the head belongs to
-    # the style mask.
-    out_l1 = {}
-    out_l2 = {}
-    if "head.bottom" in l1:
-        out_l1["head.bottom"] = l1["head.bottom"]
-    if "head.bottom" in l2:
-        out_l2["head.bottom"] = l2["head.bottom"]
+        body[(face, "L1")] = [[1 if target.get("body", face, u, v, 0)[:3] != baseline.get("body", face, u, v, 0)[:3] else 0
+                               for u in range(f.w)] for v in range(f.h)]
+        body[(face, "L2")] = [[1 if target.get("body", face, u, v, 1)[:3] != baseline.get("body", face, u, v, 1)[:3] else 0
+                               for u in range(f.w)] for v in range(f.h)]
     for face in ("front", "back", "right", "left"):
-        g1 = body[(face, "L1")]
-        g2 = body[(face, "L2")]
+        g1, g2 = body[(face, "L1")], body[(face, "L2")]
         if any(any(r) for r in g1):
-            out_l1[f"body.{face}"] = g1
+            l1[f"body.{face}"] = g1
         if any(any(r) for r in g2):
-            out_l2[f"body.{face}"] = g2
-    return {"L1": out_l1, "L2": out_l2}
+            l2[f"body.{face}"] = g2
+    return {"L1": l1, "L2": l2}
+
+
+def _seed_hair(key: str, value: str) -> dict:
+    """Seed one style's mask, with all four lengths nested inside it.
+
+    The hair model used to split ``hair_style`` (head) from ``hair_length``
+    (drape + nape) and AND them, which made both keys overlap on ``body.*``: a
+    style-owned drape could never be shortened, and an all-zero length grid
+    silently vetoed the style's paint. Lengths now live inside the style as
+    ``lengths.{short,medium,long,very_long}``.
+
+    Only faces that actually vary by length are nested; the head silhouette is
+    identical across lengths and stays at the entry's top level.
+    """
+    if key != "hair_style":
+        return {}
+    lengths = list(A.ENUMS["hair_length"])
+    full = {length: _hair_target(value, length) for length in lengths}
+
+    resolved: dict = {}
+    per_length: dict = {}
+    for layer in ("L1", "L2"):
+        shared: dict = {}
+        for face, grid in full[lengths[0]][layer].items():
+            if all(full[o][layer].get(face) == grid for o in lengths):
+                shared[face] = grid
+        if shared:
+            resolved[layer] = shared
+        for length in lengths:
+            varying = {
+                face: full[length][layer][face]
+                for face, grid in full[length][layer].items()
+                if face not in shared
+            }
+            if varying:
+                per_length.setdefault(length, {})[layer] = varying
+    for length in lengths:
+        per_length.setdefault(length, {})
+    resolved[AM.LENGTHS_KEY] = per_length
+    return resolved
 
 
 def _seed_sleeve(key: str, value: str) -> dict:
@@ -355,7 +394,7 @@ def _seed_top(value: str) -> dict:
 
 
 def _seed_for(key: str, value: str) -> dict:
-    if key in ("hair_style", "hair_length"):
+    if key == "hair_style":
         return _seed_hair(key, value)
     if key == "sleeve_len":
         return _seed_sleeve(key, value)
@@ -384,28 +423,33 @@ def _refill_top_body(src: dict) -> dict:
 def _zero_body_back_hair(src: dict) -> dict:
     """Hood policy: no hair masks on the body back (the hood covers it).
 
-    The face is removed, not zeroed: hair masks are ANDed, so an all-zero back
-    would also clip the other mask's cells there.
+    The face is removed, not zeroed: an all-zero face means "clip all", so a
+    zeroed back would be an explicit instruction rather than an omission.
+    Applies to the shared top-level grids and to every per-length set.
     """
-    src = {layer: dict(src.get(layer, {}) or {}) for layer in LAYERS}
-    for layer in LAYERS:
-        for face in list(src[layer]):
-            if face.startswith("body.back"):
-                del src[layer][face]
-    return src
+    def strip(grid_set):
+        out = {layer: dict(grid_set.get(layer, {}) or {}) for layer in LAYERS}
+        for layer in LAYERS:
+            for face in list(out[layer]):
+                if face.startswith("body.back"):
+                    del out[layer][face]
+        return out
+
+    result = strip(src)
+    lengths = src.get(AM.LENGTHS_KEY) if isinstance(src, dict) else None
+    if isinstance(lengths, dict):
+        result[AM.LENGTHS_KEY] = {name: strip(layers) for name, layers in lengths.items()}
+    return result
 
 
 def _finalize_seed(key: str, value: str, src: dict) -> dict:
     """Post-process a procedural seed the same way the saved-draft defaults do."""
     if key == "top_garment" and value != "none" and isinstance(src, dict):
         src = _refill_top_body(src)
-    if key in ("hair_style", "hair_length"):
+    if key == "hair_style":
         if isinstance(src, dict):
             src = _zero_body_back_hair(src)
-        # Hair masks share one attribute between two keys (style owns the head,
-        # length owns the body), so a missing face must stay missing: padding it
-        # with zeros would make it clip the other mask's cells.
-        return _normalize_key(src, fill_missing=False)
+        return _normalize_hair_style(src)
     return _normalize_key(src)
 
 

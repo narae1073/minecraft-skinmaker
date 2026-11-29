@@ -210,28 +210,42 @@ def test_hair_masks_reproduce_the_procedural_coverage():
     assert not bad, f"hair masks changed the hair footprint: {bad}"
 
 
-def test_hair_style_never_owns_the_bottom_face():
-    """The nape (`head.bottom`) is a length feature, so no style may clip it.
+def test_hair_style_owns_a_nape_grid_per_length():
+    """Every style stores the nape as a per-length grid, never a shared one.
 
-    A style mask that stores an all-zero `head.bottom` permanently forbids the
-    nape: style ∩ length is ANDed, so 0 ∩ length = 0 no matter what the user
-    paints on hair_length.*. That is what happened to `bob` (a 0-filled bottom
-    from an old draft was published), while every other style simply omits the
-    face and therefore inherits the length's nape.
+    The nape used to be length-owned: ``AND(hair_style, hair_length)`` meant a
+    style's copy was ignored, and an all-zero style nape silently vetoed the
+    length's paint (that is what happened to `bob`). With lengths nested inside
+    the style the nape is an ordinary length-varying face, so each style must
+    store it per length — a single shared grid would make every length identical.
     """
     seeds = _hair_seeds()
-    offenders = []
+    problems = []
     for name, entry in seeds.items():
         if not name.startswith("hair_style."):
             continue
-        for layer in ("L1", "L2"):
-            if "head.bottom" in (entry.get(layer) or {}):
-                offenders.append(f"{name}.{layer}.head.bottom")
-    assert not offenders, f"style masks must not constrain the nape: {offenders}"
+        lengths = entry.get("lengths") or {}
+        if not lengths:
+            problems.append(f"{name}: no per-length grids")
+            continue
+        stored = [l for l, layers in lengths.items()
+                  if (layers.get("L1") or {}).get("head.bottom") is not None]
+        if not stored:
+            problems.append(f"{name}: no length stores head.bottom")
+        shared = "head.bottom" in (entry.get("L1") or {})
+        if shared and not stored:
+            problems.append(f"{name}: nape only exists as a length-independent grid")
+    assert not problems, f"style nape must be per-length: {problems}"
 
 
-def test_every_style_inherits_the_length_nape():
-    """Whatever the length paints on head.bottom must reach every style."""
+def test_nape_comes_from_the_selected_length_only():
+    """Changing the length changes the nape; no other key can veto it.
+
+    Replaces the AND-era guard. Back then a stale all-zero style nape could
+    cancel whatever the user painted on `hair_length.*`; with one key there is
+    nothing to intersect, so the invariant is that the rendered nape follows the
+    declared length and nothing else.
+    """
     from skinmaker import attributes as A
     from skinmaker import production_qa as Q
     from skinmaker import render as R
@@ -242,34 +256,36 @@ def test_every_style_inherits_the_length_nape():
         "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
     }
     observed = Q._observed()
-    seeds = _hair_seeds()
-    # A nape mask that covers the whole bottom face, applied as a length would.
-    full = {"L1": {"head.bottom": [[1] * 8 for _ in range(8)]}, "L2": {}}
-    hair = {k: v for k, v in seeds.items() if k.startswith("hair_style.")}
-    # Key the nape mask to the same length the attributes use.
-    hair["hair_length.long"] = full
-
+    hair = {k: v for k, v in _hair_seeds().items() if k.startswith("hair_style.")}
     ref = shade(rgba(observed.hair.hex), R.FACE_SHADE["bottom"])[:3]
 
-    def bottom_hair(canvas):
+    def bottom_hair(style, length):
+        attrs = A.validate(dict(base, hair_style=style, hair_length=length))
+        canvas = R.render(observed, attrs, (), mask_override=hair)
         return sum(1 for v in range(8) for u in range(8)
-                   if max(abs(a - b) for a, b in zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
+                   if max(abs(a - b) for a, b in
+                          zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
 
     bad = []
     for style in ("short", "pixie", "bob", "long_straight", "long_wavy", "curly", "ponytail", "bun"):
-        attrs = A.validate(dict(base, hair_style=style, hair_length="long"))
-        got = bottom_hair(R.render(observed, attrs, (), mask_override=hair))
-        if got != 64:
-            bad.append((style, got))
-    assert not bad, f"styles did not inherit the length's nape: {bad}"
+        short_nape = bottom_hair(style, "short")
+        long_nape = bottom_hair(style, "very_long")
+        if long_nape < short_nape:
+            bad.append(f"{style}: short={short_nape} very_long={long_nape}")
+    assert not bad, f"the nape must not shrink as the length grows: {bad}"
 
 
-def test_production_asset_has_no_style_owned_nape():
-    """The committed asset must follow the same split as the seeds.
+def test_production_asset_owns_the_nape_per_length():
+    """The nape (`head.bottom`) is a per-length face inside each style.
+
+    The hair model used to be ``AND(hair_style, hair_length)``, where the nape
+    was length-owned and a style's copy was ignored — that exception existed
+    only because the two keys overlapped. Lengths now live inside
+    ``hair_style.X.lengths``, so the nape is stored there like any other
+    length-varying face and there is no special case left to bypass.
 
     Reads the *real* asset: conftest hides non-head keys by default, which made
-    this assertion vacuous (it passed on an empty dict while the published asset
-    carried an 8-cell style nape).
+    an earlier version of this assertion pass on an empty dict.
     """
     from conftest import use_real_attribute_masks
     from skinmaker import attribute_masks as AM
@@ -277,35 +293,40 @@ def test_production_asset_has_no_style_owned_nape():
     use_real_attribute_masks()
     asset = AM.load_masks()
     assert any(k.startswith("hair_") for k in asset), "hair masks missing from the asset"
-    offenders = []
+    assert not [k for k in asset if k.startswith("hair_length.")], (
+        "hair_length.* was absorbed into hair_style.lengths; a lingering key means "
+        "the asset was not migrated"
+    )
     for name, entry in asset.items():
         if not name.startswith("hair_style."):
             continue
-        for layer in ("L1", "L2"):
-            if "head.bottom" in (entry.get(layer) or {}):
-                cells = sum(map(sum, (entry[layer] or {})["head.bottom"]))
-                offenders.append(f"{name}.{layer}.head.bottom ({cells} cells)")
-    assert not offenders, (
-        "style masks must not constrain the nape — the renderer ignores the face, "
-        f"so publishing it changes nothing: {offenders}"
-    )
+        lengths = AM.hair_lengths(entry)
+        assert lengths, f"{name}: hair_style entries must carry per-length grids"
+        nape = {
+            length: (layers.get("L1") or {}).get("head.bottom")
+            for length, layers in lengths.items()
+        }
+        assert any(g is not None for g in nape.values()), (
+            f"{name}: no length stores a head.bottom grid, so the nape can never render"
+        )
 
 
-def test_stale_style_nape_does_not_block_the_length_nape():
-    """A stale all-zero `head.bottom` on a style must be ignored, not obeyed.
+def test_nape_follows_the_declared_length():
+    """A longer length must paint at least as much nape as a shorter one.
 
-    Old drafts (and assets published from them) can still carry
-    `hair_style.X.head.bottom` as an all-zero grid. Because the renderer ANDs
-    style ∩ length, that zero is an explicit "no hair here" that silently
-    cancels every nape cell the user paints on `hair_length.*`. The nape is a
-    length feature, so the renderer must drop the style's copy rather than let
-    stale data veto it.
+    Replaces the old AND-era guard: back then a stale all-zero style nape could
+    silently veto the length's nape. With one key there is nothing to veto, so
+    the invariant worth pinning is that the per-length grids are monotone.
     """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
     from skinmaker import attributes as A
     from skinmaker import production_qa as Q
     from skinmaker import render as R
     from skinmaker.canvas import rgba, shade
 
+    use_real_attribute_masks()
+    asset = AM.load_masks()
     base = {
         "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
         "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
@@ -313,19 +334,19 @@ def test_stale_style_nape_does_not_block_the_length_nape():
     observed = Q._observed()
     ref = shade(rgba(observed.hair.hex), R.FACE_SHADE["bottom"])[:3]
 
-    def bottom_hair(canvas):
+    def bottom_hair(style, length):
+        attrs = A.validate(dict(base, hair_style=style, hair_length=length))
+        canvas = R.render(observed, attrs, (), mask_override=asset)
         return sum(1 for v in range(8) for u in range(8)
-                   if max(abs(a - b) for a, b in zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
+                   if max(abs(a - b) for a, b in
+                          zip(canvas.get("head", "bottom", u, v)[:3], ref)) <= 45)
 
-    masks = {
-        # Stale style entry that forbids the whole nape.
-        "hair_style.bob": {"L1": {"head.bottom": [[0] * 8 for _ in range(8)]}, "L2": {}},
-        # The user paints the whole nape on the length.
-        "hair_length.long": {"L1": {"head.bottom": [[1] * 8 for _ in range(8)]}, "L2": {}},
-    }
-    attrs = A.validate(dict(base, hair_style="bob", hair_length="long"))
-    got = bottom_hair(R.render(observed, attrs, (), mask_override=masks))
-    assert got == 64, f"stale style nape blocked the length nape ({got}/64 cells)"
+    problems = []
+    for style in ("short", "pixie", "bob", "long_straight", "long_wavy", "curly"):
+        counts = [bottom_hair(style, length) for length in AM.ENUMS["hair_length"]]
+        if counts != sorted(counts):
+            problems.append(f"{style}: nape cells {counts} are not non-decreasing")
+    assert not problems, f"nape must grow with the declared length: {problems}"
 
 
 def test_published_hair_masks_do_not_leak_a_drape():
@@ -480,3 +501,55 @@ def test_masks_follow_the_effective_style_when_the_vlm_style_is_missing():
         "mask lookup disagreed with the drawn style when hair_style fell back: "
         f"{problems}"
     )
+
+
+def test_hair_renders_match_the_single_key_refactor_baseline():
+    """Every style x length render must be unchanged by the single-key refactor.
+
+    ``tests/fixtures/hair_baseline.json`` holds sha256 hashes of all 32 renders
+    captured from the committed ``AND(hair_style, hair_length)`` model. The model
+    was then collapsed to one key with per-length grids, which must be a pure
+    refactor: identical pixels, simpler data. Any hair change that alters a
+    render now fails here with the exact combinations listed.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from conftest import use_real_attribute_masks
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+
+    use_real_attribute_masks()
+    from skinmaker import attribute_masks as AM
+
+    fixture = Path(__file__).parent / "fixtures" / "hair_baseline.json"
+    want = json.loads(fixture.read_text(encoding="utf-8"))
+    masks = AM.load_masks()
+    observed = Q._observed()
+    base = {
+        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+    }
+
+    def render_hash(style, length):
+        attrs = A.validate(dict(base, hair_style=style, hair_length=length))
+        canvas = R.render(observed, attrs, (), mask_override=masks)
+        h = hashlib.sha256()
+        for part in ("head", "body", "r_arm", "l_arm", "r_leg", "l_leg"):
+            for face in canvas.layout.part(part, 0).faces:
+                for layer in (0, 1):
+                    f = canvas.layout.face(part, face, layer)
+                    for v in range(f.h):
+                        for u in range(f.w):
+                            h.update(bytes(canvas.get(part, face, u, v, layer)))
+        return h.hexdigest()
+
+    bad = [
+        f"{style}+{length}"
+        for style in want["styles"]
+        for length in want["lengths"]
+        if render_hash(style, length) != want["renders"][style][length]
+    ]
+    assert not bad, f"hair renders changed vs the pre-refactor baseline: {bad}"

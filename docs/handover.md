@@ -13,20 +13,29 @@ session ends, update the sections that changed rather than appending a diary.
   `/home/achi/Programming/skinmaker-release` on merge to `master`.
 - Dev checkouts (`~/Programming/skinmaker`, `~/Programming/skinmaker-codex`) are
   **never** deployed from.
-- The hair masks are live: 17 keys in `assets/attribute_masks.json`, hair only
-  for style + length. Everything below reflects that state.
+- The hair masks are live: **13 keys** in `assets/attribute_masks.json`. Hair is
+  **one key** — `hair_style.*` (8 values) nests a grid set per length under
+  `lengths`, so a style carries its own drape (2026-11-29). There is no
+  `hair_length.*` mask key. Everything below reflects that state.
 
 ## Hair masks: the model that matters
 
-`apply_head_masks` computes `AND(hair_style.X, hair_length.Y)`. That single fact
-explains nearly every bug we have had, so learn it before editing masks.
+`AM.get_hair_mask` looks up `hair_style.X.lengths.Y` and falls back to the
+style's shared head grid. One key decides the hair; that single fact explains
+nearly every bug we have had, so learn it before editing masks.
 
-**Ownership is split, and the split is load-bearing:**
+**One key owns the hair** (`hair_style.*`), with lengths nested inside it:
 
-| key | owns | must not touch |
-|---|---|---|
-| `hair_style.*` | head silhouette (`head.top/front/left/right/back`) | body, nape |
-| `hair_length.*` | torso drape (`body.*`) + nape (`head.bottom`) | rest of the head |
+| level | owns |
+|---|---|
+| `hair_style.X` (top level) | head silhouette, identical at every length |
+| `hair_style.X.lengths.Y` | faces that vary by length: `body.*` and `head.bottom` |
+
+`AM.get_hair_mask` resolves per-length → shared → legacy. The old
+`AND(hair_style, hair_length)` model is gone; it made two keys overlap on
+`body.*`, so no style-owned drape could be shortened and an all-zero length grid
+silently vetoed paint. `tests/fixtures/hair_baseline.json` pins all 32 style x
+length renders so this cannot drift again.
 
 Consequences that have already caused outages:
 
@@ -34,22 +43,20 @@ Consequences that have already caused outages:
    everything".** They are not the same, and the difference is invisible in the
    editor. Stripping the 21 all-zero faces from the hair masks changed **24 of
    32** style x length renders.
-2. **The nape (`head.bottom`) is length-owned.** The renderer ignores a style's
-   copy of that face, so painting it on `hair_style.*` looks fine in the atlas and
-   renders nothing. The editor shows a banner; believe it.
-3. **Hair masks must be published as a set.** Publishing `hair_length.*` without
-   the matching `hair_style.*` leaks a drape onto no-drape styles (measured:
-   `ponytail`/`short`/`bun` + `medium` went 4 -> 14 torso cells).
+2. **The nape (`head.bottom`) is a per-length face.** It is stored under
+   `lengths.{length}`, not at the entry's top level; a top-level nape would make
+   every length identical.
+3. **Hair is one key, so publishing it is atomic.** The old "publish as a set"
+   rule existed because two keys were ANDed; it no longer applies.
 4. `head.bottom` is stored in texture rows and Minecraft flips that face
    (`bottom_row`): texture row 7 touches the chin. Rows 6-7 therefore paint the
    **back** of the head, not the chin. The atlas does not compensate.
-5. **A style-owned `body.*` grid cannot be clipped by any length**, because
-   style ∩ length is ANDed and the style side has no length to shrink. The
-   2026-11-29 incident was the mirror of trap 3: `long_straight`/`long_wavy`
-   shipped `body.front` grids, so `long_straight + short` painted **44** torso
-   cells instead of 0 (a cape over a short haircut), and `hair_style.bob` added
-   6 cells at *every* length instead of clipping. Both are fixed; the guard is
-   `test_published_hair_masks_do_not_leak_a_drape`.
+5. **Drape depth belongs to the length, not to the style's shared grid.** The
+   2026-11-29 incident: `long_straight`/`long_wavy` shipped shared `body.front`
+   grids, so `long_straight + short` painted **44** torso cells instead of 0 (a
+   cape over a short haircut), and `bob` added 6 cells at *every* length. Both
+   are fixed by the per-length nesting; the guards are
+   `test_published_hair_masks_do_not_leak_a_drape` and the 32-render baseline.
 
 **Test the asset, not the seeder.** `test_hair_masks_reproduce_the_procedural_
 coverage` builds its masks from `attribute_seeds`, so it validates the seeder
@@ -121,7 +128,7 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 851 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 852 tests. Never pipe
   to `tail` when judging a result.
 - `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.

@@ -66,7 +66,7 @@ const state = {
   mode: 'paint', viewMode: 'final', source: 'draft', mirror: false,
   brush: loadBrush(),
   zoom: 8, hover: null,
-  lastValue: {},
+  lastValue: {}, hairLength: null,
   painting: false, painting3d: false, stroke: 0, last: null, baseImg: null,
   history: { undo: [], redo: [] }, showBase: true,
   dirty: false, saving: false, savePromise: null, savedRevision: null, autosaveTimer: null,
@@ -87,6 +87,25 @@ const COMBO_PRESETS = [
 ];
 
 const maskName = () => `${state.key}.${state.value}`;
+
+// A hair_style entry nests one grid set per length (``entry.lengths[name]``).
+// Everything that touches grids goes through this scope, so painting edits the
+// selected length instead of the shared head silhouette.
+const HAIR_KEY = 'hair_style';
+function hairLengthsOf(name) {
+  const entry = state.masks?.[name];
+  const nested = entry && entry.lengths;
+  return nested && typeof nested === 'object' ? Object.keys(nested) : [];
+}
+function gridScope(name, layer) {
+  const entry = state.masks?.[name];
+  if (!entry) return null;
+  if (state.key === HAIR_KEY && state.hairLength && entry.lengths) {
+    const per = entry.lengths[state.hairLength];
+    if (per) return per;
+  }
+  return entry;
+}
 const curMask = () => ensureMask();
 const gridFor = (face, layer = state.layer) => curMask()[layer][face];
 
@@ -253,6 +272,15 @@ function readGrid(name, layer, face, sub) {
   const entry = state.masks?.[name];
   if (!entry) return null;
   if (sub === 'slim' && entry.slim?.[layer]?.[face]) return entry.slim[layer][face];
+  // Per-length first; a face missing there means "no constraint" for that
+  // length, so it must NOT silently fall back to the shared head grid.
+  if (state.key === HAIR_KEY && state.hairLength && entry.lengths) {
+    const per = entry.lengths[state.hairLength];
+    if (per) {
+      const g = (per[layer] || {})[face];
+      return g || null;
+    }
+  }
   return entry[layer]?.[face] || null;
 }
 
@@ -353,6 +381,9 @@ function updateStatus() {
 const HAIR_PARTS = ['head.', 'body.'];
 
 function syncNapeHint() {
+  // The banner also reports the selected face/layer, so refresh it here: every
+  // place that changes face or key/value already calls this.
+  renderMaskTarget();
   const box = $('#napeHint');
   if (!box) return;
   const text = $('#napeHintText');
@@ -472,6 +503,16 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
         Array.from({ length: w }, (_, u) => (base && base[v] && base[v][u] ? 1 : 0)));
     }
     return entry.slim[layer][face];
+  }
+  // Painting a hair style at a length writes into that length's grid set, so
+  // one style can hold a different drape per length.
+  if (state.key === HAIR_KEY && state.hairLength) {
+    if (!entry.lengths) entry.lengths = {};
+    if (!entry.lengths[state.hairLength]) entry.lengths[state.hairLength] = { L1: {}, L2: {} };
+    const per = entry.lengths[state.hairLength];
+    if (!per[layer]) per[layer] = {};
+    if (!per[layer][face]) per[layer][face] = blank(face);
+    return per[layer][face];
   }
   if (!entry[layer]) entry[layer] = {};
   if (!entry[layer][face]) entry[layer][face] = blank(face);
@@ -709,8 +750,74 @@ async function restoreValueSeed() {
   $('#status').textContent = `${name} 사진 추정값으로 복원 — Undo로 취소 가능`;
 }
 
+function renderMaskTarget() {
+  const bar = $('#maskTargetBar');
+  if (!bar) return;
+  const key = state.key;
+  const value = state.value;
+  if (!key || !value) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const valueEl = $('#maskTargetValue');
+  if (valueEl) {
+    valueEl.innerHTML = '';
+    const attr = document.createElement('span');
+    attr.className = 'mtAttr';
+    attr.textContent = key;
+    const sep = document.createElement('span');
+    sep.className = 'mtSep';
+    sep.textContent = '.';
+    const val = document.createElement('span');
+    val.className = 'mtVal';
+    val.textContent = value;
+    valueEl.append(attr, sep, val);
+  }
+  // Hair styles hold a grid set per length; the selector says which one the
+  // brush writes to and is the only way to reach a different drape.
+  const lenBox = $('#maskTargetLengths');
+  if (lenBox) {
+    const lengths = state.key === HAIR_KEY ? hairLengthsOf(maskName()) : [];
+    lenBox.innerHTML = '';
+    lenBox.hidden = lengths.length === 0;
+    for (const name of lengths) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.className = name === state.hairLength ? 'active' : '';
+      b.onclick = () => setHairLength(name);
+      lenBox.appendChild(b);
+    }
+  }
+  const meta = $('#maskTargetMeta');
+  if (meta) {
+    const box = activeBox();
+    const where = box ? `${box.layer} · ${box.face}` : '면 선택 없음';
+    meta.textContent = `${where} · model=${state.model}`;
+  }
+}
+
+function setHairLength(name) {
+  if (state.hairLength === name) return;
+  state.hairLength = name;
+  renderMaskTarget();
+  scheduleDraw();
+  if (!JOB) schedulePreview();
+}
+
+// Pick the length to show when a hair_style value is selected.
+function syncHairLength() {
+  if (state.key !== HAIR_KEY) { state.hairLength = null; return; }
+  const lengths = hairLengthsOf(maskName());
+  if (!lengths.length) { state.hairLength = null; return; }
+  if (!lengths.includes(state.hairLength)) {
+    const comboLength = state.combo && state.combo.hair_length;
+    state.hairLength = lengths.includes(comboLength) ? comboLength : lengths[0];
+  }
+}
+
 function syncTabs() {
   if (typeof syncMaskTargetUI === 'function') syncMaskTargetUI();
+  syncHairLength();
+  renderMaskTarget();
   for (const b of document.querySelectorAll('#kindTabs button')) b.classList.toggle('active', b.dataset.key === state.key);
   for (const b of document.querySelectorAll('#valueTabs button[data-value]')) b.classList.toggle('active', b.dataset.value === state.value);
   const restore = document.querySelector('#valueTabs .valueRestoreBtn');
@@ -920,7 +1027,10 @@ function actOnActiveBox(fn) {
   historyChanged();
 }
 
-const AUTOSAVE_MS = 4000;
+// Automatic saving is off in both editors: a mask edit stays in memory until the
+// user presses 저장 (or Ctrl+S). A 4 s timer used to write a half-finished mask
+// over the previous draft state, which made edits look like they vanished.
+const AUTOSAVE_MS = 0;
 let updateJobMeta = () => {};
 let syncMaskTargetUI = () => {};
 
@@ -938,11 +1048,10 @@ function saveBadge(text = null) {
 }
 
 function scheduleAutosave() {
+  // Autosave is intentionally disabled (AUTOSAVE_MS = 0); kept as the single
+  // place the dirty-flag bookkeeping lives.
   clearTimeout(state.autosaveTimer);
-  state.autosaveTimer = setTimeout(() => {
-    state.autosaveTimer = null;
-    if (state.dirty) save({ auto: true }).catch(() => {});
-  }, AUTOSAVE_MS);
+  state.autosaveTimer = null;
 }
 
 // Any mask change arms the 4 s autosave and the leave warning.
