@@ -129,12 +129,18 @@ export function buildAttributesPanel(opts) {
     const controls = document.createElement('div');
     controls.className = 'jobAttrControls';
     const sel = makeSelect(key);
+    // Only attributes that actually own mask grids get the button. Fields with
+    // no mask key (hair_length, pattern, symmetry) used to render a button that
+    // did nothing: hair_length is no longer a mask key at all — its lengths live
+    // inside each hair_style entry, edited from the atlas length selector.
+    const maskable = (opts.maskable && opts.maskable[key]) || [];
     const maskBtn = document.createElement('button');
     maskBtn.type = 'button';
     maskBtn.className = 'attrMaskBtn';
     maskBtn.textContent = '마스크';
     maskBtn.title = '이 값의 마스크를 칠합니다 (고급 섹션 열기)';
     maskBtn.onclick = () => opts.onMaskTarget(key, sel.value, true);
+    maskBtn.hidden = maskable.length === 0;
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'attrResetBtn';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickValue, rememberValue, resolveMaskTarget } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength } from './selection.js';
 
 const HAIR_STYLE = ['short', 'pixie', 'bob', 'long_straight', 'long_wavy', 'curly', 'ponytail', 'bun'];
 const HAIR_LENGTH = ['short', 'medium', 'long', 'very_long'];
@@ -38,4 +38,20 @@ test('resolveMaskTarget reports a fallback instead of silently switching', () =>
   assert.deepEqual(resolveMaskTarget(HAIR_STYLE, 'curly'), { value: 'curly', fallback: false });
   assert.deepEqual(resolveMaskTarget(['shallow'], 'normal'), { value: 'shallow', fallback: true });
   assert.deepEqual(resolveMaskTarget([], 'x'), { value: null, fallback: false });
+});
+
+const LENGTHS = ['short', 'medium', 'long', 'very_long'];
+
+test('the length selector follows the rendered combo', () => {
+  // The combo is what the renderer reads, so it wins over a stale local pick.
+  assert.equal(nextHairLength({ lengths: LENGTHS, current: 'short', comboLength: 'very_long' }), 'very_long');
+});
+
+test('a combo length the style does not offer falls back to the local pick', () => {
+  assert.equal(nextHairLength({ lengths: ['short', 'medium'], current: 'medium', comboLength: 'very_long' }), 'medium');
+});
+
+test('no usable pick falls back to the first length', () => {
+  assert.equal(nextHairLength({ lengths: LENGTHS, current: null, comboLength: null }), 'short');
+  assert.equal(nextHairLength({ lengths: [], current: 'short', comboLength: 'short' }), null);
 });
