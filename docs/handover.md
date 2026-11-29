@@ -43,6 +43,18 @@ Consequences that have already caused outages:
 4. `head.bottom` is stored in texture rows and Minecraft flips that face
    (`bottom_row`): texture row 7 touches the chin. Rows 6-7 therefore paint the
    **back** of the head, not the chin. The atlas does not compensate.
+5. **A style-owned `body.*` grid cannot be clipped by any length**, because
+   style ∩ length is ANDed and the style side has no length to shrink. The
+   2026-11-29 incident was the mirror of trap 3: `long_straight`/`long_wavy`
+   shipped `body.front` grids, so `long_straight + short` painted **44** torso
+   cells instead of 0 (a cape over a short haircut), and `hair_style.bob` added
+   6 cells at *every* length instead of clipping. Both are fixed; the guard is
+   `test_published_hair_masks_do_not_leak_a_drape`.
+
+**Test the asset, not the seeder.** `test_hair_masks_reproduce_the_procedural_
+coverage` builds its masks from `attribute_seeds`, so it validates the seeder
+forever and never sees what was published — that is how trap 5 shipped. Any new
+hair-mask invariant must call `use_real_attribute_masks()`.
 
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
@@ -109,9 +121,9 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 848 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 851 tests. Never pipe
   to `tail` when judging a result.
-- `tests/test_attribute_masks.py` (13 tests, ~5s) is the **only** suite that
+- `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.
 - `tests/conftest.py` hides every non-`hood`/`headwear`/`hood_fit` mask key so
   shape tests stay stable. A test that must see the real asset has to call

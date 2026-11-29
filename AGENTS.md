@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 848 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 851 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -159,6 +159,15 @@ Three rules, each learned from an incident (details in
   hood once).
 - **An all-zero face means "clip all", not "no constraint".** Do not "clean up"
   empty faces: removing the 21 in the hair masks changed 24 of 32 renders.
+- **A style must not own a `body.*` face.** Style ∩ length is ANDed and the
+  style side has no length to clip it, so a style-owned drape can never be
+  shortened (2026-11-29: `long_straight + short` painted 44 torso cells instead
+  of 0; `bob` added 6 at every length). No-drape styles clip with all zeros.
+
+Guarding a change: invariants that read the **asset** must call
+`conftest.use_real_attribute_masks()`. A mask test that builds its masks from
+`attribute_seeds` validates the seeder forever and can never see a bad publish —
+that is exactly how the style-drape leak shipped.
 
 The nape (`head.bottom`) is owned by `hair_length.*`; the renderer ignores a
 style's copy, and the editor warns when you paint the wrong one.
@@ -209,7 +218,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 848 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 851 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job

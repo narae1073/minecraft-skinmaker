@@ -348,6 +348,10 @@ function updateStatus() {
 // The nape (head.bottom) is owned by hair_length: the renderer ignores a style's
 // copy of that face, so anything painted on hair_style.*.head.bottom is silently
 // discarded. Say so instead of letting the atlas show a mask that never renders.
+// Hair masks are also only read on the head and the body: the atlas shows arm and
+// leg faces, and painting a hair key there renders nothing at all.
+const HAIR_PARTS = ['head.', 'body.'];
+
 function syncNapeHint() {
   const box = $('#napeHint');
   if (!box) return;
@@ -355,17 +359,24 @@ function syncNapeHint() {
   const btn = $('#napeSwitchBtn');
   const onNape = state.face === 'head.bottom';
   const onStyle = String(state.key || '').startsWith('hair_style');
-  const show = onNape && onStyle;
+  const onHair = String(state.key || '').startsWith('hair_');
+  const unreadFace = onHair && !HAIR_PARTS.some((p) => String(state.face || '').startsWith(p));
+  const showNape = onNape && onStyle;
+  const show = showNape || unreadFace;
   box.hidden = !show;
   if (!show) return;
   if (text) {
-    text.textContent = '턱(head.bottom)은 hair_length가 결정해요. '
-      + '여기 hair_style에 칠한 값은 렌더에 반영되지 않아요.';
+    text.textContent = unreadFace
+      ? '머리카락 마스크는 head와 body에만 반영돼요. '
+        + `${state.face}에 칠한 값은 렌더에 반영되지 않아요.`
+      : '턱(head.bottom)은 hair_length가 결정해요. '
+        + '여기 hair_style에 칠한 값은 렌더에 반영되지 않아요.';
   }
   if (btn) {
+    btn.hidden = !showNape;
+    if (!showNape) return;
     // hair_style and hair_length share only `short`, so don't require the same
     // value: swap key and let setKey pick a valid length for this key.
-    btn.hidden = false;
     btn.onclick = () => {
       setKey('hair_length');
       updateStatus();
