@@ -762,3 +762,37 @@ def test_preview_skin_changes_with_hair_length():
         "the rendered skin did not change with hair_length: "
         f"{hashes['short'][:12]} == {hashes['very_long'][:12]}"
     )
+
+
+def test_head_silhouette_is_read_and_written_where_the_renderer_expects():
+    """The editor must resolve hair faces exactly like the renderer.
+
+    The head silhouette (``head.top/front/left/right/back``) lives at the entry's
+    shared level while the nape and drape live under ``lengths``. The editor read
+    only ``lengths``, so the atlas showed no hair there; the first click then
+    created an empty per-length grid and the hair vanished ("bald").
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+
+    # conftest hides non-head keys by default; without this the asset reads as an
+    # empty dict and the assertions below would pass vacuously.
+    use_real_attribute_masks()
+    asset = AM.load_masks()
+    assert any(k.startswith("hair_style.") for k in asset), "hair masks missing"
+    for style in ("short", "bob", "long_straight", "curly"):
+        entry = asset[f"hair_style.{style}"]
+        lengths = AM.hair_lengths(entry)
+        for length in lengths:
+            for face in ("head.top", "head.front", "head.left", "head.right", "head.back"):
+                part, short = face.split(".", 1)
+                # Renderer resolution (per-length, else shared).
+                expected = AM.get_hair_mask(asset, style, length, "L1", part, short)
+                assert expected is not None, f"{style}/{length}/{face} resolved to nothing"
+                # The shared level must actually hold it, since no length overrides it.
+                per = (lengths.get(length) or {}).get("L1") or {}
+                assert face not in per, (
+                    f"{style}/{length}: {face} was copied into the per-length set; "
+                    "the shared silhouette must stay shared"
+                )
+                assert (entry.get("L1") or {}).get(face) == expected

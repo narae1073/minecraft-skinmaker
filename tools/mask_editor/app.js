@@ -1,6 +1,6 @@
 import { initViewer } from './viewer.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas } from './atlas.js';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -276,14 +276,12 @@ function readGrid(name, layer, face, sub) {
   const entry = state.masks?.[name];
   if (!entry) return null;
   if (sub === 'slim' && entry.slim?.[layer]?.[face]) return entry.slim[layer][face];
-  // Per-length first; a face missing there means "no constraint" for that
-  // length, so it must NOT silently fall back to the shared head grid.
-  if (state.key === HAIR_KEY && state.hairLength && entry.lengths) {
-    const per = entry.lengths[state.hairLength];
-    if (per) {
-      const g = (per[layer] || {})[face];
-      return g || null;
-    }
+  // A hair face lives either in the per-length set (nape, body drape) or in the
+  // entry's shared grid (the head silhouette). Read exactly like the renderer
+  // does, or the atlas shows nothing for the shared head faces and the first
+  // click replaces the silhouette with an empty per-length grid.
+  if (state.key === HAIR_KEY && state.hairLength) {
+    return readHairFace(entry, state.hairLength, layer, face);
   }
   return entry[layer]?.[face] || null;
 }
@@ -447,8 +445,25 @@ function applyCommand(cmd, forward) {
   }
   const list = forward ? cmd.changes : [...cmd.changes].reverse();
   for (const c of list) {
-    const grid = ensureGrid(c.name, c.layer, c.face, c.sub, { w: c.w, h: c.h });
-    grid[c.v][c.u] = forward ? c.to : c.from;
+    const entry = state.masks[c.name];
+    let grid;
+    if (entry && c.scope && c.key === HAIR_KEY) {
+      // Write back to the container the cell came from, not whatever the
+      // selector points at now.
+      if (c.scope === 'shared') {
+        if (!entry[c.layer]) entry[c.layer] = {};
+        grid = entry[c.layer][c.face] || (entry[c.layer][c.face] = blank(c.face));
+      } else {
+        if (!entry.lengths) entry.lengths = {};
+        if (!entry.lengths[c.hairLength]) entry.lengths[c.hairLength] = { L1: {}, L2: {} };
+        const per = entry.lengths[c.hairLength];
+        if (!per[c.layer]) per[c.layer] = {};
+        grid = per[c.layer][c.face] || (per[c.layer][c.face] = blank(c.face));
+      }
+    } else {
+      grid = ensureGrid(c.name, c.layer, c.face, c.sub, { w: c.w, h: c.h });
+    }
+    if (grid && grid[c.v]) grid[c.v][c.u] = forward ? c.to : c.from;
   }
 }
 
@@ -508,9 +523,15 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
     }
     return entry.slim[layer][face];
   }
-  // Painting a hair style at a length writes into that length's grid set, so
-  // one style can hold a different drape per length.
+  // Write where the face already lives (see writeHairScope): the shared head
+  // silhouette stays shared, the nape and drape stay per-length. Creating an
+  // empty per-length grid for a shared face used to erase the hair.
   if (state.key === HAIR_KEY && state.hairLength) {
+    if (writeHairScope(entry, state.hairLength, layer, face) === 'shared') {
+      if (!entry[layer]) entry[layer] = {};
+      if (!entry[layer][face]) entry[layer][face] = blank(face);
+      return entry[layer][face];
+    }
     if (!entry.lengths) entry.lengths = {};
     if (!entry.lengths[state.hairLength]) entry.lengths[state.hairLength] = { L1: {}, L2: {} };
     const per = entry.lengths[state.hairLength];
@@ -531,8 +552,15 @@ function setCell(box, u, v, value) {
   const from = grid[v][u];
   if (from === value) return false;
   grid[v][u] = value;
+  // Record where the cell actually lives. ensureGrid derives the container from
+  // the *current* key/length, so an undo after switching value or length would
+  // otherwise write into a different grid and silently do nothing.
   if (txn) txn.push({ name, layer: box.layer, face: box.face, sub: box.sub || null,
-                      w: box.w, h: box.h, u, v, from, to: value });
+                      w: box.w, h: box.h, u, v, from, to: value,
+                      scope: (state.key === HAIR_KEY && state.hairLength)
+                        ? writeHairScope(state.masks[name], state.hairLength, box.layer, box.face)
+                        : null,
+                      hairLength: state.hairLength, key: state.key });
   return true;
 }
 

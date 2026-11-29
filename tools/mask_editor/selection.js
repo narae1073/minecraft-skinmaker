@@ -42,3 +42,27 @@ export function nextHairLength({ lengths = [], current = null, comboLength = nul
   if (lengths.includes(current)) return current;
   return lengths[0];
 }
+
+// Where a hair face lives, mirroring skinmaker.attribute_masks.get_hair_mask:
+// a per-length grid wins when the face exists there, otherwise the entry's
+// shared grid. The editor used to read per-length only, so the shared head
+// silhouette (head.top/front/left/right/back) looked empty and a click created an
+// empty per-length grid there - erasing the hair.
+export const HAIR_SHARED_FACE = /^head\.(top|front|left|right|back)$/;
+
+export function readHairFace(entry, length, layer, face) {
+  const per = entry && entry.lengths && entry.lengths[length];
+  const perGrid = per && per[layer] && per[layer][face];
+  if (perGrid) return perGrid;
+  return (entry && entry[layer] && entry[layer][face]) || null;
+}
+
+// Which container a write should target. Faces that already exist somewhere keep
+// living there; a brand-new face follows the renderer's rule: length-varying
+// faces (the nape, the body drape) go per-length, the silhouette stays shared.
+export function writeHairScope(entry, length, layer, face) {
+  const per = entry && entry.lengths && entry.lengths[length];
+  if (per && per[layer] && per[layer][face]) return 'per-length';
+  if (entry && entry[layer] && entry[layer][face]) return 'shared';
+  return HAIR_SHARED_FACE.test(face) ? 'shared' : 'per-length';
+}
