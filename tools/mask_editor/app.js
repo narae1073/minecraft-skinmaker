@@ -1,6 +1,6 @@
 import { initViewer } from './viewer.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas } from './atlas.js';
-import { pickValue, rememberValue, resolveMaskTarget } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -184,7 +184,11 @@ function syncComboUI() {
 function setCombo(key, value) {
   if (!state.combo || !state.enums[key] || !state.enums[key].includes(value)) return;
   state.combo[key] = value;
-  saveCombo(); syncComboUI(); schedulePreview();
+  saveCombo(); syncComboUI();
+  // Changing hair_length from the attribute panel must move the "수정 중"
+  // selector too, and the selector must write back the other way.
+  if (key === 'hair_length') { syncHairLength(); renderMaskTarget(); }
+  schedulePreview();
 }
 
 function renderCombo() {
@@ -798,20 +802,31 @@ function renderMaskTarget() {
 function setHairLength(name) {
   if (state.hairLength === name) return;
   state.hairLength = name;
+  // The renderer builds its attributes from `combo`, so the base skin and the 3D
+  // view kept drawing the previous length while only the atlas followed this
+  // button. Keep the two in sync: this button changes the drawn length too.
+  if (state.combo && state.enums?.hair_length?.includes(name)) {
+    state.combo.hair_length = name;
+    saveCombo();
+    syncComboUI();
+  }
   renderMaskTarget();
   scheduleDraw();
-  if (!JOB) schedulePreview();
+  schedulePreview(0);
 }
 
-// Pick the length to show when a hair_style value is selected.
+// Pick the length to show when a hair_style value is selected. The combo is the
+// source of truth for what gets rendered, so the selector follows it; the
+// selector writes back to the combo in setHairLength.
 function syncHairLength() {
   if (state.key !== HAIR_KEY) { state.hairLength = null; return; }
   const lengths = hairLengthsOf(maskName());
   if (!lengths.length) { state.hairLength = null; return; }
-  if (!lengths.includes(state.hairLength)) {
-    const comboLength = state.combo && state.combo.hair_length;
-    state.hairLength = lengths.includes(comboLength) ? comboLength : lengths[0];
-  }
+  state.hairLength = nextHairLength({
+    lengths,
+    current: state.hairLength,
+    comboLength: state.combo && state.combo.hair_length,
+  });
 }
 
 function syncTabs() {

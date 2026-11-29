@@ -694,3 +694,71 @@ def test_nape_hint_lives_in_the_always_visible_viewer_pane():
     # And it must be an overlay, not a block that pushes layout down.
     style = html[html.index(".napeHint {"):html.index(".napeHint {") + 400]
     assert "position: absolute" in style
+
+
+def _combo_for(length):
+    return dict(mod.DEFAULT_COMBO, hair_style="long_straight", hair_length=length)
+
+
+def test_preview_mask_shows_the_per_length_grids():
+    """Mask view must draw the nested per-length grids, not nothing.
+
+    Mask view used the flat ``AM.get_mask`` lookup, which cannot see a
+    ``hair_style`` entry's ``lengths`` sub-dict, so it painted no mask cells at
+    all while Final view looked correct — the reported "only the diagonal
+    atlas layout changes" symptom.
+    """
+    from PIL import Image
+
+    c = TestClient(mod.app)
+    masks = mod._defaults()
+
+    def teal_texels(length):
+        r = c.post("/api/preview", json={
+            "combo": _combo_for(length), "model": "classic", "key": "hair_style",
+            "value": "long_straight", "masks": masks, "mode": "mask", "source": "draft",
+        })
+        assert r.status_code == 200, r.text
+        assert r.json()["mask"], "mask mode must return a mask image"
+        img = Image.open(mod.OUT / "preview_mask.png").convert("RGBA")
+        return sum(1 for p in img.get_flattened_data()
+                   if p[3] > 0 and p[:3] in ((0, 150, 190), (0, 220, 240)))
+
+    counts = {length: teal_texels(length) for length in ("short", "medium", "long", "very_long")}
+    assert all(n > 0 for n in counts.values()), f"mask view painted nothing: {counts}"
+    # The drape grows with the length, so the mask overlay must too. A sorted()
+    # check alone passes on a constant sequence, which is exactly the bug: the
+    # flat lookup painted the shared head grid for every length.
+    ordered = [counts[l] for l in ("short", "medium", "long", "very_long")]
+    assert len(set(ordered)) > 1, (
+        f"mask overlay is identical at every length - the per-length grids are "
+        f"not being read: {counts}"
+    )
+    assert ordered == sorted(ordered), f"mask overlay does not grow with length: {counts}"
+
+
+def test_preview_skin_changes_with_hair_length():
+    """Final view must re-render when the length changes.
+
+    The length buttons only set ``state.hairLength``, which the renderer never
+    read: it builds attributes from the combo, so the base skin and the 3D view
+    kept drawing the previous length (the reported symptom).
+    """
+    import hashlib
+
+    c = TestClient(mod.app)
+    masks = mod._defaults()
+
+    def skin_hash(length):
+        r = c.post("/api/preview", json={
+            "combo": _combo_for(length), "model": "classic", "key": "hair_style",
+            "value": "long_straight", "masks": masks, "mode": "final", "source": "draft",
+        })
+        assert r.status_code == 200, r.text
+        return hashlib.sha256((mod.OUT / "preview.png").read_bytes()).hexdigest()
+
+    hashes = {length: skin_hash(length) for length in ("short", "very_long")}
+    assert hashes["short"] != hashes["very_long"], (
+        "the rendered skin did not change with hair_length: "
+        f"{hashes['short'][:12]} == {hashes['very_long'][:12]}"
+    )

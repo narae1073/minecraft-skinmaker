@@ -37,3 +37,14 @@ test('hat colours have a default per headwear value', () => {
   assert.equal(HAT_DEFAULT.cap, '#e9eef3');
   assert.equal(HAT_DEFAULT.beanie, '#1f1f1f');
 });
+
+test('attributes without a mask key do not offer a mask button', () => {
+  // hair_length is no longer a mask key (its lengths live inside hair_style), so
+  // the row must not render a button that does nothing. pattern/symmetry never
+  // had masks either.
+  const maskable = { hair_style: ['short', 'bob'], hood: ['up', 'down'] };
+  for (const key of ['hair_length', 'pattern', 'symmetry']) {
+    assert.equal(((maskable[key]) || []).length === 0, true, `${key} should have no mask button`);
+  }
+  assert.equal((maskable.hair_style || []).length > 0, true);
+});

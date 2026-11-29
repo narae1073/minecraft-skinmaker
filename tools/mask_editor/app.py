@@ -559,10 +559,17 @@ async def preview(req: Request):
     if mode == "mask":
         canvas = R.render(observed, attrs, (), mask_override={}, model=model)
         shown = AM.resolve_model(masks, model)
+        # A hair_style entry nests one grid set per length, so the flat lookup
+        # returned None and Mask view drew nothing. Resolve the length the same
+        # way the renderer does.
+        hair_length = attrs.get("hair_length") or "short"
         for layer, layer_index in (("L1", 0), ("L2", 1)):
             for face in FACES:
                 part, short = face.split(".", 1)
-                grid = AM.get_mask(shown, key, value, layer, part, short)
+                if key == "hair_style":
+                    grid = AM.get_hair_mask(shown, value, hair_length, layer, part, short)
+                else:
+                    grid = AM.get_mask(shown, key, value, layer, part, short)
                 if not grid:
                     continue
                 color = (0, 150, 190, 255) if layer == "L1" else (0, 220, 240, 255)

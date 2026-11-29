@@ -32,3 +32,13 @@ export function resolveMaskTarget(values, preferred) {
   if (list.includes(preferred)) return { value: preferred, fallback: false };
   return { value: list[0], fallback: true };
 }
+
+// A hair_style entry nests one grid set per length. The length selector and the
+// attribute panel's hair_length dropdown both change what gets rendered, so they
+// must agree: the combo drives the renderer, and the selector writes back to it.
+export function nextHairLength({ lengths = [], current = null, comboLength = null } = {}) {
+  if (!lengths.length) return null;
+  if (lengths.includes(comboLength)) return comboLength;
+  if (lengths.includes(current)) return current;
+  return lengths[0];
+}
