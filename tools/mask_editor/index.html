@@ -743,6 +743,12 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button id="clearBtn">이 면 지우기</button>
         <button id="fillBtn">이 면 채우기</button>
       </div>
+      <div class="row" id="hairScopeRow" hidden>
+        <label title="머리 실루엣처럼 모든 길이에 공통인 면은 '공유'에, 길이마다 다르게 칠하려면 '이 길이만'을 고르세요">
+          <input type="checkbox" id="lengthOnly" /> 이 길이만
+        </label>
+        <span class="hint" id="hairScopeHint"></span>
+      </div>
     </div>
     <div id="fileSection">
       <div class="sectionTitle">파일</div>

@@ -60,9 +60,12 @@ export function readHairFace(entry, length, layer, face) {
 // Which container a write should target. Faces that already exist somewhere keep
 // living there; a brand-new face follows the renderer's rule: length-varying
 // faces (the nape, the body drape) go per-length, the silhouette stays shared.
-export function writeHairScope(entry, length, layer, face) {
+export function writeHairScope(entry, length, layer, face, lengthOnly = false) {
   const per = entry && entry.lengths && entry.lengths[length];
   if (per && per[layer] && per[layer][face]) return 'per-length';
+  // "이 길이만" lets the user turn a shared silhouette face into a per-length
+  // one, which is how L2 hair is made to differ between lengths.
+  if (lengthOnly) return 'per-length';
   if (entry && entry[layer] && entry[layer][face]) return 'shared';
   return HAIR_SHARED_FACE.test(face) ? 'shared' : 'per-length';
 }

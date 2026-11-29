@@ -66,7 +66,7 @@ const state = {
   mode: 'paint', viewMode: 'final', source: 'draft', mirror: false,
   brush: loadBrush(),
   zoom: 8, hover: null,
-  lastValue: {}, hairLength: null,
+  lastValue: {}, hairLength: null, lengthOnly: false,
   painting: false, painting3d: false, stroke: 0, last: null, baseImg: null,
   history: { undo: [], redo: [] }, showBase: true,
   dirty: false, saving: false, savePromise: null, savedRevision: null, autosaveTimer: null,
@@ -375,11 +375,13 @@ function updateStatus() {
   syncNapeHint();
 }
 
-// The nape (head.bottom) is owned by hair_length: the renderer ignores a style's
-// copy of that face, so anything painted on hair_style.*.head.bottom is silently
-// discarded. Say so instead of letting the atlas show a mask that never renders.
-// Hair masks are also only read on the head and the body: the atlas shows arm and
-// leg faces, and painting a hair key there renders nothing at all.
+// Hair masks are only read on the head and the body: the atlas shows arm and leg
+// faces, and painting a hair key there renders nothing at all. That is the only
+// remaining warning — the nape (head.bottom) is an ordinary per-length face now,
+// so the old "hair_length owns the nape" banner became wrong: it told the user
+// their paint was discarded while the renderer was applying it, and its switch
+// button pointed at a key that no longer exists (setKey('hair_length') left
+// state.value undefined and cleared the selection).
 const HAIR_PARTS = ['head.', 'body.'];
 
 function syncNapeHint() {
@@ -390,30 +392,14 @@ function syncNapeHint() {
   if (!box) return;
   const text = $('#napeHintText');
   const btn = $('#napeSwitchBtn');
-  const onNape = state.face === 'head.bottom';
-  const onStyle = String(state.key || '').startsWith('hair_style');
   const onHair = String(state.key || '').startsWith('hair_');
   const unreadFace = onHair && !HAIR_PARTS.some((p) => String(state.face || '').startsWith(p));
-  const showNape = onNape && onStyle;
-  const show = showNape || unreadFace;
-  box.hidden = !show;
-  if (!show) return;
+  box.hidden = !unreadFace;
+  if (btn) btn.hidden = true;
+  if (!unreadFace) return;
   if (text) {
-    text.textContent = unreadFace
-      ? '머리카락 마스크는 head와 body에만 반영돼요. '
-        + `${state.face}에 칠한 값은 렌더에 반영되지 않아요.`
-      : '턱(head.bottom)은 hair_length가 결정해요. '
-        + '여기 hair_style에 칠한 값은 렌더에 반영되지 않아요.';
-  }
-  if (btn) {
-    btn.hidden = !showNape;
-    if (!showNape) return;
-    // hair_style and hair_length share only `short`, so don't require the same
-    // value: swap key and let setKey pick a valid length for this key.
-    btn.onclick = () => {
-      setKey('hair_length');
-      updateStatus();
-    };
+    text.textContent = '머리카락 마스크는 head와 body에만 반영돼요. '
+      + `${state.face}에 칠한 값은 렌더에 반영되지 않아요.`;
   }
 }
 
@@ -527,7 +513,7 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
   // silhouette stays shared, the nape and drape stay per-length. Creating an
   // empty per-length grid for a shared face used to erase the hair.
   if (state.key === HAIR_KEY && state.hairLength) {
-    if (writeHairScope(entry, state.hairLength, layer, face) === 'shared') {
+    if (writeHairScope(entry, state.hairLength, layer, face, state.lengthOnly) === 'shared') {
       if (!entry[layer]) entry[layer] = {};
       if (!entry[layer][face]) entry[layer][face] = blank(face);
       return entry[layer][face];
@@ -558,7 +544,7 @@ function setCell(box, u, v, value) {
   if (txn) txn.push({ name, layer: box.layer, face: box.face, sub: box.sub || null,
                       w: box.w, h: box.h, u, v, from, to: value,
                       scope: (state.key === HAIR_KEY && state.hairLength)
-                        ? writeHairScope(state.masks[name], state.hairLength, box.layer, box.face)
+                        ? writeHairScope(state.masks[name], state.hairLength, box.layer, box.face, state.lengthOnly)
                         : null,
                       hairLength: state.hairLength, key: state.key });
   return true;
@@ -824,6 +810,24 @@ function renderMaskTarget() {
     const box = activeBox();
     const where = box ? `${box.layer} · ${box.face}` : '면 선택 없음';
     meta.textContent = `${where} · model=${state.model}`;
+  }
+  // Hair styles can store a face per length; offer the explicit scope choice so
+  // L1/L2 can differ between lengths instead of always editing the shared copy.
+  const scopeRow = $('#hairScopeRow');
+  if (scopeRow) {
+    const hair = state.key === HAIR_KEY && Boolean(state.hairLength);
+    scopeRow.hidden = !hair;
+    const info = $('#hairScopeHint');
+    if (info && hair) {
+      const box = activeBox();
+      const entry = state.masks[maskName()];
+      const scope = box && entry
+        ? writeHairScope(entry, state.hairLength, box.layer, box.face, state.lengthOnly)
+        : null;
+      info.textContent = scope === 'per-length'
+        ? `${state.hairLength} 전용`
+        : scope === 'shared' ? '모든 길이 공통' : '';
+    }
   }
 }
 
@@ -1174,6 +1178,10 @@ function bindButtons() {
   $('#hoodModeBtn').onclick = () => setViewMode('final');
   $('#maskModeBtn').onclick = () => setViewMode('mask');
   $('#mirror').onchange = (e) => { state.mirror = e.target.checked; };
+  const lengthOnly = $('#lengthOnly');
+  if (lengthOnly) {
+    lengthOnly.onchange = (e) => { state.lengthOnly = e.target.checked; renderMaskTarget(); };
+  }
   $('#undoBtn').onclick = undo;
   $('#redoBtn').onclick = redo;
   $('#resetBtn').onclick = resetToSeed;
