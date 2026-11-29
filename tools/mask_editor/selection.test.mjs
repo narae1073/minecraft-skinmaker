@@ -82,3 +82,15 @@ test('a brand-new face follows the renderer rule', () => {
   assert.equal(writeHairScope(entry, 'short', 'L1', 'head.bottom'), 'per-length');
   assert.equal(writeHairScope(entry, 'short', 'L1', 'body.front'), 'per-length');
 });
+
+test('"이 길이만" turns a shared face into a per-length one', () => {
+  // The head silhouette is stored shared, so without this the L2 hair of every
+  // length was necessarily identical.
+  const entry = { L2: { 'head.front': [[1]] }, lengths: { long: { L2: {} } } };
+  assert.equal(writeHairScope(entry, 'long', 'L2', 'head.front'), 'shared');
+  assert.equal(writeHairScope(entry, 'long', 'L2', 'head.front', true), 'per-length');
+  // An existing per-length grid still wins either way.
+  const split = { L2: { 'head.front': [[1]] }, lengths: { long: { L2: { 'head.front': [[0]] } } } };
+  assert.equal(writeHairScope(split, 'long', 'L2', 'head.front'), 'per-length');
+  assert.equal(writeHairScope(split, 'long', 'L2', 'head.front', true), 'per-length');
+});
