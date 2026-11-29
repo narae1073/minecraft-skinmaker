@@ -973,3 +973,30 @@ S0 quality/face detection (YuNet) → S1 colour measurement (white-balance + ban
   - 검증: `pytest -q` → **848 passed in 196.72s**. 배포 후 라이브 자산으로 드레이프 측정(bob 6/6/6/6, long_straight 44/24/42/44, long_wavy 40/22/40/40, curly 0/24/47/60), approval sha 일치, style nape 없음.
   - 배포: PR #157, 머지 `2221e8c`, run `46245462933` **success**, 재시작 18:06:15 KST, health 200.
   - 시각 자료: `out/theme/131-hair-publish-verify.png` (OLD | NEW, 5스타일 × 4길이).
+
+## Two named deploy paths (2026-11-29)
+
+Production only deploys from `master`; the release clone runs
+`scripts/deploy.sh`. Two shortcuts now have names so a request is unambiguous.
+
+| request | what runs | time |
+|---|---|---|
+| **"빠른 배포"** | mask test → commit → PR → `--admin` merge → `deploy.sh --skip-tests` | ~1 min |
+| **"마스크만 배포"** | same, but `deploy.sh --masks-only` (asserts assets-only) | ~30 s |
+
+`--filter`-free detail:
+
+- `--skip-tests` skips **only** `pytest`. `npm ci/lint/build` always run.
+- `--masks-only` skips pip, the frontend build and pytest. It refuses unless the
+  tree since the last **recorded frontend build** differs only in `assets/`
+  (plus `deploy.sh`). A full deploy writes that commit to
+  `.frontend-build-commit`, which is gitignored.
+- Comparing against a recorded build commit (not against the pull) closes a hole:
+  re-running the deploy with nothing to pull used to see "0 commits" and skip a
+  rebuild that was actually needed.
+- Both guards were exercised in a scratch repo: assets-only passes; a frontend
+  change is refused, including on a repeat run with nothing to pull; a missing
+  build record is refused; a full mock deploy records the new commit.
+
+Never use file copying (`cp` into the release clone) as a "fast" path: the next
+`git pull --ff-only` reverts it.

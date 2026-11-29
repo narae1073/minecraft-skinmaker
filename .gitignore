@@ -21,3 +21,4 @@ backend/private/
 docs/assets/qa/qa-overview.png
 docs/assets/qa/qa-explainer.png
 scripts/build_pack_review.py
+.frontend-build-commit
