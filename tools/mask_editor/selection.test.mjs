@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope } from './selection.js';
 
 const HAIR_STYLE = ['short', 'pixie', 'bob', 'long_straight', 'long_wavy', 'curly', 'ponytail', 'bun'];
 const HAIR_LENGTH = ['short', 'medium', 'long', 'very_long'];
@@ -54,4 +54,31 @@ test('a combo length the style does not offer falls back to the local pick', () 
 test('no usable pick falls back to the first length', () => {
   assert.equal(nextHairLength({ lengths: LENGTHS, current: null, comboLength: null }), 'short');
   assert.equal(nextHairLength({ lengths: [], current: 'short', comboLength: 'short' }), null);
+});
+
+test('shared head faces are read from the shared grid', () => {
+  // Regression: the atlas showed no hair for head.left/right because the editor
+  // only looked in `lengths`, and clicking created an empty grid there.
+  const entry = { L1: { 'head.left': [[1, 0], [0, 1]] }, lengths: { short: { L1: { 'head.bottom': [[1]] } } } };
+  assert.deepEqual(readHairFace(entry, 'short', 'L1', 'head.left'), [[1, 0], [0, 1]]);
+  assert.deepEqual(readHairFace(entry, 'short', 'L1', 'head.bottom'), [[1]]);
+  assert.equal(readHairFace(entry, 'short', 'L1', 'head.front'), null);
+});
+
+test('a per-length grid wins over the shared one for the same face', () => {
+  const entry = { L1: { 'head.bottom': [[9]] }, lengths: { long: { L1: { 'head.bottom': [[1]] } } } };
+  assert.deepEqual(readHairFace(entry, 'long', 'L1', 'head.bottom'), [[1]]);
+});
+
+test('writes go where the face already lives', () => {
+  const entry = { L1: { 'head.left': [[1]] }, lengths: { short: { L1: { 'head.bottom': [[1]] } } } };
+  assert.equal(writeHairScope(entry, 'short', 'L1', 'head.left'), 'shared');
+  assert.equal(writeHairScope(entry, 'short', 'L1', 'head.bottom'), 'per-length');
+});
+
+test('a brand-new face follows the renderer rule', () => {
+  const entry = { L1: {}, lengths: { short: {} } };
+  assert.equal(writeHairScope(entry, 'short', 'L1', 'head.left'), 'shared');
+  assert.equal(writeHairScope(entry, 'short', 'L1', 'head.bottom'), 'per-length');
+  assert.equal(writeHairScope(entry, 'short', 'L1', 'body.front'), 'per-length');
 });
