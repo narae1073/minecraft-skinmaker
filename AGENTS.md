@@ -1,17 +1,21 @@
 # Agent contract — skinmaker
 
-Read `docs/handover.md` first. Two people work on this repo with coding agents;
-this file is the shared contract.
+Read `docs/handover.md` first: it is a short, current-state brief (where the
+work is, the mask model, deploy paths, and the traps that have already caused
+incidents). Two people work on this repo with coding agents; this file is the
+shared contract.
 
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3 min). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 848 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
 .venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8001
 ./scripts/editor_dev.sh               # developer mask editor on 127.0.0.1:8765 (token in out/mask_editor/access_token)
+
+.venv/bin/python -m pytest tests/test_attribute_masks.py -q   # 5s: the only mask-content suite
 ```
 
 Use `.venv/bin/python` (Windows: `.venv\Scripts\python.exe`) — not `python`, not `uv`.
@@ -92,21 +96,72 @@ force-add them.
 ## Deploying
 
 Deployment is **automatic on merge to `master`**: the self-hosted runner
-`skinmaker-home` runs `/home/achi/Programming/skinmaker-release/scripts/deploy.sh`
-(`push: master` → `.github/workflows/deploy.yml`). It pulls, installs, builds,
-tests, restarts `skinmaker`, and health-checks.
+`skinmaker-home` runs
+`/home/achi/Programming/skinmaker-release/scripts/deploy.sh --auto`
+(`push: master` → `.github/workflows/deploy.yml`).
+
+`--auto` chooses the path after pulling:
+
+| commits since the last deploy | path | time |
+|---|---|---|
+| `assets/` only (plus `deploy.sh`) | `--masks-only`: no pip, no build, no pytest | ~30 s |
+| anything else, including docs | full deploy | ~4 min |
+
+`--masks-only` refuses if the frontend moved since the recorded build
+(`.frontend-build-commit`, gitignored) or if `frontend/dist` is missing; `--auto`
+then falls back to a full deploy instead of failing.
+
+**A full deploy is dominated by `pytest` (~230 s).** Measured: `npm ci` 3.0 s,
+`lint` 2.2 s, `build` 0.9 s, `pip` 0.5 s, restart 0.15 s. `--skip-tests` still
+takes 3-4 minutes; there is no one-minute full deploy. CI is ~2 minutes.
+
+**Bootstrap gotcha — read before changing the deploy script.** The runner
+executes `deploy.sh` *before* it pulls, so the version that runs is the one
+already on the host. After merging a change to `scripts/deploy.sh` or to the
+flags the workflow passes, run **one manual `./scripts/deploy.sh` on the host**;
+until then the old script runs and rejects the new flag.
 
 Manual fallback on the host only:
 
 ```bash
 cd /home/achi/Programming/skinmaker-release
-./scripts/deploy.sh
+./scripts/deploy.sh                 # full: pull, install, build, test, restart
+./scripts/deploy.sh --masks-only    # assets/ only: pull, restart, health (~30 s)
+./scripts/deploy.sh --skip-tests    # emergency hotfix (frontend still builds)
 ```
+
+If a deploy ends `cancelled`/`failure` with no failing step, the runner is
+probably offline (it has been OOM-killed before — check `free -h`). Inspect with
+`gh api repos/narae1073/minecraft-skinmaker/actions/runners` and restart
+`actions.runner.narae1073-minecraft-skinmaker.skinmaker-home.service`.
+
+**Wait with `gh pr checks <n> --watch` or `gh run watch <id> --exit-status`, not
+a guessed `sleep`.** Fixed sleeps have wasted more session time than any bug.
 
 Never deploy from a dev checkout. The DSH checkout
 (`/home/achi/Programming/skinmaker`) and the Codex clone
 (`/home/achi/Programming/skinmaker-codex`) are development only. Do not restart
 `cloudflared-*` services while debugging the app.
+
+## Publishing masks (developer editor)
+
+`./scripts/editor_dev.sh` serves the standalone editor; the `프로덕션에 반영`
+button **only writes the local `assets/attribute_masks.json`**. It is not a
+deploy — commit and merge it like any other change.
+
+Three rules, each learned from an incident (details in
+`docs/attribute-masks.md`):
+
+- **Hair masks ship as a set.** `hair_length.*` without the matching
+  `hair_style.*` leaks a drape onto no-drape styles.
+- **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
+  the editor never seeded; publishing one erases the real mask (this wiped the
+  hood once).
+- **An all-zero face means "clip all", not "no constraint".** Do not "clean up"
+  empty faces: removing the 21 in the hair masks changed 24 of 32 renders.
+
+The nape (`head.bottom`) is owned by `hair_length.*`; the renderer ignores a
+style's copy, and the editor warns when you paint the wrong one.
 
 ## Public site
 
@@ -120,6 +175,13 @@ that exposes the Gemini key client-side, and keep the upload/rate limits in
 - Pipeline: `skinmaker/format.py` (UV truth) → `colors.py` → `attributes.py`/`classify.py` → `render.py` → `candidates.py`.
 - API: `backend/app.py`. UI: `frontend/src/App.jsx` + `components/`.
 - Tests: `tests/` (contract-style; `tests/fixtures/` are committed).
+- Attribute masks: `skinmaker/attribute_masks.py` (load/validate),
+  `skinmaker/attribute_seeds.py` (procedural seeds),
+  `skinmaker/mask_publish.py` (selective publish), asset in
+  `assets/attribute_masks.json`. Policy and A/B method: `docs/attribute-masks.md`.
+- Developer editors: `tools/mask_editor/` (standalone) and the job editor
+  (`/edit/{id}`). Note `EDITOR_LIB_FILES` in `backend/app.py`: the job route
+  serves an allowlist, so a new editor module must be added there.
 - Design history: `docs/superpowers/`, `docs/ledger/`.
 
 ## Browser QA (headless Chrome)
@@ -147,8 +209,8 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~4 min) once before merging. Budget ~10 min for CI (`test`,
-  `test-windows`, `web`) plus deploy.
+  (~3.5 min, 848 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
   route serves an allowlist, unlike the standalone dev server), and the console
@@ -161,3 +223,8 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 At the end of a session update `docs/handover.md` and put evidence (commands +
 results, risks) in the PR description. If a policy or constant changes, include
 a recorded A/B baseline.
+
+`docs/handover.md` is a **short current-state brief, not a diary**: update the
+sections that changed and let git log carry per-session history. Keep it skimmable
+— the mask model, the deploy paths and the known traps are the parts a fresh
+agent needs.
