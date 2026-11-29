@@ -654,3 +654,23 @@ A published asset with an 8-cell style nape went through unnoticed.
 the asset invariant calls it (plus asserts hair keys are present, so it can never
 pass vacuously again). Verified by injecting the exact bad payload: the test now
 fails with the offending key.
+
+## Owner-edited hair drape (2026-11-30)
+
+The owner now edits the drape and head silhouettes by hand, per style and per
+length. **The masks are authoritative for the drape**: a `body.front` face that
+exists at a length decides it, even when it is all-zero ("clip everything").
+Only a face absent at both the per-length and the shared level falls back to the
+rule renderer.
+
+That retires the earlier "masks must not change the procedural drape" check.
+What replaces it, in `test_published_hair_masks_drape_is_independent_and_renders`:
+
+- every style x length still renders a **valid** skin (`validate_image`), so a
+  hand edit cannot ship a broken texture;
+- when a length stores no `body.front` face, the drape must equal the procedural
+  render — the assertion that would have caught the original bob leak.
+
+`tests/fixtures/hair_baseline.json` was regenerated for these edits. Regenerate
+it with `scripts/hair_baseline.py` whenever a pixel change is intended; a test
+failure there lists the exact combinations that moved.
