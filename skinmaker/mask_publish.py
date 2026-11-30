@@ -126,6 +126,56 @@ def absorb_hair_lengths(masks: dict) -> dict:
     return out
 
 
+def hair_length_diff(draft: dict, production: dict) -> dict[str, dict[str, str]]:
+    """Which lengths of each hair_style key differ, and how.
+
+    Applying a whole key replaces *every* length inside it, so a user who edited
+    only `long_straight`'s medium would also overwrite its short/long/very_long
+    (and any unrelated length that merely drifted). Reporting the diff per length
+    lets the publish dialog offer the granularity the data actually has.
+
+    Returns ``{key: {"changed": [lengths], "added": [lengths], "same": [...]}}``
+    for entries that carry per-length grids; other keys are omitted.
+    """
+    from . import attribute_masks as AM
+
+    out: dict[str, dict[str, list[str]]] = {}
+    for key, entry in draft.items():
+        if not key.startswith("hair_style."):
+            continue
+        d_len = AM.hair_lengths(entry)
+        if not d_len:
+            continue
+        p_len = AM.hair_lengths(production.get(key))
+        changed, added, same = [], [], []
+        for length in AM.ENUMS["hair_length"]:
+            if length not in d_len:
+                continue
+            if length not in p_len:
+                added.append(length)
+            elif d_len[length] != p_len[length]:
+                changed.append(length)
+            else:
+                same.append(length)
+        if changed or added:
+            out[key] = {"changed": changed, "added": added, "same": same}
+    return out
+
+
+def scoped_entry(entry: dict, lengths: list[str]):
+    """A hair_style entry carrying only ``lengths`` from ``entry``.
+
+    Used to merge one length without touching its siblings: the other lengths are
+    taken from production by the caller, so they cannot be overwritten by a draft
+    that merely drifted.
+    """
+    from . import attribute_masks as AM
+
+    per = AM.hair_lengths(entry)
+    return {**{k: v for k, v in entry.items() if k != AM.LENGTHS_KEY},
+            AM.LENGTHS_KEY: {L: per[L] for L in lengths if L in per}}
+
+
 def is_all_zero(entry) -> bool:
     """True when a mask entry paints no cells at all."""
     if not isinstance(entry, dict):
@@ -184,12 +234,18 @@ def stub_keys(draft: dict, production: dict) -> list[str]:
 def merge_masks(asset_path: str | Path, approval_path: str | Path,
                 draft_path: str | Path, keys: list[str], *,
                 backup_dir: str | Path, approved_by: str = "editor",
-                drop_keys: list[str] | None = None) -> dict:
+                drop_keys: list[str] | None = None,
+                length_scopes: dict[str, list[str]] | None = None) -> dict:
     """Merge ``keys`` from the draft into the production asset.
 
     ``drop_keys`` removes entries that no longer exist (the hair-length key was
     absorbed into hair_style, so it has to disappear rather than linger as dead
     data the renderer ignores).
+
+    ``length_scopes`` narrows a hair_style key to specific lengths: the draft's
+    grids for those lengths are merged and every other length keeps production's
+    value. Without it a whole-key merge replaces all four lengths, so editing one
+    length silently republished the others.
 
     Returns a summary with the previous/next key counts, the backup path and the
     approval SHA. Raises ``ValueError`` for an invalid selection or asset.
@@ -226,7 +282,18 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
 
     merged = dict(previous)
     for key in keys:
-        merged[key] = draft[key]
+        lengths = (length_scopes or {}).get(key)
+        if lengths and key.startswith("hair_style."):
+            # Splice only the chosen lengths over production's copy.
+            base = merged.get(key) or previous.get(key) or {}
+            per_prod = AM.hair_lengths(base)
+            per_draft = AM.hair_lengths(draft[key])
+            splice = {**{k: v for k, v in base.items() if k != AM.LENGTHS_KEY},
+                      AM.LENGTHS_KEY: {**per_prod,
+                                       **{L: per_draft[L] for L in lengths if L in per_draft}}}
+            merged[key] = splice
+        else:
+            merged[key] = draft[key]
     dropped = sorted(k for k in drop_keys if k in merged)
     for key in drop_keys:
         merged.pop(key, None)

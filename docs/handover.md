@@ -86,6 +86,21 @@ used, so it opens on the right body.
 
 ## Publishing masks from the developer editor
 
+### Per-length publishing (hair)
+
+A `hair_style.*` entry holds four lengths, and `merge_masks` replaces a key
+**whole**. Publishing after editing only `long_straight`'s `medium` therefore
+also republished its short/long/very_long — including any drift the user never
+touched (the editor strips `body.back` on load, so production-vs-draft drift on
+that face shows up as a phantom "changed" key).
+
+The publish dialog now lists the changed keys first, and for a hair style shows
+one checkbox per length that actually differs, all preselected, sending
+`length_scopes` to `/api/publish`. The merge splices only those lengths over
+production's copy; the siblings keep their production value.
+
+
+
 `./scripts/editor_dev.sh` serves <http://127.0.0.1:8765> (token in
 `out/mask_editor/access_token`).
 
@@ -146,7 +161,7 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 858 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 860 tests. Never pipe
   to `tail` when judging a result.
 - `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.

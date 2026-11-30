@@ -145,3 +145,68 @@ def test_stub_keys_separates_placeholders_from_real_edits():
         "beard.full": padded_stub,     # placeholder, not in production at all
     }
     assert MP.stub_keys(draft, production) == ["beard.full", "hood.up"]
+
+
+def test_hair_length_diff_reports_per_length_changes():
+    """A whole-key merge replaces every length, so the diff must be per length."""
+    from skinmaker import mask_publish as MP
+
+    def entry(grids):
+        return {"L1": {"head.left": [[1]]}, "lengths": grids}
+
+    draft = {
+        "hair_style.bob": entry({"short": {"L1": {"body.front": [[1]]}},
+                                 "medium": {"L1": {"body.front": [[0]]}},
+                                 "long": {"L1": {"body.front": [[1]]}}}),
+    }
+    prod = {
+        "hair_style.bob": entry({"short": {"L1": {"body.front": [[0]]}},
+                                 "medium": {"L1": {"body.front": [[0]]}},
+                                 "long": {"L1": {"body.front": [[1]]}}}),
+    }
+    d = MP.hair_length_diff(draft, prod)
+    assert d["hair_style.bob"]["changed"] == ["short"]
+    assert d["hair_style.bob"]["same"] == ["medium", "long"]
+    assert d["hair_style.bob"]["added"] == []
+
+
+def test_merge_with_length_scope_leaves_the_other_lengths_alone(tmp_path):
+    """Publishing `medium` must not republish the style's short/long/very_long.
+
+    Editing one length used to replace the whole key, silently overwriting the
+    siblings with whatever the draft happened to hold (including drift the user
+    never touched).
+    """
+    import json
+
+    from skinmaker import attribute_masks as AM
+    from skinmaker import mask_publish as MP
+
+    def entry(grids):
+        return {"L1": {"head.left": [[1]]}, "lengths": grids}
+
+    # Distinct 0/1 grids: the asset validator only accepts real mask values.
+    prod = {"hair_style.bob": entry({
+        "short": {"L1": {"body.front": [[1], [0]]}},
+        "medium": {"L1": {"body.front": [[0], [0]]}},
+        "long": {"L1": {"body.front": [[0], [1]]}},
+    })}
+    draft = {"hair_style.bob": entry({
+        "short": {"L1": {"body.front": [[0], [1]]}},   # drift, must NOT publish
+        "medium": {"L1": {"body.front": [[1], [1]]}},  # the edit, must publish
+        "long": {"L1": {"body.front": [[1], [0]]}},    # drift, must NOT publish
+    })}
+    asset = tmp_path / "asset.json"
+    approval = tmp_path / "approval.json"
+    asset.write_text(json.dumps({"version": 1, "masks": prod}), encoding="utf-8")
+    draft_path = tmp_path / "draft.json"
+    draft_path.write_text(json.dumps({"version": 1, "masks": draft}), encoding="utf-8")
+
+    MP.merge_masks(asset, approval, draft_path, ["hair_style.bob"],
+                   backup_dir=tmp_path / "bk", length_scopes={"hair_style.bob": ["medium"]})
+    after = MP.load_masks_file(asset)["hair_style.bob"]["lengths"]
+    assert after["medium"] == draft["hair_style.bob"]["lengths"]["medium"]
+    assert after["short"] == prod["hair_style.bob"]["lengths"]["short"]
+    assert after["long"] == prod["hair_style.bob"]["lengths"]["long"]
+    assert after["short"] != draft["hair_style.bob"]["lengths"]["short"]
+    assert AM.validate_asset({"masks": MP.load_masks_file(asset)}) == []

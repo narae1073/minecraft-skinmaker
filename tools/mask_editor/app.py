@@ -379,11 +379,15 @@ def publish_diff():
     stubs = MP.stub_keys(draft_masks, prod_masks)
     stub_set = set(stubs)
     diff["changed"] = [k for k in diff["changed"] if k not in stub_set]
+    # Per-length detail for hair styles: a whole-key merge replaces every length,
+    # so the dialog must show (and be able to pick) the lengths that really moved.
+    lengths = MP.hair_length_diff(draft_masks, prod_masks)
+    lengths = {k: v for k, v in lengths.items() if k not in stub_set}
     return JSONResponse({
         "draft": str(draft), "asset": str(MASK_ASSET),
         "draft_keys": len(draft_masks), "prod_keys": len(prod_masks),
         "counts": {key: len(value) for key, value in diff.items()},
-        "diff": diff, "stubs": stubs,
+        "diff": diff, "stubs": stubs, "hair_lengths": lengths,
     }, headers={"Cache-Control": "no-store"})
 
 
@@ -399,10 +403,14 @@ async def publish_masks(request: Request):
     draft = OUT / "attribute_masks.json"
     if not draft.is_file():
         return JSONResponse({"error": "저장된 draft가 없어요"}, status_code=404)
+    scopes = body.get("length_scopes") if isinstance(body, dict) else None
+    if scopes is not None and not isinstance(scopes, dict):
+        return JSONResponse({"error": "length_scopes 형식이 잘못됐어요"}, status_code=400)
     try:
         summary = MP.merge_masks(
             MASK_ASSET, MASK_APPROVAL, draft, keys,
             backup_dir=OUT / "backup", approved_by="editor",
+            length_scopes={k: [str(x) for x in v] for k, v in (scopes or {}).items()},
         )
     except (OSError, ValueError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)

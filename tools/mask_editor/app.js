@@ -1710,7 +1710,13 @@ function publishDialog(payload) {
   const stubs = new Set(payload.stubs || []);
   const added = diff.added || [];
   const changed = diff.changed || [];
+  // Changed keys first, then new keys, then placeholders. The user's job here is
+  // to review what actually moved, so the untouched stubs must not push edits
+  // below the fold (the list used to be plain alphabetical).
+  const hairLengths = payload.hair_lengths || {};
   const candidates = [...new Set([...changed, ...added, ...stubs])].sort();
+  const rank = (key) => (stubs.has(key) ? 2 : changed.includes(key) ? 0 : 1);
+  candidates.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const overlay = document.createElement('div');
   overlay.className = 'publishOverlay';
   const panel = document.createElement('div');
@@ -1734,6 +1740,19 @@ function publishDialog(payload) {
   const list = document.createElement('div');
   list.className = 'publishList';
 
+  // Hair styles store one grid set per length. Publishing a whole key replaces
+  // all four lengths, so offer a checkbox per length that actually differs and
+  // default to exactly those: editing `medium` must not republish the others.
+  const scopes = new Map();
+  const lengthInputs = new Map();
+  const syncRow = (key) => {
+    const box = list.querySelector(`input[data-key="${CSS.escape(key)}"]`);
+    if (!box) return;
+    const inputs = lengthInputs.get(key);
+    if (!inputs) return;
+    box.indeterminate = inputs.some((i) => i.checked) && !inputs.every((i) => i.checked);
+  };
+
   for (const key of candidates) {
     const isStub = stubs.has(key);
     const row = document.createElement('label');
@@ -1741,6 +1760,7 @@ function publishDialog(payload) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.value = key;
+    box.dataset.key = key;
     // A stub is never preselected: merging an all-zero placeholder over a real
     // mask erases it (that is how the hood got wiped).
     box.checked = !isStub && changed.includes(key);
@@ -1751,6 +1771,42 @@ function publishDialog(payload) {
     tag.textContent = isStub ? '시드 없음' : added.includes(key) ? '새 키' : '변경';
     row.append(box, code, tag);
     list.append(row);
+
+    const info = hairLengths[key];
+    if (isStub || !info) continue;
+    const moved = [...(info.changed || []), ...(info.added || [])];
+    if (!moved.length) continue;
+    const sub = document.createElement('div');
+    sub.className = 'publishLengths';
+    const inputs = [];
+    for (const length of moved) {
+      const lab = document.createElement('label');
+      lab.className = 'publishLength';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = length;
+      cb.checked = true;
+      cb.onchange = () => {
+        const picked = inputs.filter((i) => i.checked).map((i) => i.value);
+        if (picked.length) scopes.set(key, picked);
+        else scopes.delete(key);
+        syncRow(key);
+      };
+      inputs.push(cb);
+      const name = document.createElement('span');
+      name.textContent = length;
+      lab.append(cb, name);
+      sub.append(lab);
+    }
+    lengthInputs.set(key, inputs);
+    scopes.set(key, moved.slice());
+    list.append(sub);
+    box.onchange = () => {
+      for (const i of inputs) i.checked = box.checked;
+      if (box.checked) scopes.set(key, inputs.map((i) => i.value));
+      else scopes.delete(key);
+      syncRow(key);
+    };
   }
   if (!candidates.length) {
     const empty = document.createElement('p');
@@ -1785,13 +1841,22 @@ function publishDialog(payload) {
   document.addEventListener('keydown', onKey);
 
   confirm.onclick = async () => {
-    const keys = [...list.querySelectorAll('input:checked')].map((box) => box.value);
+    // Only the key rows (input[data-key]); the per-length boxes live in the same
+    // list and would otherwise be collected as if they were keys.
+    const keys = [...list.querySelectorAll('input[data-key]:checked')].map((box) => box.value);
     if (!keys.length) { status.textContent = '반영할 키를 선택해주세요.'; return; }
     confirm.disabled = true;
     status.textContent = '반영 중…';
     try {
       const r = await apiFetch('/api/publish', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        // Send the per-length selection so publishing `medium` does not also
+        // replace the style's other lengths.
+        body: JSON.stringify({
+          keys,
+          length_scopes: Object.fromEntries(
+            keys.filter((k) => scopes.has(k)).map((k) => [k, scopes.get(k)])),
+        }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
