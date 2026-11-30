@@ -241,6 +241,20 @@ main {
 .candidateTab:hover { background: var(--mc-gui-hover); color: var(--mc-gold); }
 .candidateTab.active { background: var(--mc-panel-3); border-color: var(--mc-gold); color: var(--mc-gold); box-shadow: var(--mc-bevel-pressed); }
 
+.jobModel { gap: 6px; align-items: center; }
+.modelSwitch { display: inline-flex; gap: 6px; }
+.modelSwitch button {
+  padding: 6px 10px;
+  color: #fff;
+  background: var(--mc-gui);
+  border: 2px solid #000;
+  box-shadow: var(--mc-bevel);
+  font-size: 14px;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+}
+.modelSwitch button:hover { background: var(--mc-gui-hover); color: var(--mc-gold); }
+.modelSwitch button.active { background: var(--mc-panel-3); border-color: var(--mc-gold); color: var(--mc-gold); box-shadow: var(--mc-bevel-pressed); }
+
 .jobOverrides { flex-direction: column; align-items: stretch; gap: 6px; }
 .jobOverrideList { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow: auto; }
 .jobOverrideRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

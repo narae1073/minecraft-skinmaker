@@ -1218,7 +1218,10 @@ function addJobRenderButton() {
     try {
       await save();
       const r = await apiFetch(`${JOB_API}/render`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ index: JOB_INDEX }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        // Render the body type the editor is showing, so the saved PNG matches
+        // what the user saw after switching classic/slim.
+        body: JSON.stringify({ index: JOB_INDEX, model: state.model }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.message || r.status);
@@ -1460,11 +1463,57 @@ function buildJobMaskTargetPanel() {
 }
 
 // Candidate tabs, saved-mask overrides and revision history (job mode only).
+// Body type switch shared by the job editor. The atlas re-lays out the arms (and
+// uses the slim sub-face overrides) while the server re-renders the skin at the
+// chosen model, so the preview and the saved PNG both match the selection.
+function switchSkinModel(model) {
+  if (!state.models.includes(model) || state.model === model) return;
+  state.model = model;
+  setModelView(model);
+  if (viewer) viewer.setModel(model);
+  saveCombo();
+  syncComboUI();
+  for (const b of document.querySelectorAll('.modelSwitch button')) {
+    b.classList.toggle('active', b.dataset.model === model);
+    b.setAttribute('aria-pressed', b.dataset.model === model ? 'true' : 'false');
+  }
+  renderMaskTarget();
+  scheduleDraw();
+  schedulePreview(0);
+}
+
 function addJobPanels() {
   const controls = document.querySelector('.controls');
   if (!controls || !JOB) return;
   const stack = document.createElement('div');
   stack.className = 'jobStack';
+
+  // 0. Body type: the same skin on a classic (4px arm) or slim (3px arm) model.
+  // The atlas layout and the rendered skin both follow it, so a user can check
+  // whether their skin works on either body before downloading.
+  if ((state.models || []).length > 1) {
+    const group = document.createElement('div');
+    group.className = 'group jobModel';
+    const title = document.createElement('span');
+    title.className = 'gtitle';
+    title.textContent = '체형';
+    const wrap = document.createElement('span');
+    wrap.className = 'modelSwitch';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', '스킨 체형');
+    for (const m of state.models) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.model = m;
+      b.textContent = m === 'slim' ? '슬림 (3px)' : '클래식 (4px)';
+      b.className = m === state.model ? 'active' : '';
+      b.setAttribute('aria-pressed', m === state.model ? 'true' : 'false');
+      b.onclick = () => switchSkinModel(m);
+      wrap.append(b);
+    }
+    group.append(title, wrap);
+    stack.append(group);
+  }
 
   // 1. Candidate tabs: the same skin, one URL per candidate.
   if (state.jobCandidates.length > 1) {
@@ -1832,7 +1881,11 @@ async function boot() {
   state.atlasRects = j.atlas.rects;
   state.slimRects = j.slim.atlas.rects;
   state.slimSubFaces = j.slim.sub_faces;
-  const loaded = JOB ? { combo: sanitizeCombo(j.combo), model: j.models[0] } : loadCombo();
+  // For a job the editor starts on the body type this skin was generated with;
+  // `models` is now the switchable list, so take the record's model explicitly.
+  const loaded = JOB
+    ? { combo: sanitizeCombo(j.combo), model: j.model || (j.models || ['classic'])[0] }
+    : loadCombo();
   state.combo = loaded.combo; state.model = loaded.model;
   if (JOB) state.jobHatColor = j.hat_color || null;
   if (JOB) {

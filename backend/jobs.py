@@ -252,8 +252,13 @@ def reset_attributes(record: dict, keys: list[str] | None = None) -> dict:
 
 
 def render_candidate(record: dict, index: int, overlay: dict | None = None, *,
-                     include_flat: bool = True):
+                     include_flat: bool = True, model: str | None = None):
     """Render one candidate with the job's overlay on top of the production masks.
+
+    ``model`` overrides the job's body type (classic / slim) for this render only.
+    The editor offers the switch so a user can see the same skin on either body;
+    the stored record stays authoritative for everything else.
+
     Returns (image, flat_image, problems)."""
     cand = candidate(record, index)
     if cand is None:
@@ -269,17 +274,22 @@ def render_candidate(record: dict, index: int, overlay: dict | None = None, *,
     hat_on_top = headwear in HAT_DRAFT_PATHS
     common = dict(noise_seed=cand["seed"], noise_level=record["noise_level"], mask_override=masks,
                   hat_on_top=hat_on_top, hat_color=record.get("hat_color"))
-    canvas = R.render(observed, attrs, degrade, record["model"], **common)
+    body = model or record["model"]
+    canvas = R.render(observed, attrs, degrade, body, **common)
     from skinmaker.validate import validate_image
     if not include_flat:
-        problems = [str(p) for p in validate_image(canvas.image, record["model"])]
+        problems = [str(p) for p in validate_image(canvas.image, body)]
         return canvas.image, None, problems
-    flat = R.render(observed, attrs, degrade, record["model"], shoe_two_tone=False, **common)
-    problems = [str(p) for img in (canvas.image, flat.image) for p in validate_image(img, record["model"])]
+    flat = R.render(observed, attrs, degrade, body, shoe_two_tone=False, **common)
+    problems = [str(p) for img in (canvas.image, flat.image) for p in validate_image(img, body)]
     return canvas.image, flat.image, problems
 
 
 # ---- per-skin editor -----------------------------------------------------------
+
+# Body types the editor can switch between. Mirrors backend.app.SKIN_MODELS;
+# defined here because app imports jobs, not the other way round.
+SKIN_MODELS = ("classic", "slim")
 
 _BASELINE_CACHE: dict[tuple[str, int], dict] = {}
 _BASELINE_CACHE_MAX = 64
@@ -424,7 +434,11 @@ def editor_payload(record: dict, index: int) -> dict:
         "defaults": dict(attrs.values), "combo": {name: attrs.get(name) for name in A.FIELD_ORDER},
         "photo_combo": {name: photo_attributes(record, index).get(name) for name in A.FIELD_ORDER},
         "attribute_overrides": dict(record.get("attr_overrides") or {}),
-        "models": [record["model"]],
+        # Every body type the editor can switch to, plus the one this skin was
+        # generated with. `models` used to be [record["model"]] alone, so the
+        # classic/slim switch had nothing to offer.
+        "models": list(SKIN_MODELS),
+        "model": record["model"],
         "atlas": {"size": 64, "rects": _rects(layout)},
         "slim": {"sub_faces": sorted(AS.SLIM_FACES),
                  "dims": {f: list(d) for f, d in AS.SLIM_FACES.items()},
@@ -451,14 +465,16 @@ def _rects(layout) -> dict:
     return rects
 
 
-def preview_png(record: dict, index: int, masks: dict | None = None) -> tuple[bytes, list[str]]:
+def preview_png(record: dict, index: int, masks: dict | None = None,
+                model: str | None = None) -> tuple[bytes, list[str]]:
     """Preview = the render that Save + render would produce: the editor's full masks
     are converted to the overlay they differ by, then rendered the same way. When
     ``masks`` is omitted, uses the candidate's saved overlay directly. PNG bytes,
     nothing written."""
     import io
     overlay = None if masks is None else diff_against_baseline(masks, record, index)
-    image, _flat, problems = render_candidate(record, index, overlay, include_flat=False)
+    image, _flat, problems = render_candidate(record, index, overlay, include_flat=False,
+                                             model=model)
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     return buf.getvalue(), problems
