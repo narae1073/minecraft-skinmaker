@@ -47,7 +47,8 @@ def _mirror_runs(image: Image.Image, model: str) -> list[Problem]:
     return problems
 
 
-def validate_image(image: Image.Image, model: str = "classic") -> list[Problem]:
+def validate_image(image: Image.Image, model: str = "classic", *,
+                   require_mirror: bool = True) -> list[Problem]:
     problems: list[Problem] = []
     layout = get_layout(model)
 
@@ -87,7 +88,8 @@ def validate_image(image: Image.Image, model: str = "classic") -> list[Problem]:
                 if len(problems) > 40:
                     return problems
 
-    problems.extend(_mirror_runs(image, model))
+    if require_mirror:
+        problems.extend(_mirror_runs(image, model))
     return problems
 
 

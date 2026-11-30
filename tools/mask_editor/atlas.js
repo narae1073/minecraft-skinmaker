@@ -95,7 +95,7 @@ export function brushCells(u, v, size, w, h) {
 // Draw the atlas. `cellOn(box, u, v)` and `hasMaskFor(box)` read the current
 // mask; `opts.activeBox`, `opts.hover` and `opts.base` are optional.
 export function drawAtlas(ctx, opts) {
-  const { boxes, zoom, cellOn, hasMaskFor, activeBox, hover, base, brush } = opts;
+  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, activeBox, hover, base, brush } = opts;
   const size = ATLAS * zoom;
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = '#17130f';
@@ -125,12 +125,15 @@ export function drawAtlas(ctx, opts) {
     ctx.fillStyle = style.tint;
     ctx.strokeStyle = style.line;
     ctx.lineWidth = lineWidth;
+    const ghosted = [];
     ctx.beginPath();
     for (let v = 0; v < b.h; v++) {
       for (let u = 0; u < b.w; u++) {
-        if (!cellOn(b, u, v)) continue;
+        const ghost = ghostCell && ghostCell(b, u, v);
+        if (!cellOn(b, u, v) && !ghost) continue;
         const x0 = (b.x + u) * zoom;
         const y0 = (b.y + v) * zoom;
+        if (ghost) { ghosted.push([x0, y0]); continue; }
         ctx.fillRect(x0, y0, zoom, zoom);
         if (style.hatch === 'backslash') {
           ctx.moveTo(x0, y0); ctx.lineTo(x0 + zoom, y0 + zoom);
@@ -140,6 +143,14 @@ export function drawAtlas(ctx, opts) {
       }
     }
     ctx.stroke();
+    // Inherited L1 cells on L2: visible, but clearly not painted on this layer.
+    if (ghosted.length) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = style.tint;
+      for (const [x0, y0] of ghosted) ctx.fillRect(x0 + zoom * 0.25, y0 + zoom * 0.25, zoom * 0.5, zoom * 0.5);
+      ctx.restore();
+    }
   }
 
   // 3. Texel grid (only when zoomed in enough to be useful).

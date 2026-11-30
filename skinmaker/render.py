@@ -355,21 +355,26 @@ def render_head(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
     sclera = rgba("#f2f2f2")
     iris_c = colors["iris"]
     eye_pattern = RP.select_eyes(pack, seed, hooded=attrs.get("hood") in ("up", "down")) if pack else None
+    eye_cells_painted: set = set()
     if eye_pattern:
         for v, sv in enumerate((5, 6)):
             for u in range(8):
                 if eye_pattern["sclera"][v][u]:
                     canvas.put("head", "front", u, sv, sclera, 0)
+                    eye_cells_painted.add(("front", u, sv))
                 elif eye_pattern["iris"][v][u]:
                     canvas.put("head", "front", u, sv, iris_c, 0)
+                    eye_cells_painted.add(("front", u, sv))
     else:
         for base_u in (1, 5):
-            canvas.put("head", "front", base_u, 5, sclera, 0)
-            canvas.put("head", "front", base_u + 1, 5, iris_c, 0)
-            canvas.put("head", "front", base_u, 6, iris_c, 0)
-            canvas.put("head", "front", base_u + 1, 6, iris_c, 0)
-    # Eyes overwrite hair cells (eye-fringe styles); those are not hair.
-    hair_cells -= {("front", u, v) for u in range(8) for v in (5, 6)}
+            for du, dv, col in ((0, 0, sclera), (1, 0, iris_c), (0, 1, iris_c), (1, 1, iris_c)):
+                canvas.put("head", "front", base_u + du, 5 + dv, col, 0)
+                eye_cells_painted.add(("front", base_u + du, 5 + dv))
+    # Eyes overwrite hair cells (eye-fringe styles), so drop exactly the cells the
+    # eye pass painted. Dropping all of rows 5-6 also removed the 1x2 side locks
+    # that some styles keep beside the eyes: those cells ended up with no mask
+    # entry, so the editor could neither show nor erase them (untouchable hair).
+    hair_cells -= eye_cells_painted
     # Headwear under the hood (notes 2026-11-02: white cap / black beanie).
     # No colour sample exists, so use a conservative light/dark heuristic.
     headwear = attrs.get("headwear")
@@ -1212,6 +1217,7 @@ def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
 HAIR_LIMB_PARTS = ("r_arm", "l_arm")
 
 
+
 def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
                           masks: dict, style: str | None = None) -> set:
     """Hair painted on the arms from the same per-length hair_style masks.
@@ -1235,8 +1241,10 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
                 for u in range(min(len(l1[v]), f.w)):
                     if not l1[v][u]:
                         continue
+                    # Mask grids are authored in stored columns (the editor's
+                    # atlas), so skip put()'s left-part flip.
                     canvas.put(part, face, u, v,
-                               shade(hair_c, FACE_SHADE.get(face, 1.0)), 0)
+                               shade(hair_c, FACE_SHADE.get(face, 1.0)), 0, mirror=False)
                     painted.add((part, face, u, v))
             l2 = _hair_mask_grid(masks, attrs, face, "L2", part, style)
             if not l2:
@@ -1245,9 +1253,9 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
             for v in range(min(len(l2), f2.h)):
                 for u in range(min(len(l2[v]), f2.w)):
                     if l2[v][u]:
-                        canvas.put(part, face, u, v, _l2_color(hair_c, face), 1)
+                        canvas.put(part, face, u, v, _l2_color(hair_c, face), 1, mirror=False)
                     else:
-                        canvas.put(part, face, u, v, (0, 0, 0, 0), 1)
+                        canvas.put(part, face, u, v, (0, 0, 0, 0), 1, mirror=False)
     return painted
 
 
