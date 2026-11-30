@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes (2026-11-30); the tee L2 mask (body.top/bottom) now paints, which shifts every hash because the baseline outfit is a tee; regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-12-01); L2 no longer borrows the L1 grid, so each layer draws only its own cells; regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -37,27 +37,27 @@
   },
   "long_straight": {
    "short": "fafbda0cb6b0f7a3c171e0e517eaa5212a6c7158e27f87b2894197303fa2a2b8",
-   "medium": "3c92e067423cbdc77ddab8e74d4d081e4c168838012dae3eec03b81df46c57fb",
-   "long": "da5e9d5aac6ff907103c826e240aa508bc36b6209d7b8c7e44de8b9d8d0356d5",
+   "medium": "60591d5b42a1cc60d803498780d4d7fd48a32081dead6e2521f801755be53dd2",
+   "long": "bd43cc44d2d85e6907d9a395300c517c3bb6dd96f518fe65f796813c7be4f302",
    "very_long": "70030bc7f4b9b62dd986f627ee54bf25c596a6669001859573e38f527541dbb8"
   },
   "long_wavy": {
    "short": "ae1c74f87767cd95e0ff1466c1213ed4c140103d4efee65ca6b075a4a240bf95",
-   "medium": "301c04ddc963fd00c86ba7d181b14a2915a32b534d03b5febb00158dddcf9c8b",
-   "long": "81828fdfba6392d6196d48ee967eb57a6a798d193cd29012993f862c8a168253",
+   "medium": "8fa7d2fdc53c891b35bda4ae917a1e7852cc4668e6ee4187605947640fb4ef92",
+   "long": "a8e86465da951500f0e51f1abd5740e00c38f93a4a68c74ded942c78301117a1",
    "very_long": "bad45b1a84b711da6a9ae486103567f91b47a73c01522b09bb00f87970871a3e"
   },
   "curly": {
    "short": "91b5f5704f56b74c80dfe684d64fc9d6802f97270d7c23040ae9fec2d1863431",
-   "medium": "b7f4cc6d7d5c02bf555c26d249a44016f58721b952c5f462d3f4c41c745e640b",
-   "long": "658919b30b955bce284e5a59d1f92d877a79d02cfc02a594a2a84ea25b1cb736",
+   "medium": "6c5d6a2b7464d51b05a0c93aec2fbc9530a83ee688008feb64972c4bd5052eee",
+   "long": "177977a7a891cf35536229be658aac3348884847dfe5f8e0467c58e937e05f13",
    "very_long": "2ca2f10d572bb1c7df7f58abcb5f9a716230b2aa8c41836546ad39f8dd5c2f81"
   },
   "ponytail": {
    "short": "a40b0b751a9f909fdb99cca9532c8e335f4cf55299d18fcb9681ff59d31b5bbf",
    "medium": "9f5c55c85bed1d7efad87d4e4c6ef99a6e7b6e7e6e1023e913a427024bde9656",
    "long": "b59a6f3e9ff7a3102cff10c726945d047a1f99230bb20f93ad0b21fc31d29d2b",
-   "very_long": "8932492a8c1e38ddb8af08dfbabc1f192bb1dfe187abcc6c31d792c6c94e83e5"
+   "very_long": "51c5051c816ab6578e0a0c9e1c9a8f72e1ee870acb3abd82ae1a4c3ea8d06519"
   },
   "bun": {
    "short": "0d01bf11330919ee2f7ab06df288b408340b3ddcdbeea16d8a0294715ebda73b",

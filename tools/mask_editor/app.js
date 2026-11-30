@@ -299,25 +299,11 @@ function readGrid(name, layer, face, sub) {
   return entry[layer]?.[face] || null;
 }
 
-// The renderer falls back to the L1 grid when a face has no L2 grid, so the
-// overlay it draws where the mask defines only L1 is real output. The atlas must
-// show that as a ghost highlight, or the user cannot see (or click) cells the
-// renderer is already painting.
+// No L1 -> L2 fallback. It showed the L1 drawing inside the L2 box, so painting
+// L1 looked like it had also painted L2 - the user never touched that grid and
+// could not clear it. Each layer shows only its own grid.
 function displayGrid(name, layer, face, sub) {
-  const own = readGrid(name, layer, face, sub);
-  if (own) return { grid: own, ghost: false };
-  if (state.key === HAIR_KEY && state.hairLength && layer === 'L2') {
-    const l1 = readGrid(name, 'L1', face, sub);
-    if (l1) return { grid: l1, ghost: true };
-  }
-  return { grid: null, ghost: false };
-}
-
-// Read the current grid for a face/layer, exposing whether it is the ghosted L1.
-function activeDisplay() {
-  const box = activeBox();
-  if (!box) return { grid: null, ghost: false };
-  return displayGrid(maskName(), box.layer, box.face, box.sub);
+  return readGrid(name, layer, face, sub);
 }
 
 // Hand-painted brightness at a cell (0 = not painted). The atlas shows it as
@@ -340,15 +326,6 @@ function paintAt(box, u, v) {
 function cellOn(box, u, v) {
   const grid = readGrid(maskName(), box.layer, box.face, box.sub);
   return !!(grid && grid[v] && grid[v][u]);
-}
-
-// Ghost cells: the L2 face has no grid of its own, so the renderer reuses L1.
-// They are drawn dimmer and hatched so they read as "inherited, not painted
-// here" while still being visible and clickable.
-function ghostCell(box, u, v) {
-  if (box.layer !== 'L2') return false;
-  const { grid, ghost } = displayGrid(maskName(), 'L2', box.face, box.sub);
-  return !!(ghost && grid && grid[v] && grid[v][u]);
 }
 
 function hasMaskFor(box) {
@@ -386,7 +363,7 @@ function drawAtlasNow() {
   }
   atlasCtx.imageSmoothingEnabled = false;
   drawAtlas(atlasCtx, {
-    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell, paintAt, garmentAt: garmentColor,
+    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, paintAt, garmentAt: garmentColor,
     activeBox: activeBox(), hover: state.hover, brush: state.brush,
     base: state.showBase && state.baseImg ? state.baseImg : null,
   });

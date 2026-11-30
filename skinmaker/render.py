@@ -400,7 +400,7 @@ def render_head(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
                         if bright:
                             cell = shade(hat_base, (bright / 100.0) * FACE_SHADE["front"])
                     canvas.put("head", "front", u, v, cell, 0)
-        else:
+        if not hw_grid:
             for u in range(1, 7):
                 canvas.put("head", "front", u, 1, hat, 0)
             if headwear == "cap":
@@ -1139,10 +1139,10 @@ def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str =
     # style-owned drape could never be shortened, and an all-zero length grid
     # vetoed every style's paint. The nape no longer needs a special case: it is
     # simply a per-length face inside the style.
-    grid = AM.get_hair_mask(masks, style, length, layer, part, face)
-    if grid is None and layer == "L2":
-        grid = AM.get_hair_mask(masks, style, length, "L1", part, face)
-    return grid
+    # No L1 fallback for L2: it made painting L1 paint a second, derived shell on
+    # L2, which the user cannot see or edit (they only touched the L1 grid). Each
+    # layer now means exactly its own grid.
+    return AM.get_hair_mask(masks, style, length, layer, part, face)
 
 
 def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
@@ -1443,6 +1443,18 @@ def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, h
                         canvas.put(part, face_name, u, v, shade(c, 0.86), 1)
 
 
+def _has_hat_mask(masks: dict | None, attrs: Attributes) -> bool:
+    """True when the headwear value has any mask cells to paint."""
+    value = attrs.get("headwear")
+    if value not in ("cap", "beanie"):
+        return False
+    for layer_name in ("L1", "L2"):
+        for face in ("top", "bottom", "right", "front", "left", "back"):
+            if AM.get_mask(masks or {}, "headwear", value, layer_name, "head", face):
+                return True
+    return False
+
+
 def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
                hat_color: str | None = None, colors: dict | None = None) -> None:
     """Paint the headwear mask cells last, over hair and skin.
@@ -1465,25 +1477,26 @@ def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
         base = colors["top"]
     else:
         base = default_hat
+    # The owner may draw on either layer (L1 for a solid hat, L2 for the overlay
+    # shell), so both are painted. Brightness from `paint` applies on either.
     for face in canvas.layout.part("head", 0).faces:
-        grid = AM.get_mask(masks or {}, "headwear", value, "L1", "head", face)
-        if not grid:
-            continue
-        f = canvas.layout.face("head", face, 0)
-        color = shade(base, FACE_SHADE.get(face, 1.0))
-        # Hand-drawn cells carry brightness only, so a drawing survives a photo
-        # change: the hue always comes from this skin's own garment colour.
         paint = AM.get_paint(masks or {}, "headwear", value, "head", face)
-        for v, row in enumerate(grid[: f.h]):
-            for u, bit in enumerate(row[: f.w]):
-                if not bit:
-                    continue
-                cell = color
-                if paint is not None and v < len(paint) and u < len(paint[v]):
-                    bright = paint[v][u]
-                    if bright:
-                        cell = shade(base, (bright / 100.0) * FACE_SHADE.get(face, 1.0))
-                canvas.put("head", face, u, v, cell, 0)
+        for layer_name, layer_index in (("L1", 0), ("L2", 1)):
+            grid = AM.get_mask(masks or {}, "headwear", value, layer_name, "head", face)
+            if not grid:
+                continue
+            f = canvas.layout.face("head", face, layer_index)
+            color = shade(base, FACE_SHADE.get(face, 1.0))
+            for v, row in enumerate(grid[: f.h]):
+                for u, bit in enumerate(row[: f.w]):
+                    if not bit:
+                        continue
+                    cell = color
+                    if paint is not None and v < len(paint) and u < len(paint[v]):
+                        bright = paint[v][u]
+                        if bright:
+                            cell = shade(base, (bright / 100.0) * FACE_SHADE.get(face, 1.0))
+                    canvas.put("head", face, u, v, cell, layer_index)
 
 
 def render(
@@ -1645,8 +1658,9 @@ def render(
         px = canvas.image.load()
         for xy, c in keep.items():
             px[xy] = c
-    if hat_on_top:
-        # A hat sits on top of the hair. Opt-in (per-skin editor): production keeps its order.
+    # A hat with a mask is painted even without hat_on_top: the mask is the
+    # instruction, and the owner draws hats on L1 as well as L2.
+    if hat_on_top or _has_hat_mask(masks, attrs):
         _paint_hat(canvas, attrs, masks, hat_color, colors)
     # Draw the hood AFTER noise: its flat crown must stay solid. Applying the
     # deterministic 1-3px block noise after the hood turns the crown into a

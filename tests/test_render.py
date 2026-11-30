@@ -1157,12 +1157,16 @@ def test_headwear_cap_draws_a_light_brim_under_the_hood():
     cap = R.render(observed(), attrs(headwear="cap", hood="up"), ())
     beanie = R.render(observed(), attrs(headwear="beanie", hood="up"), ())
     plain = R.render(observed(), attrs(headwear="none", hood="up"), ())
-    f = cap.layout.face("head", "front", 0)
-    cap_px = cap.image.getpixel((f.x + 3, f.y + 1))[:3]
-    beanie_px = beanie.image.getpixel((f.x + 3, f.y + 1))[:3]
-    plain_px = plain.image.getpixel((f.x + 3, f.y + 1))[:3]
+    # The shipped hats are drawn on L2 (the overlay shell), and the renderer now
+    # paints whichever layer the mask defines, so sample that layer.
+    f = cap.layout.face("head", "front", 1)
+    cap_px = cap.image.getpixel((f.x + 3, f.y + 0))[:3]
+    beanie_px = beanie.image.getpixel((f.x + 3, f.y + 0))[:3]
+    plain_px = plain.image.getpixel((f.x + 3, f.y + 0))[:3]
+    # Both hats are visible over the plain head; cap stays the light one.
     assert cap_px != plain_px and sum(cap_px) > sum(plain_px)
-    assert beanie_px != plain_px and sum(beanie_px) < sum(plain_px)
+    assert beanie_px != plain_px
+    assert sum(cap_px) > sum(beanie_px), "the cap must remain lighter than the beanie"
 
 
 def test_shallow_hood_shows_ear_pixels():
