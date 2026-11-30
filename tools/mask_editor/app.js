@@ -1,5 +1,6 @@
 import { initViewer } from './viewer.js';
-import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas } from './atlas.js';
+import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
+         paintLuma } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton,
          PAINT_SHADES, clampPaintShade, paintCellWrites } from './selection.js';
@@ -316,6 +317,15 @@ function activeDisplay() {
   return displayGrid(maskName(), box.layer, box.face, box.sub);
 }
 
+// Hand-painted brightness at a cell (0 = not painted). The atlas shows it as
+// greyscale, so the same helper feeds both the mask and the paint display.
+function paintAt(box, u, v) {
+  const entry = state.masks[maskName()];
+  const grid = entry && entry.paint && entry.paint[box.face];
+  if (!grid || !grid[v]) return 0;
+  return grid[v][u] || 0;
+}
+
 function cellOn(box, u, v) {
   const grid = readGrid(maskName(), box.layer, box.face, box.sub);
   return !!(grid && grid[v] && grid[v][u]);
@@ -365,7 +375,7 @@ function drawAtlasNow() {
   }
   atlasCtx.imageSmoothingEnabled = false;
   drawAtlas(atlasCtx, {
-    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell,
+    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell, paintAt,
     activeBox: activeBox(), hover: state.hover, brush: state.brush,
     base: state.showBase && state.baseImg ? state.baseImg : null,
   });
@@ -766,10 +776,22 @@ function overlayPreview() {
   overlayCtx.clearRect(0, 0, ATLAS, ATLAS);
   overlayCtx.drawImage(state.baseImg, 0, 0, ATLAS, ATLAS);
   for (const box of state.boxes) {
-    overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
     for (let v = 0; v < box.h; v++) {
       for (let u = 0; u < box.w; u++) {
-        if (cellOn(box, u, v)) overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
+        if (!cellOn(box, u, v)) continue;
+        // Painted cells preview as greyscale, matching the atlas: the server
+        // render replaces this with the real tinted pixels when it answers.
+        const shade = paintAt(box, u, v);
+        if (shade) {
+          const luma = paintLuma(shade);
+          overlayCtx.fillStyle = `rgb(${luma}, ${luma}, ${luma})`;
+          overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
+          overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
+          overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
+        } else {
+          overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
+          overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
+        }
       }
     }
   }

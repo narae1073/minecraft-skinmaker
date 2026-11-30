@@ -91,3 +91,27 @@ test('brushCells never leaves the box and tolerates junk sizes', () => {
   assert.deepEqual(brushCells(2, 2, 0, 8, 8), [[2, 2]]);
   assert.deepEqual(brushCells(2, 2, undefined, 8, 8), [[2, 2]]);
 });
+
+test('painted cells map to a greyscale luma', async () => {
+  const { paintLuma } = await import('./atlas.js');
+  assert.equal(paintLuma(0), 0);
+  assert.equal(paintLuma(100), 130);
+  assert.equal(paintLuma(190), 247);
+  // Out-of-range values are clamped, not wrapped.
+  assert.equal(paintLuma(999), 255);
+  assert.equal(paintLuma(-20), 0);
+});
+
+test('only shades that would vanish get an outline', async () => {
+  const { needsContrastOutline, paintLuma, ATLAS_BG_LUMA, CONTRAST_MIN } = await import('./atlas.js');
+  // The measurement behind the rule: 45% is ~35 from the background, which is
+  // the only palette step that disappears into it.
+  assert.ok(needsContrastOutline(45), 'the darkest step must be outlined');
+  assert.ok(!needsContrastOutline(190), 'a bright step needs no help');
+  // Consistent with the exported constants rather than hardcoded numbers.
+  for (const shade of [45, 70, 88, 100, 115, 135, 160, 190]) {
+    const expected = Math.abs(paintLuma(shade) - ATLAS_BG_LUMA) < CONTRAST_MIN;
+    assert.equal(needsContrastOutline(shade), expected, `shade ${shade}`);
+  }
+  assert.equal(needsContrastOutline(0), false, 'unpainted is not outlined');
+});
