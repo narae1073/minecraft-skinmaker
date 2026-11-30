@@ -843,3 +843,45 @@ def test_loading_a_draft_keeps_body_back_hair():
     assert back is not None and any(any(r) for r in back), (
         "body.back was stripped from user data on load"
     )
+
+
+def test_stub_draft_entry_falls_back_to_the_approved_asset(tmp_path, monkeypatch):
+    """An untouched all-zero draft entry must not hide the approved mask.
+
+    The editor seeds every maskable value, so the draft holds all-zero
+    placeholders for keys the user never edited (the "시드 없음" keys). `_defaults`
+    treated such an entry as saved data and returned it instead of the approved
+    asset, so `hood.up` came back as 36 faces of zeros: the hood rendered in
+    Production but not in Draft, in both the atlas and the 3D view.
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+    from skinmaker import mask_publish as MP
+
+    use_real_attribute_masks()
+    approved = AM.load_masks()
+    if "hood.up" not in approved:
+        import pytest
+        pytest.skip("asset has no hood.up entry")
+    real = sum(sum(1 for row in g for bit in row if bit)
+               for g in (approved["hood.up"].get("L1") or {}).values())
+    if real == 0:
+        import pytest
+        pytest.skip("approved hood.up is empty")
+
+    # The editor's placeholder pads *every* face with zeros (that is what makes
+    # it recognisable as a stub versus a deliberate clear).
+    from skinmaker import attribute_seeds as AS
+    zero_hood = {
+        layer: {face: [[0] * AS.DIMS[face][0] for _ in range(AS.DIMS[face][1])]
+                for face in AS.FACES}
+        for layer in ("L1", "L2")
+    }
+    assert MP.is_empty_stub(zero_hood, approved.get("hood.up"))
+    saved = {"version": 1, "schema": mod.SCHEMA,
+             "masks": {"hood.up": zero_hood}}
+    _saved_doc(tmp_path, monkeypatch, saved)
+    got = mod._defaults()["hood.up"]
+    cells = sum(sum(1 for bit in row if bit)
+                for g in (got.get("L1") or {}).values() for row in g)
+    assert cells == real, f"stub draft shadowed the approved hood ({cells} != {real})"

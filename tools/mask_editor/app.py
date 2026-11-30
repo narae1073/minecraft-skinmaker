@@ -310,7 +310,13 @@ def _defaults() -> dict:
         for value in values:
             name = f"{key}.{value}"
             from_draft = isinstance(saved.get(name), dict)
-            src = saved.get(name) or approved.get(name)
+            # An all-zero draft entry is the editor's own untouched placeholder
+            # ("시드 없음"), not an edit. Treating it as saved data hid the real
+            # approved mask: hood.up came back as 36 faces of zeros, so the hood
+            # rendered in Production but not in Draft. Only a real edit wins.
+            if from_draft and MP.is_empty_stub(saved.get(name), approved.get(name)):
+                from_draft = False
+            src = (saved.get(name) if from_draft else None) or approved.get(name)
             # One-off body migrations only touch legacy drafts (schema < 2) and
             # approved assets; a current draft keeps the user's body edits.
             migrate = not from_draft or schema < SCHEMA
