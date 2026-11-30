@@ -1036,9 +1036,12 @@ function bind2d() {
     wheelAccum = 0;
     setZoom(state.zoom + step, { clientX: e.clientX, clientY: e.clientY });
   }, { passive: false });
-  $('#zoomIn').onclick = () => setZoom(state.zoom + 1);
-  $('#zoomOut').onclick = () => setZoom(state.zoom - 1);
-  $('#zoomFit').onclick = fitZoom;
+  // The 확대 group is gone from the toolbar (the wheel and +/- keys still zoom),
+  // so these are optional: binding a missing element would throw and abort the
+  // rest of bindButtons().
+  const zoomIn = $('#zoomIn'); if (zoomIn) zoomIn.onclick = () => setZoom(state.zoom + 1);
+  const zoomOut = $('#zoomOut'); if (zoomOut) zoomOut.onclick = () => setZoom(state.zoom - 1);
+  const zoomFit = $('#zoomFit'); if (zoomFit) zoomFit.onclick = fitZoom;
 }
 
 function bind3d(v) {

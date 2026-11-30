@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes after the owner-edited drapes/silhouettes (2026-11-30); regenerated when an asset change is intended",
+ "note": "hair style x length render hashes after the owner-edited drapes/silhouettes (2026-11-30); regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -19,9 +19,9 @@
  "renders": {
   "short": {
    "short": "0e7ab00122533f63202309143abefd064ecdf5c3fffe8eca6eda173c2eefa3fc",
-   "medium": "dcc35a208a49f9790810cf41d899e4053ce543866547e4c4338951ed0c3c2fcd",
-   "long": "1da73c44085c9ad1ef47e94a8beff5a424ca70aa35a0973e2e64cf34afbdc5e1",
-   "very_long": "82eec7dfb8a61882874214a392c80d14bf681e941b0f1902fb306dc5b40ba578"
+   "medium": "060d5a9f1a77a1004417a5bc42ff0e09896eae8767021ea1577189b0df37852b",
+   "long": "42605b8e7b246d2ff26b81406894d39c62961c8e0a72f94552875f92c7bba398",
+   "very_long": "6ae55793336bd03102d10b1bbb17d89c5965ec78dca0bb2665daa6ff2e0dea6f"
   },
   "pixie": {
    "short": "28c6a008f731172743822ef71b9582638bcaa7feebbc8ab9f5812f5339dcaff6",
@@ -31,7 +31,7 @@
   },
   "bob": {
    "short": "71bc77848ea372224563ccb23dce7eb7183361c45c72f4cf3b76b97d5dfdaa4f",
-   "medium": "f858d35b421425da9be89eaf2a509097f1125a3516a994625c3e5f3c8fe7d109",
+   "medium": "92d74771a994f6438a596410b1bed8a6947a3c2c69652bac80a99da3915dd8c9",
    "long": "ad8fa3e70f68eb21a3b422c11aa7b11bfb7a291ead473fdbc59957cca40e838a",
    "very_long": "c81420fff9d5b2db5dcba52e735e7ffe38a47ffb45d33e352f67c79ed0119ce3"
   },
@@ -51,7 +51,7 @@
    "short": "706ec6e3b0df85ba280f54aab19bdeace915bffbda43bafe3b725780382c2e5b",
    "medium": "5df8a80cc19c0b114b5f470c568f683081cde923e79206aae5e5db2b892ddc61",
    "long": "4370c4b7f016f2eefe95805eac7708abea90e095c10f55e18c01d79142c08332",
-   "very_long": "5e035ae0fbd32e55538ce617a6cef544c6cbe109eade91c2ba5f7205cbe102ce"
+   "very_long": "7bb331638efd3158f1df1fcd5eeb9b9e337e9bf5fd4c2065061d4c1849620368"
   },
   "ponytail": {
    "short": "474d3b00fbb4ec01953b31612dfb82eab487a504c20d893e5546a9d6a0771fe0",
