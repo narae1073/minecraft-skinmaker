@@ -184,6 +184,21 @@ main {
 
 .brushSizes { display: inline-flex; gap: 4px; }
 .brushBtn { padding: 6px 9px; font-size: 14px; }
+/* Direct-pixel palette: brightness steps only, because the hue comes from the
+   photo at render time. Each swatch is labelled with its percentage. */
+.palette { display: inline-flex; gap: 3px; align-items: center; }
+.palette button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid var(--mc-edge);
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 9px;
+  color: #fff;
+  text-shadow: 0 0 2px #000;
+}
+.palette button.active { outline: 2px solid var(--mc-gold); outline-offset: 1px; }
 
 .jobAttrs {
   flex-direction: column;
@@ -760,6 +775,14 @@ body:not([data-job]) #valueTabs { display: none !important; }
           <button class="brushBtn" data-brush="4" aria-pressed="false" title="4px (키 4)">4px</button>
         </span>
         <label><input type="checkbox" id="mirror" /> 좌우 미러</label>
+      </div>
+      <div class="group">
+        <span class="gtitle">직접 그리기</span>
+        <label title="마스크 모양 위에 실제 색을 칠합니다. 저장하면 이 그림이 그 마스크의 기본 그림이 됩니다.">
+          <input type="checkbox" id="pixelMode" /> 픽셀 직접 수정
+        </label>
+        <span class="palette" id="palette" role="group" aria-label="명암 단계"></span>
+        <span class="hint" id="pixelHint">명암만 저장 · 색조는 사진 색</span>
       </div>
       <div class="group">
         <span class="gtitle">사진</span>

@@ -1,7 +1,8 @@
 import { initViewer } from './viewer.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
-         nextLayer3d, layer3dMeshes, strokeValueForButton } from './selection.js';
+         nextLayer3d, layer3dMeshes, strokeValueForButton,
+         PAINT_SHADES, clampPaintShade, paintCellWrites } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -68,6 +69,10 @@ const state = {
   // Which layer the 3D view paints and shows. Kept apart from state.layer (the
   // 2D atlas selection) so switching one does not silently move the other.
   layer3d: 'L1',
+  // Direct-pixel mode: brush writes brightness into entry.paint instead of the
+  // 0/1 mask, so the drawing becomes that mask's artwork.
+  pixelMode: false,
+  paintShade: 100,
   brush: loadBrush(),
   zoom: 8, hover: null,
   lastValue: {}, hairLength: null, lengthOnly: true,
@@ -567,6 +572,44 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
 }
 
 // Set one cell of the current mask and record the change for undo.
+// Hand-painted brightness grid for the current mask entry. Stored beside the
+// layers (`paint`) so a mask stays a pure 0/1 grid.
+function paintGrid(name, face) {
+  const entry = state.masks[name];
+  if (!entry) return null;
+  if (!entry.paint) entry.paint = {};
+  const key = `${face}`;
+  if (!entry.paint[key]) {
+    const b = state.boxes.find((x) => x.face === face && x.layer === 'L1') || null;
+    const w = b ? b.w : 8;
+    const h = b ? b.h : 8;
+    entry.paint[key] = Array.from({ length: h }, () => Array(w).fill(0));
+  }
+  return entry.paint[key];
+}
+
+// Write one painted cell. `shade` is a brightness percentage; 0 clears it.
+// Painting also switches the mask cell on (a pixel cannot float outside the
+// silhouette), while clearing leaves the mask alone (the silhouette is a separate
+// decision the user may have made deliberately).
+function setPaintCell(box, u, v, shade) {
+  if (u < 0 || v < 0 || u >= box.w || v >= box.h) return false;
+  const name = maskName();
+  const grid = paintGrid(name, box.face);
+  if (!grid) return false;
+  if (!grid[v]) grid[v] = Array(box.w).fill(0);
+  const value = clampPaintShade(shade);
+  const from = grid[v][u] || 0;
+  if (from === value) return false;
+  grid[v][u] = value;
+  const { maskOn } = paintCellWrites(true, value);
+  const maskGrid = ensureGrid(name, box.layer, box.face, box.sub || null, box);
+  if (maskOn && maskGrid && maskGrid[v]) maskGrid[v][u] = 1;
+  if (txn) txn.push({ name, layer: box.layer, face: box.face, sub: box.sub || null,
+                      w: box.w, h: box.h, u, v, from, to: value, paint: true });
+  return true;
+}
+
 function setCell(box, u, v, value) {
   if (u < 0 || v < 0 || u >= box.w || v >= box.h) return false;
   const name = maskName();
@@ -626,6 +669,17 @@ function paintTexel(U, V, value) {
   // change key/value before touching the box.
   syncNapeHint();
   let changed = false;
+  // Direct-pixel mode: the brush writes artwork (a brightness step) rather than
+  // flipping the mask bit. `value === 0` still erases, because the eraser and
+  // right-drag must clear the pixel.
+  if (state.pixelMode) {
+    const shade = value ? state.paintShade : 0;
+    for (const [u, v] of brushCells(U - box.x, V - box.y, state.brush, box.w, box.h)) {
+      changed = setPaintCell(box, u, v, shade) || changed;
+    }
+    if (changed) noteNapePaint();
+    return changed;
+  }
   for (const [u, v] of brushCells(U - box.x, V - box.y, state.brush, box.w, box.h)) {
     changed = setLocal(box, u, v, value) || changed;
   }
@@ -1073,6 +1127,49 @@ function toggleLayer3d() {
   applyLayer3d();
 }
 
+// Direct-pixel controls: a brightness palette (the hue is the photo's) and the
+// mode toggle. Painting a cell also switches its mask bit on; clearing does not
+// switch it off.
+function renderPalette() {
+  const host = $('#palette');
+  if (!host) return;
+  host.textContent = '';
+  for (const shade of PAINT_SHADES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.shade = String(shade);
+    b.className = state.paintShade === shade ? 'active' : '';
+    b.textContent = String(shade);
+    // Swatches show the relative darkness so the ramp is readable without
+    // knowing the garment colour.
+    const lum = Math.max(0, Math.min(255, Math.round(shade * 1.6)));
+    b.style.background = `rgb(${lum}, ${lum}, ${lum})`;
+    b.title = `명암 ${shade}% (100 = 사진의 옷 색 그대로)`;
+    b.onclick = () => { state.paintShade = shade; renderPalette(); };
+    host.append(b);
+  }
+}
+
+function bindPixelMode() {
+  const toggle = $('#pixelMode');
+  renderPalette();
+  if (!toggle) return;
+  toggle.checked = state.pixelMode;
+  toggle.onchange = (e) => {
+    state.pixelMode = e.target.checked;
+    const hint = $('#pixelHint');
+    if (hint) {
+      hint.textContent = state.pixelMode
+        ? '명암만 저장 · 색조는 사진 색'
+        : '명암만 저장 · 색조는 사진 색';
+    }
+    // The palette is only meaningful while painting pixels.
+    const host = $('#palette');
+    if (host) host.style.opacity = state.pixelMode ? '1' : '0.45';
+    scheduleDraw();
+  };
+}
+
 function bind2d() {
   atlasCanvas = $('#atlasCanvas');
   atlasCtx = atlasCanvas.getContext('2d');
@@ -1247,6 +1344,7 @@ function bindButtons() {
   $('#srcBtn').onclick = () => setSource(state.source === 'draft' ? 'production' : 'draft');
   const layer3dBtn = $('#layer3dBtn');
   if (layer3dBtn) layer3dBtn.onclick = toggleLayer3d;
+  bindPixelMode();
   $('#photoInput').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) uploadPhoto(f); e.target.value = ''; };
   $('#photoClear').onclick = clearPhoto;
   $('#paintBtn').onclick = () => setMode('paint');
