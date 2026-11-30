@@ -3,7 +3,7 @@ import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCel
          paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton,
-         PAINT_SHADES, clampPaintShade, paintCellWrites } from './selection.js';
+         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -316,9 +316,11 @@ function garmentColor() {
   return Array.isArray(c) ? c : null;
 }
 
+// Paint is per layer: an L1 shade must never show in the L2 box (or vice versa).
 function paintAt(box, u, v) {
   const entry = state.masks[maskName()];
-  const grid = entry && entry.paint && entry.paint[box.face];
+  const layers = entry ? paintLayersOf(entry) : {};
+  const grid = layers[box.layer] && layers[box.layer][box.face];
   if (!grid || !grid[v]) return 0;
   return grid[v][u] || 0;
 }
@@ -437,7 +439,7 @@ function syncNapeHint() {
   if (btn) btn.hidden = true;
   if (!unreadFace) return;
   if (text) {
-    text.textContent = '머리카락 마스크는 head와 body에만 반영돼요. '
+    text.textContent = '머리카락 마스크는 head·body·팔에만 반영돼요. '
       + `${state.face}에 칠한 값은 렌더에 반영되지 않아요.`;
   }
 }
@@ -470,6 +472,19 @@ function applyCommand(cmd, forward) {
   }
   const list = forward ? cmd.changes : [...cmd.changes].reverse();
   for (const c of list) {
+    if (c.paint) {
+      // A paint entry restores the brightness grid of its own layer, never the
+      // 0/1 mask (the mask bit has its own entry from setCell).
+      if (!state.masks[c.name]) state.masks[c.name] = { L1: {}, L2: {} };
+      const entry = migratePaint(state.masks[c.name]);
+      if (!entry.paint) entry.paint = {};
+      if (!entry.paint[c.layer]) entry.paint[c.layer] = {};
+      const pg = entry.paint[c.layer][c.face]
+        || (entry.paint[c.layer][c.face] = Array.from({ length: c.h }, () => Array(c.w).fill(0)));
+      if (!pg[c.v]) pg[c.v] = Array(c.w).fill(0);
+      pg[c.v][c.u] = forward ? c.to : c.from;
+      continue;
+    }
     const entry = state.masks[c.name];
     let grid;
     if (entry && c.scope && c.key === HAIR_KEY) {
@@ -572,18 +587,20 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
 // Set one cell of the current mask and record the change for undo.
 // Hand-painted brightness grid for the current mask entry. Stored beside the
 // layers (`paint`) so a mask stays a pure 0/1 grid.
-function paintGrid(name, face) {
-  const entry = state.masks[name];
-  if (!entry) return null;
+// Per layer: `entry.paint[layer][face]`. One grid shared by both layers is what
+// made painting L1 paint L2 and an L2 edit show up on L1.
+function paintGrid(name, layer, face) {
+  if (!state.masks[name]) state.masks[name] = { L1: {}, L2: {} };
+  const entry = migratePaint(state.masks[name]);
   if (!entry.paint) entry.paint = {};
-  const key = `${face}`;
-  if (!entry.paint[key]) {
-    const b = state.boxes.find((x) => x.face === face && x.layer === 'L1') || null;
+  if (!entry.paint[layer]) entry.paint[layer] = {};
+  if (!entry.paint[layer][face]) {
+    const b = state.boxes.find((x) => x.face === face && x.layer === layer) || null;
     const w = b ? b.w : 8;
     const h = b ? b.h : 8;
-    entry.paint[key] = Array.from({ length: h }, () => Array(w).fill(0));
+    entry.paint[layer][face] = Array.from({ length: h }, () => Array(w).fill(0));
   }
-  return entry.paint[key];
+  return entry.paint[layer][face];
 }
 
 // Write one painted cell. `shade` is a brightness percentage; 0 clears it.
@@ -592,20 +609,40 @@ function paintGrid(name, face) {
 // decision the user may have made deliberately).
 function setPaintCell(box, u, v, shade) {
   if (u < 0 || v < 0 || u >= box.w || v >= box.h) return false;
+  if (!paintIsRendered(state.key)) {
+    state.notice = '픽셀 직접 수정은 모자(headwear)만 렌더에 반영돼요 — 이 키에는 칠하지 않았어요';
+    return false;
+  }
   const name = maskName();
-  const grid = paintGrid(name, box.face);
+  const grid = paintGrid(name, box.layer, box.face);
   if (!grid) return false;
   if (!grid[v]) grid[v] = Array(box.w).fill(0);
   const value = clampPaintShade(shade);
   const from = grid[v][u] || 0;
-  if (from === value) return false;
+  // The mask bit goes through setCell so undo records (and restores) it in the
+  // container it really lives in. It used to be flipped silently, and the paint
+  // entry's undo then wrote the BRIGHTNESS into the 0/1 mask grid.
+  const { maskOn } = paintCellWrites(false, value);
+  const maskChanged = maskOn ? setCell(box, u, v, 1) : false;
+  if (from === value) return maskChanged;
   grid[v][u] = value;
-  const { maskOn } = paintCellWrites(true, value);
-  const maskGrid = ensureGrid(name, box.layer, box.face, box.sub || null, box);
-  if (maskOn && maskGrid && maskGrid[v]) maskGrid[v][u] = 1;
-  if (txn) txn.push({ name, layer: box.layer, face: box.face, sub: box.sub || null,
-                      w: box.w, h: box.h, u, v, from, to: value, paint: true });
+  if (txn) txn.push({ name, layer: box.layer, face: box.face, w: box.w, h: box.h,
+                      u, v, from, to: value, paint: true });
   return true;
+}
+
+// Paint a cell and, with mirror on, its twin (same face mirrored, and the paired
+// limb). Pixel mode used to skip the mirror entirely.
+function setPaintLocal(box, u, v, shade) {
+  let changed = setPaintCell(box, u, v, shade);
+  if (state.mirror) {
+    changed = setPaintCell(box, box.w - 1 - u, v, shade) || changed;
+    for (const face of mirroredParts(box)) {
+      const twin = state.boxes.find((b) => b.face === face && b.layer === box.layer && b.sub === box.sub);
+      if (twin) changed = setPaintCell(twin, twin.w - 1 - u, v, shade) || changed;
+    }
+  }
+  return changed;
 }
 
 function setCell(box, u, v, value) {
@@ -673,7 +710,7 @@ function paintTexel(U, V, value) {
   if (state.pixelMode) {
     const shade = value ? state.paintShade : 0;
     for (const [u, v] of brushCells(U - box.x, V - box.y, state.brush, box.w, box.h)) {
-      changed = setPaintCell(box, u, v, shade) || changed;
+      changed = setPaintLocal(box, u, v, shade) || changed;
     }
     if (changed) noteNapePaint();
     return changed;
@@ -685,13 +722,10 @@ function paintTexel(U, V, value) {
   return changed;
 }
 
-// Painting the nape on a style key looks like it works (the atlas draws it) but
-// the renderer discards it, so say so once per stroke instead of letting the
-// user publish a mask that never renders.
+// The nape (head.bottom) is a per-length face of hair_style now and IS rendered.
+// This used to post "턱은 hair_length 소유 — 렌더에 반영 안 됨", a leftover from the
+// removed hair_length key that told the user a working edit was being discarded.
 function noteNapePaint() {
-  if (state.face !== 'head.bottom') return;
-  if (!String(state.key || '').startsWith('hair_style')) return;
-  state.notice = '턱은 hair_length 소유 — 여기 칠한 값은 렌더에 반영 안 됨';
   syncNapeHint();
 }
 
@@ -703,8 +737,11 @@ function paintFaceCell(face, layer, u, v, value) {
   state.face = face;
   syncNapeHint();
   let changed = false;
+  // Pixel mode applies in 3D too; it used to flip mask bits here, so a 3D stroke
+  // drew silhouette instead of artwork.
+  const shade = value ? state.paintShade : 0;
   for (const [cu, cv] of brushCells(u, v, state.brush, box.w, box.h)) {
-    changed = setLocal(box, cu, cv, value) || changed;
+    changed = (state.pixelMode ? setPaintLocal(box, cu, cv, shade) : setLocal(box, cu, cv, value)) || changed;
   }
   if (changed) noteNapePaint();
   return changed;
@@ -1261,7 +1298,10 @@ function bind3d(v) {
     const hit = hitAt(e);
     if (hit && paintFaceCell(hit.face, state.layer3d, hit.u, hit.v, state.stroke)) onMaskChanged({ live: true });
   });
-  const endStroke3d = () => { state.painting3d = false; };
+  // Commit through endStroke: clearing painting3d here first made the window's
+  // pointerup handler bail out, so a 3D stroke was never committed to undo (it
+  // stayed in the open transaction and merged into the next 2D stroke).
+  const endStroke3d = () => endStroke();
   canvas.addEventListener('pointerup', endStroke3d);
   canvas.addEventListener('pointercancel', endStroke3d);
 }
@@ -2209,6 +2249,8 @@ async function boot() {
   const j = await r.json();
   state.faces = j.faces; state.dims = j.dims; state.layers = j.layers;
   state.maskable = j.maskable; state.masks = j.masks;
+  // Legacy flat paint (one grid shared by L1 and L2) becomes per-layer here.
+  for (const entry of Object.values(state.masks || {})) migratePaint(entry);
   state.enums = j.enums || {}; state.defaults = j.defaults || {};
   state.models = j.models || ['classic']; state.defaultsCombo = j.combo || {};
   if (!JOB && j.photo_combo) state.jobPhotoCombo = j.photo_combo;
@@ -2261,5 +2303,5 @@ async function boot() {
   schedulePreview(0);
 }
 
-window.maskEditor = { state, viewer: null, setCombo, saveCombo, loadCombo, renderCombo, paintTexel, drawAtlasNow, undo, redo, setMobileTab };
+window.maskEditor = { state, viewer: null, setCombo, saveCombo, loadCombo, renderCombo, paintTexel, drawAtlasNow, undo, redo, setMobileTab, setMaskTarget };
 boot();

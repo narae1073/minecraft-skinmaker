@@ -251,3 +251,29 @@ def test_reset_attributes_can_reset_one_key_without_touching_the_rest():
     assert record["attr_overrides"]["hair_style"] == "bun"
     with pytest.raises(ValueError):
         jobs.reset_attributes(record, ["pattern"])
+
+
+# --- the user editor starts from the PUBLISHED hat (2026-12-01) --------------
+# It used to copy assets/headwear_*.draft.json into the overlay, so a hat the
+# owner redrew and published never reached a user who picked it.
+
+def test_choosing_a_hat_uses_the_published_mask_not_the_draft():
+    from skinmaker import attribute_masks as AM
+    for value in ("cap", "beanie"):
+        record, _observed, _attrs = _record()
+        jobs.set_headwear(record, value)
+        published = jobs._normalized(AM.load_masks()[f"headwear.{value}"])
+        assert record["overlay"][f"headwear.{value}"] == published, value
+
+
+def test_an_untouched_legacy_hat_draft_is_upgraded_but_an_edit_is_kept():
+    from skinmaker import attribute_masks as AM
+    record, _observed, _attrs = _record()
+    draft = jobs._normalized(jobs.hat_draft_entry("cap"))
+    record["overlay"] = {"headwear.cap": draft}
+    published = jobs._normalized(AM.load_masks()["headwear.cap"])
+    assert jobs.effective_overlay(record, 1)["headwear.cap"] == published
+    edited = jobs._normalized(jobs.hat_draft_entry("cap"))
+    edited["L1"]["head.top"][0][0] = 1 - edited["L1"]["head.top"][0][0]
+    record["overlay"] = {"headwear.cap": edited}
+    assert jobs.effective_overlay(record, 1)["headwear.cap"] == edited

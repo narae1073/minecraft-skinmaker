@@ -1154,19 +1154,34 @@ def test_low_confidence_light_hair_keeps_gold():
 
 
 def test_headwear_cap_draws_a_light_brim_under_the_hood():
-    cap = R.render(observed(), attrs(headwear="cap", hood="up"), ())
-    beanie = R.render(observed(), attrs(headwear="beanie", hood="up"), ())
-    plain = R.render(observed(), attrs(headwear="none", hood="up"), ())
-    # The shipped hats are drawn on L2 (the overlay shell), and the renderer now
-    # paints whichever layer the mask defines, so sample that layer.
-    f = cap.layout.face("head", "front", 1)
-    cap_px = cap.image.getpixel((f.x + 3, f.y + 0))[:3]
-    beanie_px = beanie.image.getpixel((f.x + 3, f.y + 0))[:3]
-    plain_px = plain.image.getpixel((f.x + 3, f.y + 0))[:3]
-    # Both hats are visible over the plain head; cap stays the light one.
-    assert cap_px != plain_px and sum(cap_px) > sum(plain_px)
-    assert beanie_px != plain_px
-    assert sum(cap_px) > sum(beanie_px), "the cap must remain lighter than the beanie"
+    """Each hat's own L2 cells stay visible under a hood-up, and an UNPAINTED cap
+    keeps its stock light colour against the dark beanie.
+
+    Sample the hat's first L2 front cell from the asset rather than a fixed row:
+    the owner moves the brim (it went from row 0 to row 2), and the hood-up clip
+    that removes hair L2 under the hood must not remove the hat's own L2.
+    """
+    import copy
+    from skinmaker import attribute_masks as AM
+
+    masks = copy.deepcopy(AM.load_masks())
+    for name in ("headwear.cap", "headwear.beanie"):
+        masks[name].pop(AM.PAINT_KEY, None)   # stock colours apply to unpainted hats
+
+    def first_l2(value):
+        grid = AM.get_mask(masks, "headwear", value, "L2", "head", "front") or []
+        return next(((u, v) for v, row in enumerate(grid) for u, b in enumerate(row) if b), None)
+
+    px = {}
+    for value in ("cap", "beanie"):
+        cell = first_l2(value)
+        assert cell is not None, f"{value} has no L2 front cell to show under the hood"
+        hat = R.render(observed(), attrs(headwear=value, hood="up"), (), mask_override=masks)
+        plain = R.render(observed(), attrs(headwear="none", hood="up"), (), mask_override=masks)
+        got = hat.get("head", "front", *cell, 1)
+        assert got[3] and got != plain.get("head", "front", *cell, 1), value
+        px[value] = got[:3]
+    assert sum(px["cap"]) > sum(px["beanie"]), "the cap must remain lighter than the beanie"
 
 
 def test_shallow_hood_shows_ear_pixels():

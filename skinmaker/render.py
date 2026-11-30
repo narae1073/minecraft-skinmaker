@@ -1455,6 +1455,34 @@ def _has_hat_mask(masks: dict | None, attrs: Attributes) -> bool:
     return False
 
 
+def _clear_l2_under_l1(canvas: SkinCanvas, masks: dict | None, key: str, value: str,
+                       keep: tuple[str, str] | None = None) -> None:
+    """Clear head L2 wherever ``key.value``'s L1 is on and its own L2 is off.
+
+    A cap/beanie/hood-up L1 is the solid thing on the head; any hair (or other)
+    L2 left above it floats over the hat. The covering mask's own L2 cells are
+    left alone: they are part of the hat and are painted by the caller.
+    ``keep`` names another mask whose L2 cells also survive: the hood-up clip
+    keeps the cap's L2 brim, which is meant to show under the hood.
+    """
+    for face in canvas.layout.part("head", 0).faces:
+        l1 = AM.get_mask(masks or {}, key, value, "L1", "head", face)
+        if not l1:
+            continue
+        l2 = AM.get_mask(masks or {}, key, value, "L2", "head", face) or []
+        kept = (AM.get_mask(masks or {}, keep[0], keep[1], "L2", "head", face) or []) if keep else []
+        f = canvas.layout.face("head", face, 1)
+        for v, row in enumerate(l1[: f.h]):
+            for u, bit in enumerate(row[: f.w]):
+                if not bit:
+                    continue
+                if v < len(l2) and u < len(l2[v]) and l2[v][u]:
+                    continue
+                if v < len(kept) and u < len(kept[v]) and kept[v][u]:
+                    continue
+                canvas.put("head", face, u, v, (0, 0, 0, 0), 1)
+
+
 def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
                hat_color: str | None = None, colors: dict | None = None) -> None:
     """Paint the headwear mask cells last, over hair and skin.
@@ -1470,18 +1498,24 @@ def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
     default_hat = rgba("#e9eef3") if value == "cap" else rgba("#1f1f1f")
     # Same rule as render_head: the photo colour is only taken once the mask has a
     # drawing, so an untouched cap keeps its long-standing light look.
-    painted = AM.get_paint(masks or {}, "headwear", value, "head", "front") is not None
+    # Any painted cell counts (it used to be head.front only, so a hat drawn on the
+    # top/sides alone stayed stock grey/black).
+    painted = AM.has_paint(masks or {}, "headwear", value)
     if hat_color:
         base = rgba(hat_color)
     elif painted and colors and colors.get("top"):
         base = colors["top"]
     else:
         base = default_hat
+    # Hair L2 must not float over the hat: where the hat's L1 covers the head,
+    # the hair shell above it is cleared (cells the hat does not cover keep it).
+    _clear_l2_under_l1(canvas, masks, "headwear", value)
     # The owner may draw on either layer (L1 for a solid hat, L2 for the overlay
-    # shell), so both are painted. Brightness from `paint` applies on either.
+    # shell), so both are painted. Each layer uses ITS OWN paint: a shared grid
+    # made L1 artwork show on the L2 brim and the other way round.
     for face in canvas.layout.part("head", 0).faces:
-        paint = AM.get_paint(masks or {}, "headwear", value, "head", face)
         for layer_name, layer_index in (("L1", 0), ("L2", 1)):
+            paint = AM.get_paint(masks or {}, "headwear", value, "head", face, layer_name)
             grid = AM.get_mask(masks or {}, "headwear", value, layer_name, "head", face)
             if not grid:
                 continue
@@ -1667,6 +1701,12 @@ def render(
     # grid of isolated light/dark cells.
     render_hood_overlay(canvas, colors, attrs.get("hood"), pack=pack, seed=seed,
                         body_hair_cells=body_cells, masks=masks)
+    if attrs.get("hood") == "up":
+        # Same rule as the hats: no hair L2 above the hood's L1. The hat's own L2
+        # (the cap brim under the hood) is not hair and stays.
+        headwear = attrs.get("headwear")
+        _clear_l2_under_l1(canvas, masks, "hood", "up",
+                           keep=("headwear", headwear) if headwear in ("cap", "beanie") else None)
     # Shallow hood: the ears remain visible at the side-front edge. Drawn after
     # the hood so the final mask does not cover them (notes 2026-11-02,
     # hood_up_short_hair_09).
