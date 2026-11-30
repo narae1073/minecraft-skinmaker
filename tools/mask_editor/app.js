@@ -1,6 +1,6 @@
 import { initViewer } from './viewer.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
-         paintLuma } from './atlas.js';
+         paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton,
          PAINT_SHADES, clampPaintShade, paintCellWrites } from './selection.js';
@@ -74,6 +74,9 @@ const state = {
   // 0/1 mask, so the drawing becomes that mask's artwork.
   pixelMode: false,
   paintShade: 100,
+  // Preview the drawing with the photo's garment colour instead of greyscale.
+  paintRealColor: false,
+  photoColors: null,
   brush: loadBrush(),
   zoom: 8, hover: null,
   lastValue: {}, hairLength: null, lengthOnly: true,
@@ -319,6 +322,14 @@ function activeDisplay() {
 
 // Hand-painted brightness at a cell (0 = not painted). The atlas shows it as
 // greyscale, so the same helper feeds both the mask and the paint display.
+// The photo's garment colour, used only by the "실제 색 미리보기" toggle. The
+// asset stores brightness alone, so this is a preview of what the render will do.
+function garmentColor() {
+  if (!state.paintRealColor) return null;   // greyscale is the default preview
+  const c = state.photoColors && state.photoColors.top;
+  return Array.isArray(c) ? c : null;
+}
+
 function paintAt(box, u, v) {
   const entry = state.masks[maskName()];
   const grid = entry && entry.paint && entry.paint[box.face];
@@ -375,7 +386,7 @@ function drawAtlasNow() {
   }
   atlasCtx.imageSmoothingEnabled = false;
   drawAtlas(atlasCtx, {
-    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell, paintAt,
+    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell, paintAt, garmentAt: garmentColor,
     activeBox: activeBox(), hover: state.hover, brush: state.brush,
     base: state.showBase && state.baseImg ? state.baseImg : null,
   });
@@ -783,8 +794,7 @@ function overlayPreview() {
         // render replaces this with the real tinted pixels when it answers.
         const shade = paintAt(box, u, v);
         if (shade) {
-          const luma = paintLuma(shade);
-          overlayCtx.fillStyle = `rgb(${luma}, ${luma}, ${luma})`;
+          overlayCtx.fillStyle = paintColor(shade, garmentColor());
           overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
           overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
           overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
@@ -824,6 +834,10 @@ function applyPreviewSkin(skinUrl, maskUrl = null) {
     if (seq !== previewSeq) return;
     state.baseImg = img;
     scheduleDraw();
+    // The server render has no idea about hand-painted brightness, so the
+    // drawing vanished as soon as a render landed - which looked like "the
+    // paint only shows while I am editing". Reapply the overlay on top.
+    overlayPreview();
   };
   img.src = finalUrl;
   if (viewer) viewer.setSkin(maskUrl ? maskUrl + '?t=' + stamp : finalUrl);
@@ -1175,6 +1189,15 @@ function renderPalette() {
 function bindPixelMode() {
   const toggle = $('#pixelMode');
   renderPalette();
+  const realColor = $('#paintRealColor');
+  if (realColor) {
+    realColor.checked = state.paintRealColor;
+    realColor.onchange = (e) => {
+      state.paintRealColor = e.target.checked;
+      scheduleDraw();
+      overlayPreview();
+    };
+  }
   if (!toggle) return;
   toggle.checked = state.pixelMode;
   toggle.onchange = (e) => {
@@ -2212,6 +2235,7 @@ async function boot() {
   state.enums = j.enums || {}; state.defaults = j.defaults || {};
   state.models = j.models || ['classic']; state.defaultsCombo = j.combo || {};
   if (!JOB && j.photo_combo) state.jobPhotoCombo = j.photo_combo;
+  if (j.photo_colors) state.photoColors = j.photo_colors;
   state.comboKeys = Object.keys(state.enums);
   state.atlasRects = j.atlas.rects;
   state.slimRects = j.slim.atlas.rects;
