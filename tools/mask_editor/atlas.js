@@ -19,22 +19,27 @@ export const DIM_ALPHA = 0.35;
 export const EMPTY_VEIL = 'rgba(23, 19, 15, 0.62)';
 
 // Painted cells are drawn as greyscale (the asset stores brightness only; the
-// hue is chosen at render time). Below this |luma - background| a cell would
-// vanish into the atlas background, so it gets an inverted 1px inset outline
-// instead of being drawn brighter: the drawing stays truthful and still visible.
-export const CONTRAST_MIN = 60;
-// The atlas background value used for that comparison (--mc-slot #17130f).
-export const ATLAS_BG_LUMA = 23;
+// hue is chosen at render time). A dark cell can sit close to the atlas
+// background, so every painted cell also gets a HORIZONTAL stripe: the mask keeps
+// its diagonal hatch and the two overlap, which is what tells a painted cell
+// apart from a plain masked one at any brightness.
+export const PAINT_STRIPE_STEP = 2;  // one stripe every N px, independent of zoom
 
 export function paintLuma(shade) {
   const pct = Number(shade) || 0;
   return Math.max(0, Math.min(255, Math.round(pct * 1.3)));
 }
 
-// True when a painted cell needs the outline to stay visible.
-export function needsContrastOutline(shade, bgLuma = ATLAS_BG_LUMA) {
-  if (!shade) return false;
-  return Math.abs(paintLuma(shade) - bgLuma) < CONTRAST_MIN;
+// RGB for a painted cell. With `true` the atlas previews the finished look by
+// tinting with the photo's garment colour; the asset itself stores no colour.
+export function paintColor(shade, garment = null) {
+  const luma = paintLuma(shade);
+  if (!garment) return `rgb(${luma}, ${luma}, ${luma})`;
+  const f = luma / 255;
+  const r = Math.round(garment[0] * f);
+  const g = Math.round(garment[1] * f);
+  const b = Math.round(garment[2] * f);
+  return `rgb(${r}, ${g}, ${b})`;
 }
 
 // One box per (layer, face): the face rectangle inside the 64x64 atlas.
@@ -116,7 +121,7 @@ export function brushCells(u, v, size, w, h) {
 // Draw the atlas. `cellOn(box, u, v)` and `hasMaskFor(box)` read the current
 // mask; `opts.activeBox`, `opts.hover` and `opts.base` are optional.
 export function drawAtlas(ctx, opts) {
-  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, paintAt, activeBox, hover, base, brush } = opts;
+  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, paintAt, garmentAt, activeBox, hover, base, brush } = opts;
   const size = ATLAS * zoom;
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = '#17130f';
@@ -147,7 +152,7 @@ export function drawAtlas(ctx, opts) {
     ctx.strokeStyle = style.line;
     ctx.lineWidth = lineWidth;
     const ghosted = [];
-    const outlined = [];
+    const painted = [];
     ctx.beginPath();
     for (let v = 0; v < b.h; v++) {
       for (let u = 0; u < b.w; u++) {
@@ -158,15 +163,14 @@ export function drawAtlas(ctx, opts) {
         if (ghost) { ghosted.push([x0, y0]); continue; }
         const shade = paintAt ? paintAt(b, u, v) : 0;
         if (shade) {
-          // Hand-painted cell: the drawing IS the content, so show it as
-          // greyscale (the hue is picked at render time) and let the layer hatch
-          // stay on top so it still reads as a mask cell, not a normal texel.
-          const luma = paintLuma(shade);
-          ctx.fillStyle = `rgb(${luma}, ${luma}, ${luma})`;
+          // Hand-painted cell: the drawing IS the content, so show it in the
+          // preview colour and let the layer hatch stay on top so it still reads
+          // as a mask cell. The horizontal stripes are added after the hatch.
+          ctx.fillStyle = paintColor(shade, garmentAt ? garmentAt() : null);
           ctx.fillRect(x0, y0, zoom, zoom);
           ctx.fillStyle = style.tint;
           ctx.fillRect(x0, y0, zoom, zoom);
-          if (needsContrastOutline(shade)) outlined.push([x0, y0, luma]);
+          painted.push([x0, y0, shade]);
         } else {
           ctx.fillRect(x0, y0, zoom, zoom);
         }
@@ -178,13 +182,18 @@ export function drawAtlas(ctx, opts) {
       }
     }
     ctx.stroke();
-    // Cells too close to the background get an inverted inset outline: the
-    // drawing stays truthful, but every shade is still findable.
-    for (const [x0, y0, luma] of outlined) {
-      ctx.strokeStyle = luma < ATLAS_BG_LUMA + CONTRAST_MIN ? 'rgba(244, 240, 232, 0.85)'
-                                                            : 'rgba(0, 0, 0, 0.8)';
-      ctx.lineWidth = Math.max(1, zoom / 10);
-      ctx.strokeRect(x0 + 0.5, y0 + 0.5, zoom - 1, zoom - 1);
+    // Horizontal stripes over the painted cells. Drawn after the hatch on
+    // purpose: the two patterns overlapping is the readable signal, and it works
+    // at any brightness because the stripe colour flips against the fill.
+    if (painted.length) {
+      const step = PAINT_STRIPE_STEP;
+      ctx.save();
+      for (const [x0, y0, shade] of painted) {
+        const luma = paintLuma(shade);
+        ctx.fillStyle = luma > 140 ? 'rgba(0, 0, 0, 0.55)' : 'rgba(244, 240, 232, 0.85)';
+        for (let dy = 0; dy < zoom; dy += step) ctx.fillRect(x0, y0 + dy, zoom, 1);
+      }
+      ctx.restore();
     }
     // Inherited L1 cells on L2: visible, but clearly not painted on this layer.
     if (ghosted.length) {

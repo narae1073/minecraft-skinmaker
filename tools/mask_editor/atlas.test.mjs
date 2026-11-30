@@ -102,16 +102,24 @@ test('painted cells map to a greyscale luma', async () => {
   assert.equal(paintLuma(-20), 0);
 });
 
-test('only shades that would vanish get an outline', async () => {
-  const { needsContrastOutline, paintLuma, ATLAS_BG_LUMA, CONTRAST_MIN } = await import('./atlas.js');
-  // The measurement behind the rule: 45% is ~35 from the background, which is
-  // the only palette step that disappears into it.
-  assert.ok(needsContrastOutline(45), 'the darkest step must be outlined');
-  assert.ok(!needsContrastOutline(190), 'a bright step needs no help');
-  // Consistent with the exported constants rather than hardcoded numbers.
-  for (const shade of [45, 70, 88, 100, 115, 135, 160, 190]) {
-    const expected = Math.abs(paintLuma(shade) - ATLAS_BG_LUMA) < CONTRAST_MIN;
-    assert.equal(needsContrastOutline(shade), expected, `shade ${shade}`);
-  }
-  assert.equal(needsContrastOutline(0), false, 'unpainted is not outlined');
+test('painted cells use horizontal stripes, not an outline', async () => {
+  const { PAINT_STRIPE_STEP } = await import('./atlas.js');
+  // The stripe step is a display constant: it must survive a palette change and
+  // stay readable (a 1px step would read as a solid block).
+  assert.ok(PAINT_STRIPE_STEP >= 2 && PAINT_STRIPE_STEP <= 4);
+});
+
+test('the real-colour preview tints with the garment colour', async () => {
+  const { paintColor, paintLuma } = await import('./atlas.js');
+  // Greyscale by default: R = G = B, so the atlas never lies about the asset.
+  assert.equal(paintColor(100), `rgb(130, 130, 130)`);
+  // With the toggle on, the same cell takes the photo's garment hue.
+  const tinted = paintColor(100, [204, 34, 34]);
+  assert.equal(tinted, `rgb(${Math.round(204 * 130 / 255)}, ${Math.round(34 * 130 / 255)}, ${Math.round(34 * 130 / 255)})`);
+  // Brightness still drives the value: a brighter shade is a brighter pixel.
+  const dark = paintColor(45, [200, 100, 50]);
+  const bright = paintColor(190, [200, 100, 50]);
+  const num = (s) => Number(s.match(/\d+/)[0]);
+  assert.ok(num(bright) > num(dark), 'shade still controls brightness');
+  assert.equal(paintLuma(0), 0);
 });

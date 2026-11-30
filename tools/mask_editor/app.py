@@ -431,6 +431,20 @@ async def publish_masks(request: Request):
     return JSONResponse(summary)
 
 
+def _photo_colors() -> dict:
+    """The photo's representative colours, RGB lists, for colour-true previews."""
+    try:
+        colors = R.resolve_colors(_observed())
+    except Exception:  # noqa: BLE001 - a preview aid must never break the editor
+        return {}
+    out = {}
+    for name in ("top", "bottom", "hair", "skin"):
+        c = colors.get(name)
+        if c:
+            out[name] = list(c[:3])
+    return out
+
+
 @app.get("/api/defaults")
 def defaults():
     return JSONResponse(
@@ -439,6 +453,9 @@ def defaults():
          "models": ["classic", "slim"], "combo": DEFAULT_COMBO,
          # Photo estimate for the shared attributes panel's diff badges.
          "photo_combo": _photo_combo(),
+         # The photo's garment colours: the direct-pixel preview can tint the
+         # drawing with them, which is what the render does for real.
+         "photo_colors": _photo_colors(),
          "atlas": {"size": 64, "rects": _atlas_rects()},
          "slim": {"sub_faces": sorted(SLIM_FACES), "dims": {f: list(d) for f, d in SLIM_FACES.items()},
                   "atlas": {"size": 64, "rects": _slim_rects()}},
