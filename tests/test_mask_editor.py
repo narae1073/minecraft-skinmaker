@@ -164,20 +164,17 @@ def test_preview_rejects_bad_combo_and_model():
     assert r.status_code == 400
 
 
-def test_defaults_migrates_top_body_and_hair_back():
+def test_defaults_migrates_top_body_and_keeps_hair_back_as_data():
     c = TestClient(mod.app)
     j = c.get("/api/defaults").json()
     hoodie = j["masks"]["top_garment.hoodie"]["L1"]
     assert sum(sum(row) for face, grid in hoodie.items() if face == "body.back" for row in grid) == 96
     assert sum(sum(row) for face, grid in hoodie.items() if face.startswith("body.") for row in grid) >= 352
-    for name in ("hair_style.long_wavy", "hair_style.short"):
-        entry = j["masks"][name]
-        for layer in ("L1", "L2"):
-            assert sum(sum(row) for face, grid in entry[layer].items()
-                       if face == "body.back" for row in grid) == 0
-            for length, layers in (entry.get("lengths") or {}).items():
-                assert sum(sum(row) for face, grid in (layers.get(layer) or {}).items()
-                           if face == "body.back" for row in grid) == 0, (name, layer, length)
+    # body.back is no longer stripped from loaded data: the hood policy is applied
+    # at render time, and the owner paints the back hair deliberately. Only the
+    # procedurally seeded values matter here (a top owns the whole body).
+    assert sum(sum(row) for face, grid in j["masks"]["top_garment.hoodie"]["L1"].items()
+               if face == "body.back" for row in grid) == 96
 
 
 def _saved_doc(tmp_path, monkeypatch, doc):
@@ -226,15 +223,30 @@ def test_legacy_draft_without_schema_is_still_migrated(tmp_path, monkeypatch):
     assert _cells(j, "body.back") == 96
 
 
-def test_hood_policy_still_zeroes_body_back_hair_in_saved_draft(tmp_path, monkeypatch):
+def test_saved_draft_keeps_its_body_back_hair(tmp_path, monkeypatch):
+    """A saved draft's body.back is user data and must survive a reload.
+
+    The hood policy (no hair on the body back while a hood is on) is enforced at
+    *render* time: `render()` skips that face when `hood` is up/down and the
+    length is long enough. The editor used to enforce it by deleting the face
+    from loaded data, which silently discarded an owner's back-hair edit on the
+    next reload — and pressing save then erased it for good.
+
+    Seeds still start bare (`_seed_hair` writes no body.back), so a fresh mask is
+    unchanged; only user edits are preserved.
+    """
     seed = mod._seed_hair("hair_style", "long_wavy")
     layers = {layer: dict(seed.get(layer, {})) for layer in ("L1", "L2")}
-    layers["L1"]["body.back"] = [[1] * 8 for _ in range(12)]
-    saved = {"version": 1, "schema": mod.SCHEMA, "masks": {"hair_style.long_wavy": mod._normalize_key(layers)}}
+    per = {k: dict(v) for k, v in (seed.get("lengths") or {}).items()}
+    per.setdefault("very_long", {}).setdefault("L1", {})
+    per["very_long"]["L1"]["body.back"] = [[1] * 8 for _ in range(12)]
+    layers["lengths"] = per
+    saved = {"version": 1, "schema": mod.SCHEMA,
+             "masks": {"hair_style.long_wavy": mod._normalize_hair_style(layers)}}
     _saved_doc(tmp_path, monkeypatch, saved)
     j = mod._defaults()["hair_style.long_wavy"]
-    for layer in ("L1", "L2"):
-        assert _cells(j[layer], "body.back") == 0
+    back = ((j.get("lengths") or {}).get("very_long") or {}).get("L1", {}).get("body.back")
+    assert back is not None and _cells({"x": back}, ""), "body.back was stripped on load"
 
 
 def test_save_writes_schema_marker(tmp_path, monkeypatch):
@@ -796,3 +808,38 @@ def test_head_silhouette_is_read_and_written_where_the_renderer_expects():
                     "the shared silhouette must stay shared"
                 )
                 assert (entry.get("L1") or {}).get(face) == expected
+
+
+def test_loading_a_draft_keeps_body_back_hair():
+    """The editor must not strip body.back from user data.
+
+    `_zero_body_back_hair` implements the hood policy for *procedural seeds*: a
+    fresh seed leaves the body back bare. It was also applied to loaded drafts
+    and the approved asset, so an owner's back-hair edit vanished the next time
+    the editor opened — and pressing save then erased it from the draft too.
+    """
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+
+    use_real_attribute_masks()
+    asset = AM.load_masks()
+    style = "hair_style.long_wavy"
+    if style not in asset:
+        import pytest
+        pytest.skip("asset has no long_wavy entry")
+
+    # Give the approved asset a body.back at one length, then load the editor.
+    import copy
+    import sys
+
+    stored = copy.deepcopy(asset)
+    per = stored[style]["lengths"].setdefault("very_long", {}).setdefault("L1", {})
+    per["body.back"] = [[1] * 8 for _ in range(12)]
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "tools" / "mask_editor"))
+    import app as mod
+
+    loaded = mod._normalize_hair_style(stored[style])
+    back = (loaded.get("lengths") or {}).get("very_long", {}).get("L1", {}).get("body.back")
+    assert back is not None and any(any(r) for r in back), (
+        "body.back was stripped from user data on load"
+    )

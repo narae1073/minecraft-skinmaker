@@ -382,7 +382,9 @@ function updateStatus() {
 // their paint was discarded while the renderer was applying it, and its switch
 // button pointed at a key that no longer exists (setKey('hair_length') left
 // state.value undefined and cleared the selection).
-const HAIR_PARTS = ['head.', 'body.'];
+// Parts whose hair masks the renderer reads: head, body, and the arms
+// (a strand over the shoulder). Legs are still ignored.
+const HAIR_PARTS = ['head.', 'body.', 'r_arm.', 'l_arm.'];
 
 function syncNapeHint() {
   // The banner also reports the selected face/layer, so refresh it here: every
