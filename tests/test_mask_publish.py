@@ -277,3 +277,44 @@ def test_hair_length_diff_reports_multiple_lengths_at_once():
         entry["lengths"][length].setdefault("L1", {})["body.front"] = [[1] * 8 for _ in range(12)]
     got = MP.hair_length_diff(draft, prod)["hair_style.short"]["changed"]
     assert set(got) == {"long", "very_long"}, got
+
+
+def test_padding_only_entry_is_a_stub_even_when_it_has_painted_cells():
+    """Production's picture plus zero-filled padding is not an edit.
+
+    The editor writes all 36 faces for every key it seeds. A key seeded *from*
+    production (hood, cap) therefore carries production's painted cells AND 30-odd
+    faces of zeros. `is_empty_stub` used to require "all zero", so those keys were
+    reported as changed and preselected — the report where editing a tee's L2
+    listed hood.up/headwear.cap and friends as modified.
+    """
+    from skinmaker import mask_publish as MP
+
+    painted = [[1, 1], [0, 0]]
+    prod = {"L1": {"head.front": painted}, "L2": {}}
+    # Same painted face, padded with zero faces the user never touched.
+    padded = {"L1": {"head.front": painted,
+                     "body.front": [[0] * 8 for _ in range(12)],
+                     "r_arm.top": [[0] * 4 for _ in range(4)]},
+              "L2": {"head.top": [[0] * 8 for _ in range(8)]}}
+    assert not MP.is_all_zero(padded)
+    assert MP.is_empty_stub(padded, prod)
+
+
+def test_a_real_edit_is_never_a_stub():
+    """Changing a painted cell, or clearing a face, is an edit."""
+    from skinmaker import mask_publish as MP
+
+    painted = [[1, 1], [0, 0]]
+    prod = {"L1": {"head.front": painted}, "L2": {}}
+
+    edited = {"L1": {"head.front": [[1, 0], [1, 0]]}, "L2": {}}
+    assert not MP.is_empty_stub(edited, prod)
+
+    # Clearing a face production defines is deliberate, not padding.
+    cleared = {"L1": {"head.front": [[0, 0], [0, 0]]}, "L2": {}}
+    assert not MP.is_empty_stub(cleared, prod)
+
+    # Dropping a painted face is an edit too.
+    dropped = {"L1": {}, "L2": {}}
+    assert not MP.is_empty_stub(dropped, prod)
