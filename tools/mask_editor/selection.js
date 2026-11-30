@@ -114,3 +114,69 @@ export function clampPaintShade(value) {
 export function paintCellWrites(maskOn, shade) {
   return { maskOn: maskOn || shade > 0, shade: clampPaintShade(shade) };
 }
+
+// Paint is stored PER LAYER: `entry.paint = { L1: {face: grid}, L2: {face: grid} }`.
+// It used to be one grid per face shared by both layers, so a shade drawn on L1
+// showed (and rendered) on the L2 cell at the same spot, and an L2 edit showed up
+// in L1. Mirrors `attribute_masks.paint_layers` in Python.
+const PAINT_LAYERS = ['L1', 'L2'];
+
+export function paintIsLayered(paint) {
+  if (!paint || typeof paint !== 'object') return false;
+  const keys = Object.keys(paint);
+  return keys.length > 0 && keys.every((k) => PAINT_LAYERS.includes(k));
+}
+
+// Per-layer view of an entry's paint, migrating the legacy flat form without
+// mutating the entry: each painted cell goes to the layer whose mask is on there,
+// preferring L1 when both are (painting switches the mask bit on in the layer
+// that was painted, so that is the only evidence of where it was drawn).
+export function paintLayersOf(entry) {
+  const paint = entry && entry.paint;
+  if (!paint || typeof paint !== 'object' || !Object.keys(paint).length) return {};
+  if (paintIsLayered(paint)) return paint;
+  const bit = (layer, face, u, v) => {
+    const g = entry[layer] && entry[layer][face];
+    return !!(g && g[v] && g[v][u]);
+  };
+  const out = {};
+  for (const [face, grid] of Object.entries(paint)) {
+    if (!Array.isArray(grid)) continue;
+    const split = {};
+    for (const layer of PAINT_LAYERS) split[layer] = grid.map((row) => (Array.isArray(row) ? row.map(() => 0) : []));
+    const used = new Set();
+    grid.forEach((row, v) => {
+      if (!Array.isArray(row)) return;
+      row.forEach((val, u) => {
+        if (!val) return;
+        const layer = bit('L2', face, u, v) && !bit('L1', face, u, v) ? 'L2' : 'L1';
+        split[layer][v][u] = val;
+        used.add(layer);
+      });
+    });
+    for (const layer of used) {
+      if (!out[layer]) out[layer] = {};
+      out[layer][face] = split[layer];
+    }
+  }
+  return out;
+}
+
+// Rewrite a legacy flat paint in place (write path / load). Returns the entry.
+export function migratePaint(entry) {
+  if (entry && entry.paint && !paintIsLayered(entry.paint)) {
+    const layered = paintLayersOf(entry);
+    if (Object.keys(layered).length) entry.paint = layered;
+    else delete entry.paint;
+  }
+  return entry;
+}
+
+// Keys whose `paint` the renderer actually reads. Paint on any other key (hair,
+// garments) showed in the atlas but never rendered, and hair normalisation drops
+// it on save, so the editor refuses it instead of storing invisible artwork.
+export const PAINT_RENDERED_KEYS = ['headwear'];
+
+export function paintIsRendered(key) {
+  return PAINT_RENDERED_KEYS.includes(key);
+}

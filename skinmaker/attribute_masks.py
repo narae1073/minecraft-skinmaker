@@ -109,28 +109,10 @@ def resolve_model(masks: dict, model: str) -> dict:
                 for face, grid in (slim.get(layer) or {}).items():
                     resolved[layer][face] = grid
         if PAINT_KEY in entry:
-            paint = entry[PAINT_KEY]
-            if not isinstance(paint, dict):
-                errors.append(f"{key}.paint: must be an object")
-            else:
-                for face, grid in paint.items():
-                    if not isinstance(face, str) or "." not in face:
-                        errors.append(f"{key}.paint: invalid face {face!r}")
-                        continue
-                    if not isinstance(grid, list) or not grid:
-                        errors.append(f"{key}.paint.{face}: grid must be a non-empty list")
-                        continue
-                    for v, row in enumerate(grid):
-                        if not isinstance(row, list) or not row:
-                            errors.append(f"{key}.paint.{face}: row {v} must be a non-empty list")
-                            continue
-                        for u, val in enumerate(row):
-                            if isinstance(val, bool) or not isinstance(val, int):
-                                errors.append(
-                                    f"{key}.paint.{face}[{v}][{u}]: expected an int brightness")
-                            elif val and not (SHADE_MIN - 40 <= val <= SHADE_MAX + 140):
-                                errors.append(
-                                    f"{key}.paint.{face}[{v}][{u}]: {val}% is out of range")
+            # Paint is model-independent artwork. This block used to be a stray copy
+            # of validate_asset's check (referencing names that do not exist here),
+            # so a slim entry with paint raised NameError and lost its drawing.
+            resolved[PAINT_KEY] = entry[PAINT_KEY]
         if LENGTHS_KEY in entry:
             lengths: dict = {}
             for length, layers in hair_lengths(entry).items():
@@ -178,6 +160,24 @@ def validate_asset(data: dict) -> list[str]:
                         if bit not in (0, 1, True, False):
                             errors.append(f"{prefix}.{layer}.{face}[{v}][{u}]: expected 0/1")
 
+    def check_paint(prefix: str, face_map: dict) -> None:
+        for face, grid in face_map.items():
+            if not isinstance(face, str) or "." not in face:
+                errors.append(f"{prefix}: invalid face {face!r}")
+                continue
+            if not isinstance(grid, list) or not grid:
+                errors.append(f"{prefix}.{face}: grid must be a non-empty list")
+                continue
+            for v, row in enumerate(grid):
+                if not isinstance(row, list) or not row:
+                    errors.append(f"{prefix}.{face}: row {v} must be a non-empty list")
+                    continue
+                for u, val in enumerate(row):
+                    if isinstance(val, bool) or not isinstance(val, int):
+                        errors.append(f"{prefix}.{face}[{v}][{u}]: expected an int brightness")
+                    elif val and not (SHADE_MIN - 40 <= val <= SHADE_MAX + 140):
+                        errors.append(f"{prefix}.{face}[{v}][{u}]: {val}% is out of range")
+
     for key, entry in masks.items():
         if _split_key(key) is None:
             errors.append(f"invalid key: {key!r}")
@@ -197,25 +197,16 @@ def validate_asset(data: dict) -> list[str]:
             paint = entry[PAINT_KEY]
             if not isinstance(paint, dict):
                 errors.append(f"{key}.paint: must be an object")
+            elif _paint_is_layered(paint):
+                for layer, face_map in paint.items():
+                    if layer not in LAYERS:
+                        errors.append(f"{key}.paint: invalid layer {layer!r}")
+                    elif not isinstance(face_map, dict):
+                        errors.append(f"{key}.paint.{layer}: faces must be an object")
+                    else:
+                        check_paint(f"{key}.paint.{layer}", face_map)
             else:
-                for face, grid in paint.items():
-                    if not isinstance(face, str) or "." not in face:
-                        errors.append(f"{key}.paint: invalid face {face!r}")
-                        continue
-                    if not isinstance(grid, list) or not grid:
-                        errors.append(f"{key}.paint.{face}: grid must be a non-empty list")
-                        continue
-                    for v, row in enumerate(grid):
-                        if not isinstance(row, list) or not row:
-                            errors.append(f"{key}.paint.{face}: row {v} must be a non-empty list")
-                            continue
-                        for u, val in enumerate(row):
-                            if isinstance(val, bool) or not isinstance(val, int):
-                                errors.append(
-                                    f"{key}.paint.{face}[{v}][{u}]: expected an int brightness")
-                            elif val and not (SHADE_MIN - 40 <= val <= SHADE_MAX + 140):
-                                errors.append(
-                                    f"{key}.paint.{face}[{v}][{u}]: {val}% is out of range")
+                check_paint(f"{key}.paint", paint)  # legacy flat form
         if LENGTHS_KEY in entry:
             if not key.startswith("hair_style."):
                 errors.append(f"{key}.lengths: only hair_style entries may hold per-length grids")
@@ -243,15 +234,71 @@ def get_mask(masks: dict, key: str, value: str, layer: str, part: str, face: str
     return (entry.get(layer) or {}).get(f"{part}.{face}")
 
 
-def get_paint(masks: dict, key: str, value: str, part: str, face: str):
-    """Hand-painted brightness grid for a face, or None.
+def _paint_is_layered(paint) -> bool:
+    """True for the per-layer form ``{"L1": {face: grid}, "L2": {...}}``."""
+    return isinstance(paint, dict) and bool(paint) and all(k in LAYERS for k in paint)
+
+
+def paint_layers(entry) -> dict:
+    """An entry's paint as ``{"L1": {face: grid}, "L2": {face: grid}}``.
+
+    Paint used to be one grid per face shared by BOTH layers, so a shade drawn on
+    L1 also showed (and rendered) on the L2 cell at the same spot, and vice versa
+    (the cap's L2 brim picked up the L1 artwork). Each layer now owns its paint.
+
+    The legacy flat form is migrated cell by cell to the layer whose mask is on
+    there, preferring L1 when both are (painting switches the mask bit on in the
+    layer that was painted, so that is the only evidence of where it was drawn).
+    """
+    if not isinstance(entry, dict):
+        return {}
+    paint = entry.get(PAINT_KEY)
+    if not isinstance(paint, dict) or not paint:
+        return {}
+    if _paint_is_layered(paint):
+        return {layer: dict(paint.get(layer) or {}) for layer in LAYERS if paint.get(layer)}
+
+    def bit(layer: str, face: str, u: int, v: int) -> bool:
+        grid = (entry.get(layer) or {}).get(face) or []
+        return v < len(grid) and u < len(grid[v]) and bool(grid[v][u])
+
+    out: dict = {}
+    for face, grid in paint.items():
+        if not isinstance(grid, list):
+            continue
+        split = {layer: [[0] * len(row) if isinstance(row, list) else [] for row in grid]
+                 for layer in LAYERS}
+        used = set()
+        for v, row in enumerate(grid):
+            if not isinstance(row, list):
+                continue
+            for u, val in enumerate(row):
+                if not val:
+                    continue
+                layer = "L2" if (bit("L2", face, u, v) and not bit("L1", face, u, v)) else "L1"
+                split[layer][v][u] = val
+                used.add(layer)
+        for layer in used:
+            out.setdefault(layer, {})[face] = split[layer]
+    return out
+
+
+def get_paint(masks: dict, key: str, value: str, part: str, face: str, layer: str = "L1"):
+    """Hand-painted brightness grid for one layer's face, or None.
 
     Values are brightness percentages (100 = the garment colour as-is); 0 is the
     "not painted" sentinel, because a fully black cell is indistinguishable from
     an empty one and the mask already owns "is this cell part of the garment".
     """
     entry = (masks or {}).get(f"{key}.{value}") or {}
-    return (entry.get(PAINT_KEY) or {}).get(f"{part}.{face}")
+    return paint_layers(entry).get(layer, {}).get(f"{part}.{face}")
+
+
+def has_paint(masks: dict, key: str, value: str) -> bool:
+    """True when the entry carries any painted cell on any layer."""
+    entry = (masks or {}).get(f"{key}.{value}") or {}
+    return any(val for faces in paint_layers(entry).values() for grid in faces.values()
+               for row in grid for val in row)
 
 
 def hair_lengths(entry) -> dict:

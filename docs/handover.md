@@ -71,6 +71,21 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+## Editor: pixel paint and hats (2026-12-01)
+
+- `entry.paint` is **per layer** (`{L1: {face: grid}, L2: {...}}`). The asset was
+  migrated (cap -> L1, beanie -> L2); legacy flat paint is still read, never
+  written. A dev editor started before this change drops per-layer paint on save:
+  restart it.
+- Pixel-mode undo restores the paint grid and the mask bit separately (it used to
+  write the brightness into the 0/1 mask). Pixel mode works in 3D and honours
+  mirror; 3D strokes are committed to undo (they never were).
+- Pixel paint is accepted only on `headwear.*` — the only key the renderer reads
+  paint for.
+- Hats/hood-up clear head L2 under their L1 (`_clear_l2_under_l1`).
+- The job editor's hat starts from the published `headwear.*` mask, not the old
+  L1-only drafts.
+
 ## Editor: classic / slim switch
 
 Both editors can switch body type (`classic` 4px arm / `slim` 3px arm). The job

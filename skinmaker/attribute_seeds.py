@@ -159,19 +159,23 @@ def _normalize_key(src, fill_missing: bool = True) -> dict:
     # Hand-painted artwork rides along. It is brightness only (0 = unpainted), and
     # it is NOT folded into the 0/1 layers: dropping it here would delete the
     # owner's drawing the moment the draft was saved and reloaded.
-    paint = src.get(AM.PAINT_KEY)
-    if isinstance(paint, dict):
-        kept = {}
-        for face, grid in paint.items():
+    # Always written per layer (see AM.paint_layers): a legacy flat grid is split
+    # onto the layer whose mask holds each cell, so L1 art no longer leaks to L2.
+    kept = {}
+    for layer, faces in AM.paint_layers(src).items():
+        layer_out = {}
+        for face, grid in faces.items():
             if not isinstance(grid, list):
                 continue
-            kept[face] = [
-                [max(0, min(255, int(row[u]))) if isinstance(row, list) and u < len(row) else 0
-                 for u in range(len(row))] if isinstance(row, list) else []
+            layer_out[face] = [
+                [max(0, min(255, int(row[u]))) for u in range(len(row))]
+                if isinstance(row, list) else []
                 for row in grid
             ]
-        if kept:
-            out[AM.PAINT_KEY] = kept
+        if layer_out:
+            kept[layer] = layer_out
+    if kept:
+        out[AM.PAINT_KEY] = kept
     return out
 
 

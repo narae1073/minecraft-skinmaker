@@ -53,3 +53,51 @@ def test_production_render_is_unchanged_without_the_flag():
     a = R.render(Q._observed(), attrs, (), mask_override=AM.load_masks(), model="classic")
     b = R.render(Q._observed(), attrs, (), mask_override=AM.load_masks(), model="classic", hat_on_top=False)
     assert a.image.tobytes() == b.image.tobytes()
+
+
+# --- no hair L2 above a hat's / hood's L1 (2026-12-01) ------------------------
+
+FACES = ("top", "bottom", "right", "front", "left", "back")
+
+
+def _l2_over_l1(canvas, masks, key, value):
+    hits = []
+    for face in FACES:
+        l1 = AM.get_mask(masks, key, value, "L1", "head", face) or []
+        l2 = AM.get_mask(masks, key, value, "L2", "head", face) or []
+        for v, row in enumerate(l1):
+            for u, bit in enumerate(row):
+                own = v < len(l2) and u < len(l2[v]) and l2[v][u]
+                if bit and not own and canvas.get("head", face, u, v, 1)[3]:
+                    hits.append((face, u, v))
+    return hits
+
+
+def test_no_hair_l2_floats_over_the_hat_or_hood_l1():
+    from conftest import use_real_attribute_masks
+    use_real_attribute_masks()
+    masks = AM.load_masks()
+    for hood, headwear, key in (("none", "cap", ("headwear", "cap")),
+                                ("none", "beanie", ("headwear", "beanie")),
+                                ("up", "none", ("hood", "up")),
+                                ("up", "cap", ("hood", "up"))):
+        for style in ("long_straight", "bob", "curly", "short_straight"):
+            for length in ("short", "long"):
+                attrs = A.validate(dict(Q._attrs(length, style, "none").values,
+                                        headwear=headwear, hood=hood))
+                canvas = R.render(Q._observed(), attrs, (), mask_override=masks)
+                assert _l2_over_l1(canvas, masks, *key) == [], (hood, headwear, style, length)
+
+
+def test_hair_l2_outside_the_cap_is_kept():
+    masks = dict(AM.load_masks())
+    # A cap that only covers the crown: the side hair shell must survive.
+    masks["headwear.cap"] = {"L1": {"head.top": [[1] * 8 for _ in range(8)]}, "L2": {}}
+    base = Q._attrs("long", "long_straight", "none").values
+    plain = R.render(Q._observed(), A.validate(dict(base, headwear="none")), (), mask_override=masks)
+    cap = R.render(Q._observed(), A.validate(dict(base, headwear="cap")), (), mask_override=masks)
+    for face in ("right", "left", "back", "front"):
+        for u in range(8):
+            for v in range(8):
+                assert cap.get("head", face, u, v, 1) == plain.get("head", face, u, v, 1), (face, u, v)
+    assert not any(cap.get("head", "top", u, v, 1)[3] for u in range(8) for v in range(8))

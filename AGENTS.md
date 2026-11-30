@@ -168,6 +168,19 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   render time, which is why one drawing works for every photo. Painting a cell
   also switches its mask bit on; clearing the pixel leaves the mask alone.
   `_normalize_key` must keep `paint` or the drawing dies on the first save.
+- **Paint is per layer: `paint: {L1: {face: grid}, L2: {face: grid}}`**
+  (2026-12-01). One grid per face shared by both layers made painting L1 shade
+  the L2 cell at the same spot (the cap's L2 brim took the L1 art) and an L2 edit
+  show up on L1. The legacy flat form is still read (`AM.paint_layers` /
+  `paintLayersOf` split it onto the layer whose mask holds each cell, L1 first)
+  but is never written. Only `headwear.*` paint is rendered; the editor refuses
+  pixel paint on other keys instead of storing invisible art.
+- **A hat or hood-up L1 clears the head L2 above it** (`_clear_l2_under_l1`), so
+  hair L2 never floats over the hat; cells the hat does not cover keep their L2.
+  The hat's own L2 cells are exempt (they are part of the hat).
+- **The user editor starts a hat from the published mask** (`jobs.hat_entry`),
+  not `assets/headwear_*.draft.json`; an overlay that is still the untouched
+  draft is upgraded on read, an edited one is kept.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
+         paintLayersOf, migratePaint, paintIsLayered, paintIsRendered } from './selection.js';
 
 const HAIR_STYLE = ['short', 'pixie', 'bob', 'long_straight', 'long_wavy', 'curly', 'ponytail', 'bun'];
 const HAIR_LENGTH = ['short', 'medium', 'long', 'very_long'];
@@ -130,4 +131,34 @@ test('paint shades are brightness percentages, never zero', async () => {
   assert.equal(clampPaintShade(0), 0);      // the "empty" sentinel
   assert.equal(clampPaintShade(-5), 0);
   assert.equal(clampPaintShade(999), 255);  // clamped, not thrown
+});
+
+
+// Paint is per layer (2026-12-01): one shared grid made an L1 shade show on L2.
+test('legacy flat paint splits onto the layer whose mask holds the cell', () => {
+  const entry = {
+    L1: { 'head.front': [[1, 1, 0, 0]] },
+    L2: { 'head.front': [[1, 0, 1, 0]] },
+    paint: { 'head.front': [[120, 80, 60, 0]] },
+  };
+  const layers = paintLayersOf(entry);
+  assert.deepEqual(layers.L1['head.front'], [[120, 80, 0, 0]]);   // L1 wins where both are on
+  assert.deepEqual(layers.L2['head.front'], [[0, 0, 60, 0]]);
+  assert.ok(!paintIsLayered(entry.paint), 'paintLayersOf must not mutate the entry');
+  migratePaint(entry);
+  assert.ok(paintIsLayered(entry.paint));
+  assert.deepEqual(entry.paint, layers);
+});
+
+test('layered paint is returned as-is and migrate is idempotent', () => {
+  const entry = { L1: {}, L2: {}, paint: { L2: { 'head.top': [[100]] } } };
+  assert.equal(paintLayersOf(entry), entry.paint);
+  migratePaint(entry);
+  assert.deepEqual(entry.paint, { L2: { 'head.top': [[100]] } });
+});
+
+test('pixel paint is only accepted on keys the renderer reads', () => {
+  assert.ok(paintIsRendered('headwear'));
+  assert.ok(!paintIsRendered('hair_style'));
+  assert.ok(!paintIsRendered('top_garment'));
 });

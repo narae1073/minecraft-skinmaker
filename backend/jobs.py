@@ -190,6 +190,49 @@ def hat_draft_entry(value: str) -> dict:
     return json.loads(HAT_DRAFT_PATHS[value].read_text(encoding="utf-8"))["masks"][key]
 
 
+def _paints_any(entry) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    return any(bit for layer in AM.LAYERS for grid in (entry.get(layer) or {}).values()
+               for row in grid or () for bit in row)
+
+
+def hat_entry(value: str) -> dict:
+    """The hat a skin starts from: the PUBLISHED mask, falling back to the draft.
+
+    The user editor used to copy ``assets/headwear_*.draft.json`` into the overlay,
+    so a hat the owner redrew and published in the developer editor (cap on L1,
+    beanie on L2, with paint) never reached a user who picked that hat.
+    """
+    production = AM.load_masks().get(f"headwear.{value}")
+    if _paints_any(production):
+        return production
+    return hat_draft_entry(value)
+
+
+def _upgrade_untouched_hat_drafts(overlay: dict) -> dict:
+    """Swap an overlay hat that is still the untouched legacy draft for the published hat.
+
+    Records made before ``hat_entry`` carry the draft verbatim. A user edit makes
+    the entry differ from the draft, so only never-edited hats are replaced.
+    """
+    out = overlay
+    for value in HAT_DRAFT_PATHS:
+        name = f"headwear.{value}"
+        entry = overlay.get(name)
+        if entry is None:
+            continue
+        try:
+            untouched = _normalized(entry) == _normalized(hat_draft_entry(value))
+        except (OSError, KeyError, ValueError):
+            continue
+        if untouched:
+            if out is overlay:
+                out = dict(overlay)
+            out[name] = _normalized(hat_entry(value))
+    return out
+
+
 def set_headwear(record: dict, value: str, color: str | None = None) -> dict:
     """Change this skin's headwear and, for a hat, its colour. Choosing a hat puts its
     draft into this skin's overlay (unless the user already has a mask for it)."""
@@ -225,8 +268,8 @@ def set_attributes(record: dict, changes: dict, hat_color: str | None = None) ->
         record["hat_color"] = hat_color.lower()
     headwear = overrides.get("headwear")
     if headwear in HAT_DRAFT_PATHS:
-        overlay = dict(record.get("overlay", {}))
-        overlay.setdefault(f"headwear.{headwear}", _normalized(hat_draft_entry(headwear)))
+        overlay = _upgrade_untouched_hat_drafts(dict(record.get("overlay", {})))
+        overlay.setdefault(f"headwear.{headwear}", _normalized(hat_entry(headwear)))
         record["overlay"] = overlay
     return record
 
@@ -349,7 +392,7 @@ def candidate_indices(record: dict) -> list[int]:
 
 def effective_overlay(record: dict, index: int) -> dict:
     """Shared overlay (hat drafts, legacy edits) plus this candidate's own edits."""
-    shared = record.get("overlay") or {}
+    shared = _upgrade_untouched_hat_drafts(record.get("overlay") or {})
     own = (record.get("overlays") or {}).get(str(index)) or {}
     if not shared:
         return dict(own)

@@ -522,7 +522,8 @@ async def job_attributes(token: str, request: Request):
     effective = dict(JOBS.candidate_attributes(record, index).values)
     png, problems = await asyncio.to_thread(JOBS.preview_png, record, index, None)
     headwear = (record.get("attr_overrides") or {}).get("headwear")
-    shared = record.get("overlay") or {}
+    # Same view as the renderer: an untouched legacy draft reads as the published hat.
+    shared = JOBS._upgrade_untouched_hat_drafts(record.get("overlay") or {})
     hat_key = f"headwear.{headwear}"
     hat_mask = {hat_key: shared[hat_key]} if headwear in JOBS.HAT_DRAFT_PATHS and hat_key in shared else None
     override_names = (JOBS.override_names(record, index)
