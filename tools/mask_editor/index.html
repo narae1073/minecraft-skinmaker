@@ -112,6 +112,9 @@ main {
 .maskTargetBar .mtValue .mtVal { color: var(--mc-gold); font-weight: 700; }
 .maskTargetBar .mtMeta { margin-left: auto; font-size: 12px; color: var(--mc-ink-dim); white-space: nowrap; }
 .maskTargetBar .mtScope {
+  /* Own line: it qualifies the length buttons above it, and sitting inline made
+     it read as another length choice. */
+  flex-basis: 100%;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -119,6 +122,9 @@ main {
   color: var(--mc-ink-dim);
   white-space: nowrap;
 }
+/* `display: inline-flex` above would otherwise beat the hidden attribute, which
+   is what made the hair-only control show up for hood/headwear too. */
+.maskTargetBar .mtScope[hidden] { display: none; }
 .maskTargetBar .mtScope input { margin: 0; }
 .maskTargetBar .mtScopeHint { color: var(--mc-gold); }
 .maskTargetBar .mtScopeHint:empty { display: none; }
@@ -723,13 +729,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button id="hoodModeBtn" class="active">Final</button>
         <button id="maskModeBtn">Mask</button>
         <button id="srcBtn" title="Draft = 편집 중인 마스크, Production = 승인된 asset (실제 생성에 쓰이는 것)">Draft</button>
-      </div>
-      <div class="group">
-        <span class="gtitle">확대</span>
-        <button id="zoomOut" title="휠 아래 = 축소">−</button>
-        <span class="hint" id="zoomLabel">8×</span>
-        <button id="zoomIn" title="휠 위 = 확대">+</button>
-        <button id="zoomFit">맞춤</button>
       </div>
       <div class="group">
         <span class="gtitle">도구</span>
