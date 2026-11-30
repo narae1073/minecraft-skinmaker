@@ -1773,6 +1773,7 @@ function publishDialog(payload) {
   // to review what actually moved, so the untouched stubs must not push edits
   // below the fold (the list used to be plain alphabetical).
   const hairLengths = payload.hair_lengths || {};
+  const shapes = payload.shapes || {};
   const candidates = [...new Set([...changed, ...added, ...stubs])].sort();
   const rank = (key) => (stubs.has(key) ? 2 : changed.includes(key) ? 0 : 1);
   candidates.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -1825,9 +1826,16 @@ function publishDialog(payload) {
     box.checked = !isStub && changed.includes(key);
     const code = document.createElement('code');
     code.textContent = key;
+    // A new key has no "before", so its tag says what it paints instead: an L2-only
+    // edit on a never-shipped top otherwise reads as nothing at all.
+    const shape = (shapes && shapes[key]) || null;
+    const shapeText = shape ? Object.entries(shape)
+      .map(([layer, info]) => (info && typeof info === 'object'
+        ? `${layer} ${info.cells}` : `${layer} ${info}`))
+      .join(' · ') : '';
     const tag = document.createElement('span');
     tag.className = `publishTag ${isStub ? 'stub' : added.includes(key) ? 'add' : 'change'}`;
-    tag.textContent = isStub ? '시드 없음' : added.includes(key) ? '새 키' : '변경';
+    tag.textContent = isStub ? '시드 없음' : added.includes(key) ? `새 키 · ${shapeText}` : '변경';
     // An explicit way out per row: unchecking a key used to be the only way to
     // say "not this one", which is easy to miss on a long list.
     const drop = document.createElement('button');

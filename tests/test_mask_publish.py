@@ -318,3 +318,25 @@ def test_a_real_edit_is_never_a_stub():
     # Dropping a painted face is an edit too.
     dropped = {"L1": {}, "L2": {}}
     assert not MP.is_empty_stub(dropped, prod)
+
+
+def test_entry_shape_reports_painted_cells_per_layer():
+    """A new key has no "before", so the dialog needs to say what it paints.
+
+    top_garment.* has never shipped, so editing a tee's L2 cannot show as a
+    "change" — the whole key is new. Without a per-layer summary that edit is
+    invisible in the publish list.
+    """
+    from skinmaker import mask_publish as MP
+
+    entry = {"L1": {"body.front": [[1, 1], [0, 0]]},
+             "L2": {"body.top": [[1, 1], [1, 0]]},
+             "lengths": {}}
+    shape = MP.entry_shape(entry)
+    assert shape["L1"] == {"faces": 1, "cells": 2}
+    assert shape["L2"] == {"faces": 1, "cells": 3}
+
+    # An L2-only edit is visibly non-zero even though L1 is untouched.
+    assert MP.entry_shape({"L1": {"head.top": [[0]]}, "L2": {"head.top": [[1]]}})["L2"]["cells"] == 1
+    assert MP.entry_shape({}) == {}
+    assert MP.entry_shape(None) == {}
