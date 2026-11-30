@@ -1317,3 +1317,46 @@ def test_blank_top_leg_mask_does_not_erase_pants():
     px = canvas.image.getpixel((f.x + 1, f.y + 1))[:3]
     skin = shade(rgba(observed().skin.hex), R.FACE_SHADE["front"])[:3]
     assert px != skin
+
+
+def test_top_garment_l2_mask_paints_body_and_sleeves():
+    """Tops can use the overlay layer for garment detail.
+
+    Nothing used to draw top L2, so the layer was empty and a mask cell is the
+    only thing that puts a pixel there. The pass has to run after the hair masks,
+    which clear body L2 cells they do not own.
+    """
+    import copy
+
+    from skinmaker import attribute_masks as AM
+
+    masks = copy.deepcopy(AM.load_masks())
+    full_body = [[1] * 8 for _ in range(12)]
+    full_arm = [[1] * 4 for _ in range(12)]
+    masks["top_garment.sweater"] = {
+        "L1": {},
+        "L2": {"body.front": full_body, "r_arm.front": full_arm, "l_arm.front": full_arm},
+    }
+    canvas = R.render(observed(), attrs(top_garment="sweater", sleeve_len="long"), (), "classic",
+                      mask_override=masks)
+
+    def l2(part, face):
+        f = canvas.layout.face(part, face, 1)
+        return sum(1 for v in range(f.h) for u in range(f.w)
+                   if canvas.get(part, face, u, v, 1)[3] != 0)
+
+    assert l2("body", "front") == 96
+    assert l2("r_arm", "front") == 48
+    assert l2("l_arm", "front") == 48
+    from skinmaker.validate import validate_image
+    assert validate_image(canvas.image, "classic") == []
+
+
+def test_top_garment_l2_is_empty_without_a_mask():
+    """No top L2 mask -> no L2 pixels (the layer stays free for the user)."""
+    canvas = R.render(observed(), attrs(top_garment="sweater", sleeve_len="long"), (), "classic")
+    for part in ("body", "r_arm", "l_arm"):
+        f = canvas.layout.face(part, "front", 1)
+        n = sum(1 for v in range(f.h) for u in range(f.w)
+                if canvas.get(part, "front", u, v, 1)[3] != 0)
+        assert n == 0, f"{part} L2 should be empty without a mask, got {n}"
