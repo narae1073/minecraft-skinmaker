@@ -111,13 +111,26 @@ main {
 .maskTargetBar .mtValue .mtAttr { color: var(--mc-ink); }
 .maskTargetBar .mtValue .mtVal { color: var(--mc-gold); font-weight: 700; }
 .maskTargetBar .mtMeta { margin-left: auto; font-size: 12px; color: var(--mc-ink-dim); white-space: nowrap; }
+.maskTargetBar .mtScope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--mc-ink-dim);
+  white-space: nowrap;
+}
+.maskTargetBar .mtScope input { margin: 0; }
+.maskTargetBar .mtScopeHint { color: var(--mc-gold); }
+.maskTargetBar .mtScopeHint:empty { display: none; }
 .maskTargetBar .mtLengths { display: flex; gap: 4px; align-items: center; }
 .maskTargetBar .mtLengths button { font-size: 12px; padding: 2px 6px; }
 .maskTargetBar .mtLengths button.active { background: var(--mc-gold); color: #1b1712; }
 .maskTargetBar[hidden] { display: none; }
 
 #atlasWrap {
-  max-height: calc(100vh - 150px);
+  /* The atlas sits directly under the "수정 중" bar; the toolbar and legend are
+     below it now, so leave room for them. */
+  max-height: calc(100vh - 320px);
   overflow: auto;
   border-radius: 0;
   background: var(--mc-slot);
@@ -695,8 +708,14 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <span class="mtLabel">수정 중</span>
       <span class="mtValue" id="maskTargetValue"></span>
       <span class="mtLengths" id="maskTargetLengths" hidden></span>
+      <label class="mtScope" id="hairScopeRow" hidden
+             title="머리 실루엣처럼 모든 길이에 공통인 면은 공유에, 길이마다 다르게 칠하려면 '이 길이만'을 고르세요">
+        <input type="checkbox" id="lengthOnly" /> 이 길이만
+        <span class="mtScopeHint" id="hairScopeHint"></span>
+      </label>
       <span class="mtMeta" id="maskTargetMeta"></span>
     </div>
+    <div id="atlasWrap"><canvas id="atlasCanvas" width="512" height="512"></canvas></div>
     <div class="toolbar">
       <div class="group">
         <span class="gtitle">보기</span>
@@ -736,7 +755,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button id="resetBtn" title="모든 마스크를 절차적 seed(초기 상태)로 — 조합 설정은 유지">초기 상태로</button>
       </div>
     </div>
-    <div id="atlasWrap"><canvas id="atlasCanvas" width="512" height="512"></canvas></div>
     <div class="legend">
       <span><span class="swatch l1"></span> L1 (\ 사선, 파랑)</span>
       <span><span class="swatch l2"></span> L2 (/ 사선, 주황)</span>
@@ -771,12 +789,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <div class="row">
         <button id="clearBtn">이 면 지우기</button>
         <button id="fillBtn">이 면 채우기</button>
-      </div>
-      <div class="row" id="hairScopeRow" hidden>
-        <label title="머리 실루엣처럼 모든 길이에 공통인 면은 '공유'에, 길이마다 다르게 칠하려면 '이 길이만'을 고르세요">
-          <input type="checkbox" id="lengthOnly" /> 이 길이만
-        </label>
-        <span class="hint" id="hairScopeHint"></span>
       </div>
     </div>
     <div id="fileSection">
