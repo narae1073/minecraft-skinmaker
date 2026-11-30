@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 869 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 870 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -158,6 +158,10 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   now means "production's cells, unchanged, plus padding". The stricter
   "all zero" test missed every key that had real cells to begin with, so a tee L2
   edit listed hood/cap as modified, and the hood once rendered as zeros in Draft.
+- **A new key cannot show as "changed".** `top_garment.*` masks never shipped, so
+  the first publish of any top is *added*, and the dialog reports what it paints
+  (`새 키 · L1 736 · L2 64`) via `MP.entry_shape`. Without that an L2-only edit
+  looks like nothing happened. New keys are never preselected.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).
@@ -246,7 +250,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 869 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 870 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job

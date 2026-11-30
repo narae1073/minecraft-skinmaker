@@ -397,6 +397,9 @@ def publish_diff():
         "draft_keys": len(draft_masks), "prod_keys": len(prod_masks),
         "counts": {key: len(value) for key, value in diff.items()},
         "diff": diff, "stubs": stubs, "hair_lengths": lengths,
+        # What each added key actually paints. A new key cannot show as "changed",
+        # so without this an L2 edit on a never-shipped top looks like nothing.
+        "shapes": {k: MP.entry_shape(draft_masks.get(k)) for k in diff["added"]},
     }, headers={"Cache-Control": "no-store"})
 
 

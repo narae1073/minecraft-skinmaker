@@ -27,6 +27,32 @@ def load_masks_file(path: str | Path) -> dict:
     return masks
 
 
+def entry_shape(entry) -> dict:
+    """A compact summary of what a mask entry paints: face/one counts per layer.
+
+    Exists because a key absent from production is reported as "added", which
+    hides *what* it does. Editing a tee's L2 then looks like nothing happened:
+    the whole key is new, so it cannot be a "change". Showing the painted cells
+    per layer makes that edit visible in the dialog.
+    """
+    out = {}
+    if not isinstance(entry, dict):
+        return out
+    for layer in ("L1", "L2"):
+        grids = entry.get(layer)
+        if not isinstance(grids, dict):
+            continue
+        ones = sum(1 for g in grids.values() for row in (g or []) for bit in row if bit)
+        out[layer] = {"faces": len(grids), "cells": ones}
+    for length, layers in (entry.get("lengths") or {}).items():
+        if not isinstance(layers, dict):
+            continue
+        ones = sum(1 for l in layers.values() if isinstance(l, dict)
+                   for g in l.values() for row in (g or []) for bit in row if bit)
+        out[f"lengths.{length}"] = ones
+    return out
+
+
 def diff_masks(draft: dict, production: dict) -> dict[str, list[str]]:
     """Key-level diff between a draft and the current production asset."""
     draft_keys = set(draft)
