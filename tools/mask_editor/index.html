@@ -585,6 +585,16 @@ input:focus-visible {
 .publishTag.add { color: var(--mc-emerald); }
 .publishTag.change { color: var(--mc-gold); }
 .publishTag.stub { color: var(--mc-red, #d9634f); }
+.publishLengths { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0 6px 26px; }
+.publishLengths::before {
+  content: '길이';
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--mc-ink-faint);
+  align-self: center;
+}
+.publishLength { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--mc-ink-dim); }
+.publishLength input { margin: 0; }
 .publishRow.stub { opacity: 0.75; }
 .publishRow.stub code { text-decoration: line-through; }
 .publishActions { display: flex; gap: 8px; justify-content: flex-end; }
