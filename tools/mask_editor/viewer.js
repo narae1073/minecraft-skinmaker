@@ -67,11 +67,45 @@ export function initViewer(container) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enablePan = false;
   controls.enableDamping = true;
-  // Left-drag paints (app.js); right-drag orbits. No left orbit.
-  controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  // Left-drag paints (app.js), right-drag erases (app.js). Orbit is on the WHEEL
+  // drag, which OrbitControls has no button for, so it is wired below; the wheel
+  // alone still zooms.
+  controls.mouseButtons = { LEFT: null, MIDDLE: null, RIGHT: null };
   controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
   controls.dampingFactor = 0.08;
   controls.target.set(0, 0, 0);
+
+  // Orbit on a WHEEL (middle-button) drag. OrbitControls only maps buttons, so
+  // the rotation is driven through its public rotateLeft/rotateUp. A plain wheel
+  // scroll still zooms (controls.handleMouseWheel), so the two do not conflict:
+  // we only take over while the middle button is held.
+  const ORBIT_SPEED = 0.0075;
+  let orbiting = false;
+  let orbitX = 0;
+  let orbitY = 0;
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (event.button !== 1) return;
+    orbiting = true;
+    orbitX = event.clientX;
+    orbitY = event.clientY;
+    try { renderer.domElement.setPointerCapture(event.pointerId); } catch {}
+    event.preventDefault();
+  });
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (!orbiting) return;
+    controls.rotateLeft(-(event.clientX - orbitX) * ORBIT_SPEED);
+    controls.rotateUp(-(event.clientY - orbitY) * ORBIT_SPEED);
+    orbitX = event.clientX;
+    orbitY = event.clientY;
+    event.preventDefault();
+  });
+  const endOrbit = (event) => {
+    if (!orbiting) return;
+    orbiting = false;
+    try { renderer.domElement.releasePointerCapture(event.pointerId); } catch {}
+  };
+  renderer.domElement.addEventListener('pointerup', endOrbit);
+  renderer.domElement.addEventListener('pointercancel', endOrbit);
 
   scene.add(new THREE.AmbientLight(0xffffff, 1.1));
   const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(4, 8, 6); scene.add(key);

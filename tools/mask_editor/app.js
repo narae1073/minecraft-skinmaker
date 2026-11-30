@@ -1,6 +1,7 @@
 import { initViewer } from './viewer.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas } from './atlas.js';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope } from './selection.js';
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
+         nextLayer3d, layer3dMeshes, strokeValueForButton } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -64,6 +65,9 @@ const state = {
   effective: null, warnings: [], notice: '',
   boxes: [], atlasRects: null, slimRects: null, slimSubFaces: [], key: null, value: null, layer: 'L1', face: null,
   mode: 'paint', viewMode: 'final', source: 'draft', mirror: false,
+  // Which layer the 3D view paints and shows. Kept apart from state.layer (the
+  // 2D atlas selection) so switching one does not silently move the other.
+  layer3d: 'L1',
   brush: loadBrush(),
   zoom: 8, hover: null,
   lastValue: {}, hairLength: null, lengthOnly: true,
@@ -937,7 +941,7 @@ function setKey(k) {
     state.combo[k] = state.value; saveCombo(); syncComboUI();
   }
   renderKeyTabs();
-  if (viewer) viewer.setEditableLayer(LAYERS_3D);
+  applyLayer3d();
   scheduleDraw(); overlayPreview();
   if (!JOB) schedulePreview();
   updateStatus();
@@ -1048,8 +1052,26 @@ function setShowBase(on) {
   scheduleDraw();
 }
 
-// Both layers are always shown in 3D so the overlay shell matches the output.
-const LAYERS_3D = ['L1', 'L2'];
+// The 3D view shows (and paints) one layer at a time, chosen by the L1/L2 button
+// over the viewer. Showing both made the overlay shell hide the layer underneath,
+// so an L2 edit looked like it had painted nothing.
+function applyLayer3d() {
+  if (!viewer) return;
+  viewer.setEditableLayer(layer3dMeshes(state.layer3d));
+  const btn = $('#layer3dBtn');
+  if (btn) {
+    btn.textContent = state.layer3d;
+    btn.dataset.layer = state.layer3d;
+    btn.title = state.layer3d === 'L1'
+      ? '3D에서 L1을 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 L2로'
+      : '3D에서 L2를 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 L1로';
+  }
+}
+
+function toggleLayer3d() {
+  state.layer3d = nextLayer3d(state.layer3d);
+  applyLayer3d();
+}
 
 function bind2d() {
   atlasCanvas = $('#atlasCanvas');
@@ -1100,15 +1122,17 @@ function bind2d() {
 function bind3d(v) {
   const canvas = document.querySelector('#viewer canvas');
   if (!canvas) return;
-  const hitAt = (e) => v.pickAny(state.layer, e.clientX, e.clientY);
+  const hitAt = (e) => v.pickAny(state.layer3d, e.clientX, e.clientY);
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    // Left paints, right erases (right used to orbit; orbit moved to the wheel
+    // drag so the common gesture in 3D is "remove the pixel I just added").
+    if (e.button !== 0 && e.button !== 2) return;
     const hit = hitAt(e);
     if (!hit) return;
     state.painting3d = true;
-    state.stroke = (state.mode === 'erase' || e.shiftKey) ? 0 : 1;
+    state.stroke = strokeValueForButton(e.button, { mode: state.mode, shift: e.shiftKey });
     txnBegin();
-    paintFaceCell(hit.face, state.layer, hit.u, hit.v, state.stroke);
+    paintFaceCell(hit.face, state.layer3d, hit.u, hit.v, state.stroke);
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     e.preventDefault();
     onMaskChanged({ live: true });
@@ -1116,8 +1140,11 @@ function bind3d(v) {
   canvas.addEventListener('pointermove', (e) => {
     if (!state.painting3d) return;
     const hit = hitAt(e);
-    if (hit && paintFaceCell(hit.face, state.layer, hit.u, hit.v, state.stroke)) onMaskChanged({ live: true });
+    if (hit && paintFaceCell(hit.face, state.layer3d, hit.u, hit.v, state.stroke)) onMaskChanged({ live: true });
   });
+  const endStroke3d = () => { state.painting3d = false; };
+  canvas.addEventListener('pointerup', endStroke3d);
+  canvas.addEventListener('pointercancel', endStroke3d);
 }
 
 // Clear / fill act on the active box and are one undo step.
@@ -1218,6 +1245,8 @@ async function resetToSeed() {
 function bindButtons() {
   $('#baseBtn').onclick = () => setShowBase(!state.showBase);
   $('#srcBtn').onclick = () => setSource(state.source === 'draft' ? 'production' : 'draft');
+  const layer3dBtn = $('#layer3dBtn');
+  if (layer3dBtn) layer3dBtn.onclick = toggleLayer3d;
   $('#photoInput').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) uploadPhoto(f); e.target.value = ''; };
   $('#photoClear').onclick = clearPhoto;
   $('#paintBtn').onclick = () => setMode('paint');
@@ -2100,7 +2129,7 @@ async function boot() {
     viewer = initViewer($('#viewer'));
     window.maskEditor.viewer = viewer;
     viewer.setModel(state.model);
-    viewer.setEditableLayer(LAYERS_3D);
+    applyLayer3d();
     bind3d(viewer);
   } catch (e) {
     console.error(e);

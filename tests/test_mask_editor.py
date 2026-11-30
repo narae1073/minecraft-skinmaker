@@ -696,7 +696,8 @@ def test_nape_hint_lives_in_the_always_visible_viewer_pane():
     from pathlib import Path
 
     html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
-    viewer_at = html.index('<div id="viewer"></div>')
+    # The viewer div is no longer empty: it contains the L1/L2 button overlay.
+    viewer_at = html.index('<div id="viewer">')
     hint_at = html.index('id="napeHint"')
     # The controls sidebar starts after the viewer section.
     sidebar_at = html.index('<aside class="panel controls">')

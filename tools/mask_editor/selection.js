@@ -69,3 +69,26 @@ export function writeHairScope(entry, length, layer, face, lengthOnly = false) {
   if (entry && entry[layer] && entry[layer][face]) return 'shared';
   return HAIR_SHARED_FACE.test(face) ? 'shared' : 'per-length';
 }
+
+// The 3D view edits one layer at a time; the button over the viewer flips it.
+// Showing both shells at once hid the layer underneath, so an L2 edit looked
+// like it had painted nothing.
+export const LAYER3D_ORDER = ['L1', 'L2'];
+
+export function nextLayer3d(current) {
+  return current === 'L1' ? 'L2' : 'L1';
+}
+
+// Which meshes the viewer shows for a layer choice. The overlay shell is only
+// worth showing when the user is actually editing it.
+export function layer3dMeshes(current) {
+  return current === 'L2' ? ['L2'] : ['L1'];
+}
+
+// Right-click erases, left paints — right used to orbit. Shift still means erase,
+// and the toolbar's 지우개 mode wins over both.
+export function strokeValueForButton(button, { mode = 'paint', shift = false } = {}) {
+  if (button === 2) return 0;
+  if (shift || mode === 'erase') return 0;
+  return 1;
+}

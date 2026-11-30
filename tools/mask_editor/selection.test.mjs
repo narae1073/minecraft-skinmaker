@@ -94,3 +94,21 @@ test('"이 길이만" turns a shared face into a per-length one', () => {
   assert.equal(writeHairScope(split, 'long', 'L2', 'head.front'), 'per-length');
   assert.equal(writeHairScope(split, 'long', 'L2', 'head.front', true), 'per-length');
 });
+
+test('the 3D layer button toggles between L1 and L2', async () => {
+  const { nextLayer3d, layer3dMeshes } = await import('./selection.js');
+  assert.equal(nextLayer3d('L1'), 'L2');
+  assert.equal(nextLayer3d('L2'), 'L1');
+  // Only the edited shell is shown, so the layer underneath stays visible.
+  assert.deepEqual(layer3dMeshes('L1'), ['L1']);
+  assert.deepEqual(layer3dMeshes('L2'), ['L2']);
+});
+
+test('right-click erases in 3D and left paints', async () => {
+  const { strokeValueForButton } = await import('./selection.js');
+  assert.equal(strokeValueForButton(0), 1);                       // left paints
+  assert.equal(strokeValueForButton(2), 0);                       // right erases
+  assert.equal(strokeValueForButton(0, { mode: 'erase' }), 0);    // 지우개 tool
+  assert.equal(strokeValueForButton(0, { shift: true }), 0);      // shift-erase
+  assert.equal(strokeValueForButton(2, { mode: 'paint' }), 0);    // right wins over paint
+});
