@@ -219,20 +219,38 @@ def is_empty_stub(entry, reference=None) -> bool:
     a stub: it keeps production's face set. A stub is empty *and* pads in faces
     production never had. Without a reference, "empty" is enough.
     """
-    if not is_all_zero(entry):
-        return False
     if not isinstance(entry, dict):
         return True
     if not isinstance(reference, dict):
-        return True
+        # Without production there is nothing to compare: only a wholly empty
+        # entry is certainly a placeholder.
+        return is_all_zero(entry)
+
+    # A stub is "production's picture, plus zero-filled padding": the editor writes
+    # every one of the 36 faces, so a key it seeded from production (hood, cap)
+    # carries production's painted cells AND 30-odd faces of zeros. That is not an
+    # edit, and reporting it as "changed" (and preselecting it) is how the hood got
+    # wiped. Compare only the painted cells against production.
+    padded_only = False
     for layer, grids in entry.items():
         if not isinstance(grids, dict):
             continue
         known = (reference.get(layer) or {}) if isinstance(reference.get(layer), dict) else {}
-        for face in grids:
-            if face not in known:
-                return True
-    return False
+        for face, grid in grids.items():
+            cells = sum(1 for row in (grid or []) for bit in row if bit)
+            if not cells:
+                if face not in known:
+                    padded_only = True
+                continue
+            # A face with painted cells must match production exactly, else the
+            # entry carries a real edit.
+            if known.get(face) != grid:
+                return False
+        # Faces production paints but the draft omits are a real (clearing) edit.
+        for face in known:
+            if face not in grids:
+                return False
+    return padded_only
 
 
 def stub_keys(draft: dict, production: dict) -> list[str]:
