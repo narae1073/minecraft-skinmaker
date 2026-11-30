@@ -277,11 +277,16 @@ def render_candidate(record: dict, index: int, overlay: dict | None = None, *,
     body = model or record["model"]
     canvas = R.render(observed, attrs, degrade, body, **common)
     from skinmaker.validate import validate_image
+    # A user's mask edit is authoritative, including a deliberately asymmetric
+    # one (one arm painted, the other not). Mirroring is no longer forced, so the
+    # user-edited render must not be rejected for it; the game-safe invariants
+    # (size, alpha, bleed) still apply.
     if not include_flat:
-        problems = [str(p) for p in validate_image(canvas.image, body)]
+        problems = [str(p) for p in validate_image(canvas.image, body, require_mirror=False)]
         return canvas.image, None, problems
     flat = R.render(observed, attrs, degrade, body, shoe_two_tone=False, **common)
-    problems = [str(p) for img in (canvas.image, flat.image) for p in validate_image(img, body)]
+    problems = [str(p) for img in (canvas.image, flat.image)
+                for p in validate_image(img, body, require_mirror=False)]
     return canvas.image, flat.image, problems
 
 

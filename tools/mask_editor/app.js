@@ -66,7 +66,7 @@ const state = {
   mode: 'paint', viewMode: 'final', source: 'draft', mirror: false,
   brush: loadBrush(),
   zoom: 8, hover: null,
-  lastValue: {}, hairLength: null, lengthOnly: false,
+  lastValue: {}, hairLength: null, lengthOnly: true,
   painting: false, painting3d: false, stroke: 0, last: null, baseImg: null,
   history: { undo: [], redo: [] }, showBase: true,
   dirty: false, saving: false, savePromise: null, savedRevision: null, autosaveTimer: null,
@@ -286,9 +286,39 @@ function readGrid(name, layer, face, sub) {
   return entry[layer]?.[face] || null;
 }
 
+// The renderer falls back to the L1 grid when a face has no L2 grid, so the
+// overlay it draws where the mask defines only L1 is real output. The atlas must
+// show that as a ghost highlight, or the user cannot see (or click) cells the
+// renderer is already painting.
+function displayGrid(name, layer, face, sub) {
+  const own = readGrid(name, layer, face, sub);
+  if (own) return { grid: own, ghost: false };
+  if (state.key === HAIR_KEY && state.hairLength && layer === 'L2') {
+    const l1 = readGrid(name, 'L1', face, sub);
+    if (l1) return { grid: l1, ghost: true };
+  }
+  return { grid: null, ghost: false };
+}
+
+// Read the current grid for a face/layer, exposing whether it is the ghosted L1.
+function activeDisplay() {
+  const box = activeBox();
+  if (!box) return { grid: null, ghost: false };
+  return displayGrid(maskName(), box.layer, box.face, box.sub);
+}
+
 function cellOn(box, u, v) {
   const grid = readGrid(maskName(), box.layer, box.face, box.sub);
   return !!(grid && grid[v] && grid[v][u]);
+}
+
+// Ghost cells: the L2 face has no grid of its own, so the renderer reuses L1.
+// They are drawn dimmer and hatched so they read as "inherited, not painted
+// here" while still being visible and clickable.
+function ghostCell(box, u, v) {
+  if (box.layer !== 'L2') return false;
+  const { grid, ghost } = displayGrid(maskName(), 'L2', box.face, box.sub);
+  return !!(ghost && grid && grid[v] && grid[v][u]);
 }
 
 function hasMaskFor(box) {
@@ -326,7 +356,7 @@ function drawAtlasNow() {
   }
   atlasCtx.imageSmoothingEnabled = false;
   drawAtlas(atlasCtx, {
-    boxes: state.boxes, zoom: z, cellOn, hasMaskFor,
+    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, ghostCell,
     activeBox: activeBox(), hover: state.hover, brush: state.brush,
     base: state.showBase && state.baseImg ? state.baseImg : null,
   });
@@ -552,10 +582,31 @@ function setCell(box, u, v, value) {
   return true;
 }
 
-// Set a cell and its mirror (inside the same face) when mirror is on.
+// Paired limb parts. The canvas no longer mirrors automatically, so the mirror
+// checkbox has to paint the twin itself; otherwise a strand on r_arm leaves
+// l_arm bare.
+const MIRROR_PARTS = { 'r_arm': 'l_arm', 'l_arm': 'r_arm', 'r_leg': 'l_leg', 'l_leg': 'r_leg' };
+
+// The paired part's face name, or null when the face has no twin.
+function mirroredParts(box) {
+  const part = String(box.face || '').split('.', 1)[0];
+  const other = MIRROR_PARTS[part];
+  return other ? [`${other}.${box.face.split('.').slice(1).join('.')}`] : [];
+}
+
+// Set a cell and its mirror (inside the same face, and on the paired limb) when
+// mirror is on.
 function setLocal(box, u, v, value) {
   let changed = setCell(box, u, v, value);
-  if (state.mirror) changed = setCell(box, box.w - 1 - u, v, value) || changed;
+  if (state.mirror) {
+    changed = setCell(box, box.w - 1 - u, v, value) || changed;
+    for (const face of mirroredParts(box)) {
+      const twin = state.boxes.find((b) => b.face === face && b.layer === box.layer && b.sub === box.sub);
+      // The canvas no longer flips u for left parts, so do the flip here: the
+      // twin's matching column is the mirrored one.
+      if (twin) changed = setCell(twin, twin.w - 1 - u, v, value) || changed;
+    }
+  }
   return changed;
 }
 
@@ -1185,6 +1236,9 @@ function bindButtons() {
   $('#mirror').onchange = (e) => { state.mirror = e.target.checked; };
   const lengthOnly = $('#lengthOnly');
   if (lengthOnly) {
+    // Defaults to on: a length edit should stay with that length unless the user
+    // deliberately shares it across all lengths.
+    lengthOnly.checked = state.lengthOnly;
     lengthOnly.onchange = (e) => { state.lengthOnly = e.target.checked; renderMaskTarget(); };
   }
   $('#undoBtn').onclick = undo;
@@ -1774,11 +1828,37 @@ function publishDialog(payload) {
     const tag = document.createElement('span');
     tag.className = `publishTag ${isStub ? 'stub' : added.includes(key) ? 'add' : 'change'}`;
     tag.textContent = isStub ? '시드 없음' : added.includes(key) ? '새 키' : '변경';
-    row.append(box, code, tag);
+    // An explicit way out per row: unchecking a key used to be the only way to
+    // say "not this one", which is easy to miss on a long list.
+    const drop = document.createElement('button');
+    drop.type = 'button';
+    drop.className = 'publishDrop';
+    drop.textContent = '취소';
+    drop.title = '이 키는 반영하지 않습니다';
+    drop.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      box.checked = false;
+      const inputs = lengthInputs.get(key);
+      if (inputs) for (const i of inputs) i.checked = false;
+      scopes.delete(key);
+      row.classList.add('dropped');
+      tag.textContent = '제외';
+      tag.className = 'publishTag stub';
+    };
+    row.append(box, code, tag, drop);
     list.append(row);
 
     const info = hairLengths[key];
-    if (isStub || !info) continue;
+    if (isStub || !info) {
+      box.onchange = () => {
+        row.classList.toggle('dropped', !box.checked);
+        if (!box.checked) { tag.textContent = '제외'; tag.className = 'publishTag stub'; }
+        else { tag.textContent = added.includes(key) ? '새 키' : '변경';
+               tag.className = `publishTag ${added.includes(key) ? 'add' : 'change'}`; }
+      };
+      continue;
+    }
     const moved = [...(info.changed || []), ...(info.added || [])];
     const shared = info.shared || [];
     // A hair entry also has a shared level (head silhouette, and anything painted
@@ -1819,8 +1899,14 @@ function publishDialog(payload) {
     list.append(sub);
     box.onchange = () => {
       for (const i of inputs) i.checked = box.checked;
-      if (box.checked) scopes.set(key, inputs.map((i) => i.value));
-      else scopes.delete(key);
+      if (box.checked) {
+        scopes.set(key, inputs.map((i) => i.value));
+        row.classList.remove('dropped');
+        tag.textContent = added.includes(key) ? '새 키' : '변경';
+        tag.className = `publishTag ${added.includes(key) ? 'add' : 'change'}`;
+      } else {
+        scopes.delete(key);
+      }
       syncRow(key);
     };
   }
@@ -1841,7 +1927,18 @@ function publishDialog(payload) {
   confirm.className = 'primary';
   confirm.textContent = '선택 반영';
   confirm.disabled = !candidates.length;
-  actions.append(cancel, confirm);
+  const clearAll = document.createElement('button');
+  clearAll.type = 'button';
+  clearAll.textContent = '모두 해제';
+  clearAll.title = '모든 키의 선택을 해제합니다 (실제로는 아무것도 반영되지 않음)';
+  clearAll.onclick = () => {
+    for (const b of list.querySelectorAll('input[data-key]')) b.checked = false;
+    for (const b of list.querySelectorAll('.publishLengths input')) b.checked = false;
+    for (const r of list.querySelectorAll('.publishRow')) r.classList.add('dropped');
+    for (const t of list.querySelectorAll('.publishTag')) { t.textContent = '제외'; t.className = 'publishTag stub'; }
+    scopes.clear();
+  };
+  actions.append(clearAll, cancel, confirm);
 
   const status = document.createElement('p');
   status.className = 'publishStatus';

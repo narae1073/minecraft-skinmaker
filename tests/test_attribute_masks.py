@@ -403,7 +403,10 @@ def test_published_hair_masks_drape_is_independent_and_renders():
         for length in lengths:
             attrs = A.validate(dict(base, hair_style=style, hair_length=length))
             canvas = R.render(observed, attrs, (), mask_override=asset)
-            invalid = validate_image(canvas.image, "classic")
+            # A mask edit is authoritative, including a deliberately asymmetric
+            # one (mirroring is no longer forced), so check the game-safe
+            # invariants only.
+            invalid = validate_image(canvas.image, "classic", require_mirror=False)
             if invalid:
                 problems.append(f"{style}+{length}: invalid render {invalid[0]}")
 

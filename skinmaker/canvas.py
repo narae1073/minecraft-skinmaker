@@ -1,4 +1,13 @@
-"""64x64 RGBA 스킨 캔버스. 좌우 파트 미러를 이 계층에서 강제한다."""
+"""64x64 RGBA 스킨 캔버스.
+
+`put`/`get` flip `u` for the left limbs by default, which is how the renderer
+draws both sides with one loop and still gets a symmetric texture. That flip is
+enforced by `validate_image`'s mirror check.
+
+Pass ``mirror=False`` to address the left part in its own stored columns: a mask
+edit belongs to the face it was made on, so the editor uses that when the user
+has not asked for mirroring.
+"""
 from __future__ import annotations
 
 from PIL import Image
@@ -33,19 +42,21 @@ class SkinCanvas:
         self.model = model
         self.image = Image.new("RGBA", (TEXTURE_SIZE, TEXTURE_SIZE), TRANSPARENT)
 
-    def put(self, part: str, face: str, u: int, v: int, color: Color, layer: int = 0) -> None:
+    def put(self, part: str, face: str, u: int, v: int, color: Color, layer: int = 0,
+            *, mirror: bool = True) -> None:
         f = self.layout.face(part, face, layer)
         if not f.contains(u, v):
             raise ValueError(f"{part}.{face} 범위 밖: u={u} v={v} (크기 {f.w}x{f.h})")
-        if part in LEFT_PARTS:
+        if mirror and part in LEFT_PARTS:
             u = f.w - 1 - u
         self.image.putpixel((f.x + u, f.y + v), color)
 
-    def get(self, part: str, face: str, u: int, v: int, layer: int = 0) -> Color:
+    def get(self, part: str, face: str, u: int, v: int, layer: int = 0,
+            *, mirror: bool = True) -> Color:
         f = self.layout.face(part, face, layer)
         if not f.contains(u, v):
             raise ValueError(f"{part}.{face} 범위 밖: u={u} v={v}")
-        if part in LEFT_PARTS:
+        if mirror and part in LEFT_PARTS:
             u = f.w - 1 - u
         return self.image.getpixel((f.x + u, f.y + v))
 

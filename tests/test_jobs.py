@@ -123,7 +123,7 @@ def test_hat_on_top_is_set_only_when_a_hat_was_chosen(monkeypatch):
         return SimpleNamespace(image=Image.new("RGBA", (64, 64)))
 
     monkeypatch.setattr(jobs.R, "render", fake_render)
-    monkeypatch.setattr("skinmaker.validate.validate_image", lambda image, model: [])
+    monkeypatch.setattr("skinmaker.validate.validate_image", lambda image, model, **kw: [])
 
     record, _observed, _attrs = _record()
     jobs.render_candidate(record, 1)

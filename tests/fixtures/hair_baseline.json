@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes (2026-11-30); regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-11-30); includes eye-side locks and non-forced mirroring; regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -54,10 +54,10 @@
    "very_long": "7bb331638efd3158f1df1fcd5eeb9b9e337e9bf5fd4c2065061d4c1849620368"
   },
   "ponytail": {
-   "short": "474d3b00fbb4ec01953b31612dfb82eab487a504c20d893e5546a9d6a0771fe0",
-   "medium": "c87bb4b2fdd65ea4dd2fbc37be3832c64a06f9b261cfffcfaa6c0f3fee56fb5a",
-   "long": "0e88322fd05a343625cf37549b673a25ceccab47a64cf5aefeae7459b3d36b15",
-   "very_long": "b168e550443eaebc916c8a58eb859ba6b841dbb0b0c4e6e810b229a96019e4d5"
+   "short": "7f385e4bcfe774925b16cb03e5f4fd27caaef8496645786542466ccfff162702",
+   "medium": "6adfa95a68bb392df7bf0bee9ebf283ff401b46c5095b2b4304d89f490dbb6f2",
+   "long": "1e49d5f449287ce0841d3bc09f17845f00e2f1de2d506c4971cbc36e77e09c58",
+   "very_long": "321c55f1a8d454366d053bc7defe6833bed77fbb376f53d2c5c418d61caee9cc"
   },
   "bun": {
    "short": "e5e9cae892f73865dcdc33252580201123a80471490d2031c24980218a350042",
