@@ -18,6 +18,25 @@ export const DIM_ALPHA = 0.35;
 // Over the base skin, empty boxes are veiled with this so masked boxes stand out.
 export const EMPTY_VEIL = 'rgba(23, 19, 15, 0.62)';
 
+// Painted cells are drawn as greyscale (the asset stores brightness only; the
+// hue is chosen at render time). Below this |luma - background| a cell would
+// vanish into the atlas background, so it gets an inverted 1px inset outline
+// instead of being drawn brighter: the drawing stays truthful and still visible.
+export const CONTRAST_MIN = 60;
+// The atlas background value used for that comparison (--mc-slot #17130f).
+export const ATLAS_BG_LUMA = 23;
+
+export function paintLuma(shade) {
+  const pct = Number(shade) || 0;
+  return Math.max(0, Math.min(255, Math.round(pct * 1.3)));
+}
+
+// True when a painted cell needs the outline to stay visible.
+export function needsContrastOutline(shade, bgLuma = ATLAS_BG_LUMA) {
+  if (!shade) return false;
+  return Math.abs(paintLuma(shade) - bgLuma) < CONTRAST_MIN;
+}
+
 // One box per (layer, face): the face rectangle inside the 64x64 atlas.
 // `subFaces` lists faces that have a per-model (slim) grid; those boxes carry
 // sub: 'slim' so reads and writes go to the slim override.
@@ -97,7 +116,7 @@ export function brushCells(u, v, size, w, h) {
 // Draw the atlas. `cellOn(box, u, v)` and `hasMaskFor(box)` read the current
 // mask; `opts.activeBox`, `opts.hover` and `opts.base` are optional.
 export function drawAtlas(ctx, opts) {
-  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, activeBox, hover, base, brush } = opts;
+  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, paintAt, activeBox, hover, base, brush } = opts;
   const size = ATLAS * zoom;
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = '#17130f';
@@ -128,6 +147,7 @@ export function drawAtlas(ctx, opts) {
     ctx.strokeStyle = style.line;
     ctx.lineWidth = lineWidth;
     const ghosted = [];
+    const outlined = [];
     ctx.beginPath();
     for (let v = 0; v < b.h; v++) {
       for (let u = 0; u < b.w; u++) {
@@ -136,7 +156,20 @@ export function drawAtlas(ctx, opts) {
         const x0 = (b.x + u) * zoom;
         const y0 = (b.y + v) * zoom;
         if (ghost) { ghosted.push([x0, y0]); continue; }
-        ctx.fillRect(x0, y0, zoom, zoom);
+        const shade = paintAt ? paintAt(b, u, v) : 0;
+        if (shade) {
+          // Hand-painted cell: the drawing IS the content, so show it as
+          // greyscale (the hue is picked at render time) and let the layer hatch
+          // stay on top so it still reads as a mask cell, not a normal texel.
+          const luma = paintLuma(shade);
+          ctx.fillStyle = `rgb(${luma}, ${luma}, ${luma})`;
+          ctx.fillRect(x0, y0, zoom, zoom);
+          ctx.fillStyle = style.tint;
+          ctx.fillRect(x0, y0, zoom, zoom);
+          if (needsContrastOutline(shade)) outlined.push([x0, y0, luma]);
+        } else {
+          ctx.fillRect(x0, y0, zoom, zoom);
+        }
         if (style.hatch === 'backslash') {
           ctx.moveTo(x0, y0); ctx.lineTo(x0 + zoom, y0 + zoom);
         } else {
@@ -145,6 +178,14 @@ export function drawAtlas(ctx, opts) {
       }
     }
     ctx.stroke();
+    // Cells too close to the background get an inverted inset outline: the
+    // drawing stays truthful, but every shade is still findable.
+    for (const [x0, y0, luma] of outlined) {
+      ctx.strokeStyle = luma < ATLAS_BG_LUMA + CONTRAST_MIN ? 'rgba(244, 240, 232, 0.85)'
+                                                            : 'rgba(0, 0, 0, 0.8)';
+      ctx.lineWidth = Math.max(1, zoom / 10);
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, zoom - 1, zoom - 1);
+    }
     // Inherited L1 cells on L2: visible, but clearly not painted on this layer.
     if (ghosted.length) {
       ctx.save();
