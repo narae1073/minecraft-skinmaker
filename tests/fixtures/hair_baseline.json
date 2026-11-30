@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes after the owner-edited drapes/silhouettes (2026-11-30); regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-11-30); regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -45,7 +45,7 @@
    "short": "f3cfff87f2ddceb3273340b96ce090ef6d04199c3953bb488297bb8169eca067",
    "medium": "eb48cc746dc1ce8ab07b309b6ae0bf7609856da4a91179b4cb2593619a72c5db",
    "long": "64edfe208398ecb80d6b1f458421452a09d9d854e44714a3228a7e3a917d6974",
-   "very_long": "2709760b6ec9419a8620fb00acb475318ff91911351781244722084341d5579e"
+   "very_long": "c69baeef3b51882cbc32a4d2ad6fd72cad32c2385bab494e75e44b2a8aade801"
   },
   "curly": {
    "short": "706ec6e3b0df85ba280f54aab19bdeace915bffbda43bafe3b725780382c2e5b",

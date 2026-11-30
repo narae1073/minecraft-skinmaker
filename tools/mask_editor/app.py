@@ -326,8 +326,11 @@ def _defaults() -> dict:
                 # Refill body faces; keep the user's arm/leg edits.
                 src = _refill_top_body(src)
             if key == "hair_style":
-                if isinstance(src, dict):
-                    # Hood up/down hides body-back hair at every length.
+                if isinstance(src, dict) and not from_draft and not migrate:
+                    # Procedural seeds only: the hood covers the body back, so a
+                    # fresh seed does not paint there. A loaded draft or asset is
+                    # user data -- stripping body.back from it silently discarded
+                    # the owner's back-hair edit the next time the editor opened.
                     src = _zero_body_back_hair(src)
                 # Missing faces stay missing: an omitted face means "no
                 # constraint", an all-zero grid means "clip all".

@@ -1209,6 +1209,48 @@ def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
                         canvas.put("body", face, u, v, (0, 0, 0, 0), 1)
 
 
+HAIR_LIMB_PARTS = ("r_arm", "l_arm")
+
+
+def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
+                          masks: dict, style: str | None = None) -> set:
+    """Hair painted on the arms from the same per-length hair_style masks.
+
+    Hair masks used to be read on the head and the body only, so painting an arm
+    cell in the atlas did nothing. Arms are the one limb a long style can
+    plausibly reach (a strand falling over the shoulder), so the mask decides:
+    L1 cells are hair, everything else on that face keeps whatever the arm
+    renderer drew. Returns the painted (part, face, u, v) cells so the noise pass
+    can keep their strand colour, matching how body drape cells are treated.
+    """
+    hair_c = colors["hair"]
+    painted: set = set()
+    for part in HAIR_LIMB_PARTS:
+        for face in canvas.layout.part(part, 0).faces:
+            l1 = _hair_mask_grid(masks, attrs, face, "L1", part, style)
+            if not l1:
+                continue
+            f = canvas.layout.face(part, face, 0)
+            for v in range(min(len(l1), f.h)):
+                for u in range(min(len(l1[v]), f.w)):
+                    if not l1[v][u]:
+                        continue
+                    canvas.put(part, face, u, v,
+                               shade(hair_c, FACE_SHADE.get(face, 1.0)), 0)
+                    painted.add((part, face, u, v))
+            l2 = _hair_mask_grid(masks, attrs, face, "L2", part, style)
+            if not l2:
+                continue
+            f2 = canvas.layout.face(part, face, 1)
+            for v in range(min(len(l2), f2.h)):
+                for u in range(min(len(l2[v]), f2.w)):
+                    if l2[v][u]:
+                        canvas.put(part, face, u, v, _l2_color(hair_c, face), 1)
+                    else:
+                        canvas.put(part, face, u, v, (0, 0, 0, 0), 1)
+    return painted
+
+
 def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, hair_length: str = "short",
                         style: str = "short", pack: dict | None = None, seed: str = "",
                         allow_eye_fringe: bool = False, drape: dict | None = None,
@@ -1520,6 +1562,8 @@ def render(
     apply_body_hair_masks(canvas, colors, attrs, masks, body_cells,
                           hide_body_back_hair or hide_back_drape or attrs.get("hood") == "up",
                           style=style)
+    # Arms last: a strand on the shoulder must sit above the sleeve.
+    apply_limb_hair_masks(canvas, colors, attrs, masks, style=style)
     if noise_seed is not None:
         # Reference-shaded hair keeps its strands: block noise would stamp
         # 2-3px squares over them (refs have no such texture on hair).
