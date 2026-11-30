@@ -397,7 +397,27 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .editor { position: relative; padding: 8px; }
 
+.layer3dBtn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  min-width: 44px;
+  padding: 4px 10px;
+  font: 700 14px "NeoDunggeunmo", system-ui, sans-serif;
+  color: #f4f0e8;
+  background: rgba(29, 42, 68, 0.92);
+  border: 2px solid #1d4ed8;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.layer3dBtn[data-layer="L2"] {
+  background: rgba(58, 36, 20, 0.92);
+  border-color: #c2410c;
+}
 #viewer {
+  /* the layer button is absolutely positioned inside it */
+  position: relative;
   width: 100%;
   height: calc(100vh - 116px);
   min-height: 560px;
@@ -761,8 +781,11 @@ body:not([data-job]) #valueTabs { display: none !important; }
     </div>
   </section>
   <section class="panel editor">
-    <div id="viewer"></div>
-    <div class="viewerHint">좌클릭 칠하기 · 우클릭 회전 · 휠 줌</div>
+    <div id="viewer">
+      <button type="button" id="layer3dBtn" class="layer3dBtn" data-layer="L1"
+              title="3D에서 칠할 레이어 — 눌러서 전환">L1</button>
+    </div>
+    <div class="viewerHint">좌클릭 칠하기 · 우클릭 지우기 · 휠 드래그 회전 · 휠 줌</div>
     <div class="napeHint" id="napeHint" hidden>
       <span id="napeHintText"></span>
       <button type="button" id="napeSwitchBtn">hair_length로 전환</button>
