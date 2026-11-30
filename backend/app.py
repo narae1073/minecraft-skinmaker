@@ -579,7 +579,10 @@ async def job_preview(token: str, request: Request):
     index = _candidate_index(body.get("index"))
     if JOBS.candidate(record, index) is None:
         fail(404, "not_found", "그 후보가 없어요.")
-    png, problems = await asyncio.to_thread(JOBS.preview_png, record, index, masks)
+    # The editor's classic/slim switch: render this preview on the chosen body
+    # without touching the stored record.
+    model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
+    png, problems = await asyncio.to_thread(JOBS.preview_png, record, index, masks, model)
     return {"skin": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
             "mask": None, "key": "", "value": "", "mode": "final", "effective": {},
             "warnings": [], "coerced": [], "derived": [], "problems": problems}
@@ -598,7 +601,9 @@ async def job_render(token: str, request: Request):
         fail(400, "bad_index", "index 는 정수여야 해요.")
     if JOBS.candidate(record, index) is None:
         fail(404, "not_found", "그 후보가 없어요.")
-    image, flat, problems = await asyncio.to_thread(JOBS.render_candidate, record, index)
+    model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
+    image, flat, problems = await asyncio.to_thread(JOBS.render_candidate, record, index,
+                                                    model=model)
     rev = int(record.get("revision", 0))
     name = f"{token}_e{rev}_c{index}.png"
     flat_name = f"{token}_e{rev}_c{index}_flat.png"

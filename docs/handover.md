@@ -71,6 +71,19 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+## Editor: classic / slim switch
+
+Both editors can switch body type (`classic` 4px arm / `slim` 3px arm). The job
+editor shows it as `체형` buttons above the candidate tabs. For a job the stored
+record keeps its own `model`; the switch is a **render-time override**, passed as
+`model` on `/preview` and `/render`, so a user can check the same skin on either
+body without changing what the job is. `JOBS.render_candidate(..., model=...)`
+and `JOBS.preview_png(..., model=...)` take the override; `SKIN_MODELS` is
+defined in `backend/jobs.py` (not imported from `app.py`, which would cycle).
+
+The editor's payload reports `models` = both types and `model` = the one the job
+used, so it opens on the right body.
+
 ## Publishing masks from the developer editor
 
 `./scripts/editor_dev.sh` serves <http://127.0.0.1:8765> (token in
@@ -133,7 +146,7 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 855 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 858 tests. Never pipe
   to `tail` when judging a result.
 - `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.

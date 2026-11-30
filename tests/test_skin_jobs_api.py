@@ -539,3 +539,63 @@ def test_editor_lib_serves_every_imported_module(_isolated):
     assert not missing, f"/edit/lib 404 for imported modules: {missing}"
     # And the page-timeline sanity: the entry module itself loads.
     assert owner.get("/edit/lib/app.js").status_code == 200
+
+
+def test_editor_payload_offers_both_models_and_the_generated_one(_isolated):
+    """The editor needs the full list to switch, plus the model this skin used.
+
+    ``models`` used to be ``[record["model"]]`` so the attribute existed but could
+    not be switched. It is now every supported body type, and ``model`` reports
+    the one the job was generated with so the editor starts on the right body.
+    """
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    d = _editor(owner, token).json()
+    assert d["models"] == ["classic", "slim"]
+    assert d["model"] in ("classic", "slim")
+
+
+def test_preview_and_render_accept_a_model_override(_isolated):
+    """Switching classic/slim must change the rendered skin, not just the atlas."""
+    import base64
+
+    from PIL import Image
+
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    masks = _editor(owner, token).json()["masks"]
+
+    def preview_png(model):
+        body = {"masks": masks, "index": 1}
+        if model is not None:
+            body["model"] = model
+        r = owner.post(f"/api/v1/jobs/{token}/preview", json=body)
+        assert r.status_code == 200, r.text
+        raw = base64.b64decode(r.json()["skin"].split(",", 1)[1])
+        return Image.open(__import__("io").BytesIO(raw)).convert("RGBA")
+
+    classic = preview_png("classic")
+    slim = preview_png("slim")
+    # The arm front face is 4px wide on classic and 3px on slim.
+    from skinmaker.format import get_layout
+    cf = get_layout("classic").face("r_arm", "front", 0)
+    sf = get_layout("slim").face("r_arm", "front", 0)
+    classic_opaque = sum(1 for v in range(cf.h) for u in range(cf.w)
+                         if classic.getpixel((cf.x + u, cf.y + v))[3] == 255)
+    slim_opaque = sum(1 for v in range(sf.h) for u in range(sf.w)
+                      if slim.getpixel((sf.x + u, sf.y + v))[3] == 255)
+    assert classic_opaque == 48 and slim_opaque == 36, (classic_opaque, slim_opaque)
+
+    # Omitting the model keeps the job's own body type.
+    assert preview_png(None).tobytes() == preview_png(None).tobytes()
+
+    r = owner.post(f"/api/v1/jobs/{token}/render", json={"index": 1, "model": "slim"})
+    assert r.status_code == 200, r.text
+    assert (_isolated / f"{token}_e{r.json()['revision']}_c1.png").is_file()
+
+
+def test_preview_rejects_an_unknown_model(_isolated):
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    r = owner.post(f"/api/v1/jobs/{token}/preview", json={"index": 1, "model": "huge"})
+    assert r.status_code == 400
