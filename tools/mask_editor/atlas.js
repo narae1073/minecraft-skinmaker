@@ -23,7 +23,7 @@ export const EMPTY_VEIL = 'rgba(23, 19, 15, 0.62)';
 // background, so every painted cell also gets a HORIZONTAL stripe: the mask keeps
 // its diagonal hatch and the two overlap, which is what tells a painted cell
 // apart from a plain masked one at any brightness.
-export const PAINT_STRIPE_STEP = 2;  // one stripe every N px, independent of zoom
+export const PAINT_STRIPE_STEP = 5;  // one stripe every N px; 2 read as solid at 8x
 
 export function paintLuma(shade) {
   const pct = Number(shade) || 0;
@@ -121,7 +121,7 @@ export function brushCells(u, v, size, w, h) {
 // Draw the atlas. `cellOn(box, u, v)` and `hasMaskFor(box)` read the current
 // mask; `opts.activeBox`, `opts.hover` and `opts.base` are optional.
 export function drawAtlas(ctx, opts) {
-  const { boxes, zoom, cellOn, hasMaskFor, ghostCell, paintAt, garmentAt, activeBox, hover, base, brush } = opts;
+  const { boxes, zoom, cellOn, hasMaskFor, paintAt, garmentAt, activeBox, hover, base, brush } = opts;
   const size = ATLAS * zoom;
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = '#17130f';
@@ -151,16 +151,13 @@ export function drawAtlas(ctx, opts) {
     ctx.fillStyle = style.tint;
     ctx.strokeStyle = style.line;
     ctx.lineWidth = lineWidth;
-    const ghosted = [];
     const painted = [];
     ctx.beginPath();
     for (let v = 0; v < b.h; v++) {
       for (let u = 0; u < b.w; u++) {
-        const ghost = ghostCell && ghostCell(b, u, v);
-        if (!cellOn(b, u, v) && !ghost) continue;
+        if (!cellOn(b, u, v)) continue;
         const x0 = (b.x + u) * zoom;
         const y0 = (b.y + v) * zoom;
-        if (ghost) { ghosted.push([x0, y0]); continue; }
         const shade = paintAt ? paintAt(b, u, v) : 0;
         if (shade) {
           // Hand-painted cell: the drawing IS the content, so show it in the
@@ -193,14 +190,6 @@ export function drawAtlas(ctx, opts) {
         ctx.fillStyle = luma > 140 ? 'rgba(0, 0, 0, 0.55)' : 'rgba(244, 240, 232, 0.85)';
         for (let dy = 0; dy < zoom; dy += step) ctx.fillRect(x0, y0 + dy, zoom, 1);
       }
-      ctx.restore();
-    }
-    // Inherited L1 cells on L2: visible, but clearly not painted on this layer.
-    if (ghosted.length) {
-      ctx.save();
-      ctx.globalAlpha = 0.35;
-      ctx.fillStyle = style.tint;
-      for (const [x0, y0] of ghosted) ctx.fillRect(x0 + zoom * 0.25, y0 + zoom * 0.25, zoom * 0.5, zoom * 0.5);
       ctx.restore();
     }
   }

@@ -42,8 +42,10 @@ def test_hat_on_top_keeps_the_whole_draft_cap_visible():
     total, kept_plain = _cap_texels(plain, DRAFT["L1"])
     total2, kept_top = _cap_texels(top, DRAFT["L1"])
     assert total == total2 == 152
+    # A hat that has a mask is painted either way now: the mask is the
+    # instruction, so `hat_on_top` is no longer required to keep it visible.
     assert kept_top == total
-    assert kept_plain < total  # the hair overwrites most of it without the pass
+    assert kept_plain == total
 
 
 def test_production_render_is_unchanged_without_the_flag():

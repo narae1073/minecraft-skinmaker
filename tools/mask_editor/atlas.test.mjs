@@ -104,9 +104,11 @@ test('painted cells map to a greyscale luma', async () => {
 
 test('painted cells use horizontal stripes, not an outline', async () => {
   const { PAINT_STRIPE_STEP } = await import('./atlas.js');
-  // The stripe step is a display constant: it must survive a palette change and
-  // stay readable (a 1px step would read as a solid block).
-  assert.ok(PAINT_STRIPE_STEP >= 2 && PAINT_STRIPE_STEP <= 4);
+  // The stripe step is a display constant. 2 was reported as "too dense" at the
+  // default zoom, so keep it clearly separated but still striped (a step as wide
+  // as the cell would read as a solid band).
+  assert.ok(PAINT_STRIPE_STEP >= 4, 'stripes must not read as a solid block');
+  assert.ok(PAINT_STRIPE_STEP <= 8, 'stripes must stay visible at 8x');
 });
 
 test('the real-colour preview tints with the garment colour', async () => {

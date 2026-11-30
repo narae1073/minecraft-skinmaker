@@ -35,8 +35,12 @@ def test_painted_brightness_survives_a_photo_colour_change():
     from skinmaker import render as R
 
     masks = copy.deepcopy(AM.load_masks())
+    # Draw on L2, which is where the owner's beanie lives now, so the test also
+    # covers "paint applies to whichever layer the hat is drawn on".
+    masks["headwear.beanie"]["L1"] = {}
+    masks["headwear.beanie"]["L2"] = {"head.front": [[1] * 8 for _ in range(2)]}
     masks["headwear.beanie"]["paint"] = {
-        "head.front": [[0] * 8 for _ in range(4)] + [[130] * 8, [60] * 8] + [[0] * 8],
+        "head.front": [[130] * 8, [60] * 8] + [[0] * 8 for _ in range(6)],
     }
     base = {"top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
             "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600]}
@@ -45,7 +49,8 @@ def test_painted_brightness_survives_a_photo_colour_change():
 
     def cells(o):
         c = R.render(o, attrs, (), mask_override=masks)
-        return [c.get("head", "front", 1, v)[:3] for v in (1,)]
+        # L2 is the layer the beanie is drawn on.
+        return [c.get("head", "front", 1, 0, 1)[:3]]
 
     blue = cells(obs)
     red = cells(dataclasses.replace(
