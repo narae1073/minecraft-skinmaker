@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes (2026-11-30); includes eye-side locks and non-forced mirroring; regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-11-30); mirroring is no longer forced, so an intentional asymmetric edit is expected; regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -55,7 +55,7 @@
   },
   "ponytail": {
    "short": "7f385e4bcfe774925b16cb03e5f4fd27caaef8496645786542466ccfff162702",
-   "medium": "6adfa95a68bb392df7bf0bee9ebf283ff401b46c5095b2b4304d89f490dbb6f2",
+   "medium": "110be13724365a33b2eeb05645368289e5250edb3747b54967d3a059a13e1487",
    "long": "1e49d5f449287ce0841d3bc09f17845f00e2f1de2d506c4971cbc36e77e09c58",
    "very_long": "321c55f1a8d454366d053bc7defe6833bed77fbb376f53d2c5c418d61caee9cc"
   },

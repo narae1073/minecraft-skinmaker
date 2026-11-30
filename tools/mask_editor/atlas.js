@@ -6,8 +6,10 @@ export const ATLAS = 64;
 // L1 = base layer, L2 = overlay layer. Distinct hatch direction AND colour so
 // the layer you are painting on is obvious even at a glance.
 export const LAYER_STYLE = {
-  L1: { base: '#1d2a44', line: '#1d4ed8', tint: 'rgba(29, 78, 216, 0.22)', hatch: 'backslash' },
-  L2: { base: '#3a2414', line: '#c2410c', tint: 'rgba(194, 65, 12, 0.22)', hatch: 'slash' },
+  L1: { base: '#1d2a44', line: '#1d4ed8', tint: 'rgba(29, 78, 216, 0.22)', hatch: 'backslash',
+        label: '#7fb0ff' },
+  L2: { base: '#3a2414', line: '#c2410c', tint: 'rgba(194, 65, 12, 0.22)', hatch: 'slash',
+        label: '#f0a060' },
 };
 
 // Dimmed boxes (no mask pixels) are drawn at this alpha; masked boxes at 1.
@@ -181,12 +183,13 @@ export function drawAtlas(ctx, opts) {
     ctx.strokeRect(activeBox.x * zoom + 1, activeBox.y * zoom + 1, activeBox.w * zoom - 2, activeBox.h * zoom - 2);
   }
 
-  // 5. Labels when zoomed in enough to read them.
+  // 5. Labels when zoomed in enough to read them. Coloured per layer so the
+  // L1/L2 identity of a box is readable at a glance, matching the legend.
   if (zoom >= 7) {
-    ctx.fillStyle = '#f4f0e8';
     ctx.font = `${Math.min(11, Math.max(8, zoom))}px "NeoDunggeunmo", system-ui, sans-serif`;
     ctx.textBaseline = 'top';
     for (const b of boxes) {
+      ctx.fillStyle = LAYER_STYLE[b.layer].label;
       const label = b.face.split('.', 2)[1];
       ctx.fillText(label, b.x * zoom + 2, b.y * zoom + 2, Math.max(1, b.w * zoom - 4));
     }

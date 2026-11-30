@@ -1259,6 +1259,33 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
     return painted
 
 
+def apply_top_l2_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
+                       masks: dict) -> None:
+    """Paint the top garment's L2 from ``top_garment.<value>.L2``.
+
+    The overlay layer was empty for tops: nothing drew there, so a mask cell is
+    the only thing that puts a pixel down (cuffs, trim, a shoulder seam). This
+    runs AFTER the hair masks, because those clear body L2 cells they do not own.
+    """
+    top_value = attrs.get("top_garment")
+    if top_value in (None, "none"):
+        return
+    base = colors["top"]
+    # The body amd the sleeves both take garment L2: a cuff or trim runs along the
+    # arm, so restricting this to the torso would make the obvious edit impossible.
+    for part in ("body", "r_arm", "l_arm"):
+        for face_name in canvas.layout.part(part, 0).faces:
+            top_l2 = AM.get_mask(masks or {}, "top_garment", top_value, "L2", part, face_name)
+            if not top_l2:
+                continue
+            f2 = canvas.layout.face(part, face_name, 1)
+            for v in range(min(len(top_l2), f2.h)):
+                for u in range(min(len(top_l2[v]), f2.w)):
+                    if top_l2[v][u]:
+                        canvas.put(part, face_name, u, v,
+                                   shade(base, FACE_SHADE.get(face_name, 1.0) * L2_LIFT), 1)
+
+
 def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, hair_length: str = "short",
                         style: str = "short", pack: dict | None = None, seed: str = "",
                         allow_eye_fringe: bool = False, drape: dict | None = None,
@@ -1572,6 +1599,9 @@ def render(
                           style=style)
     # Arms last: a strand on the shoulder must sit above the sleeve.
     apply_limb_hair_masks(canvas, colors, attrs, masks, style=style)
+    # Garment L2 after the hair: the hair masks clear body L2 cells they do not
+    # own, which erased any top overlay painted earlier.
+    apply_top_l2_masks(canvas, colors, attrs, masks)
     if noise_seed is not None:
         # Reference-shaded hair keeps its strands: block noise would stamp
         # 2-3px squares over them (refs have no such texture on hair).
