@@ -126,27 +126,33 @@ def absorb_hair_lengths(masks: dict) -> dict:
     return out
 
 
-def hair_length_diff(draft: dict, production: dict) -> dict[str, dict[str, str]]:
-    """Which lengths of each hair_style key differ, and how.
+def hair_length_diff(draft: dict, production: dict) -> dict[str, dict[str, object]]:
+    """Which lengths of each hair_style key differ, plus any shared change.
 
     Applying a whole key replaces *every* length inside it, so a user who edited
     only `long_straight`'s medium would also overwrite its short/long/very_long
     (and any unrelated length that merely drifted). Reporting the diff per length
     lets the publish dialog offer the granularity the data actually has.
 
-    Returns ``{key: {"changed": [lengths], "added": [lengths], "same": [...]}}``
-    for entries that carry per-length grids; other keys are omitted.
+    A hair entry also has a **shared** level (the head silhouette, and any face the
+    user painted without choosing "이 길이만"). A change there is not tied to one
+    length, and reporting only ``lengths`` made those edits look like they had no
+    per-length detail at all.
+
+    Returns ``{key: {"changed": [...], "added": [...], "same": [...],
+    "shared": [face, ...]}}`` for hair styles that differ; other keys are omitted.
     """
     from . import attribute_masks as AM
 
-    out: dict[str, dict[str, list[str]]] = {}
+    out: dict[str, dict[str, object]] = {}
     for key, entry in draft.items():
         if not key.startswith("hair_style."):
             continue
         d_len = AM.hair_lengths(entry)
         if not d_len:
             continue
-        p_len = AM.hair_lengths(production.get(key))
+        prod_entry = production.get(key)
+        p_len = AM.hair_lengths(prod_entry)
         changed, added, same = [], [], []
         for length in AM.ENUMS["hair_length"]:
             if length not in d_len:
@@ -157,8 +163,19 @@ def hair_length_diff(draft: dict, production: dict) -> dict[str, dict[str, str]]
                 changed.append(length)
             else:
                 same.append(length)
-        if changed or added:
-            out[key] = {"changed": changed, "added": added, "same": same}
+        # Faces stored outside `lengths`: the silhouette plus anything painted
+        # without a length scope. Compare them too, or such edits are reported as
+        # "changed" with no explanation in the dialog.
+        shared: list[str] = []
+        for layer in AM.LAYERS:
+            mine = (entry.get(layer) or {})
+            theirs = ((prod_entry or {}).get(layer) or {})
+            for face in sorted(set(mine) | set(theirs)):
+                if mine.get(face) != theirs.get(face):
+                    shared.append(f"{layer}/{face}")
+        if changed or added or shared:
+            out[key] = {"changed": changed, "added": added, "same": same,
+                        "shared": shared}
     return out
 
 

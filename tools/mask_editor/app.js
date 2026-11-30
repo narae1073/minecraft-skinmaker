@@ -1775,6 +1775,17 @@ function publishDialog(payload) {
     const info = hairLengths[key];
     if (isStub || !info) continue;
     const moved = [...(info.changed || []), ...(info.added || [])];
+    const shared = info.shared || [];
+    // A hair entry also has a shared level (head silhouette, and anything painted
+    // without "이 길이만"). Those edits are not tied to one length, so listing only
+    // `lengths` made them show as "changed" with nothing to review underneath —
+    // which is what made `short`'s long/very_long edits look unreported.
+    if (shared.length) {
+      const note = document.createElement('div');
+      note.className = 'publishShared';
+      note.textContent = `공유 면 변경: ${shared.join(', ')} — 길이별 편집이 아니라 모든 길이에 적용됩니다`;
+      list.append(note);
+    }
     if (!moved.length) continue;
     const sub = document.createElement('div');
     sub.className = 'publishLengths';

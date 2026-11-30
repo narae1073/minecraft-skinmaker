@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 860 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 863 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -171,6 +171,10 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   `merge_masks` replaces a key whole, so publishing after editing one length
   also republished the siblings (including drift the user never touched). The
   dialog sends `length_scopes`; keep it that way when touching the publish path.
+- **A hair edit can land on the SHARED level.** Painting without "이 길이만", or
+  editing the silhouette, writes outside `lengths`. Any publish-diff code must
+  compare both levels or those edits show as "changed" with no detail (that bug
+  hid a `short` body.front edit). See `hair_length_diff`'s `shared` field.
 
 Guarding a change: invariants that read the **asset** must call
 `conftest.use_real_attribute_masks()`. A mask test that builds its masks from
@@ -228,7 +232,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 860 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 863 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job

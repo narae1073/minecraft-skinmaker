@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes after the owner-edited drape/head masks (2026-11-30); supersedes the single-key refactor baseline",
+ "note": "hair style x length render hashes after the owner-edited drapes/silhouettes (2026-11-30); regenerated when an asset change is intended",
  "styles": [
   "short",
   "pixie",
@@ -21,7 +21,7 @@
    "short": "0e7ab00122533f63202309143abefd064ecdf5c3fffe8eca6eda173c2eefa3fc",
    "medium": "dcc35a208a49f9790810cf41d899e4053ce543866547e4c4338951ed0c3c2fcd",
    "long": "1da73c44085c9ad1ef47e94a8beff5a424ca70aa35a0973e2e64cf34afbdc5e1",
-   "very_long": "8bb584898ff9a7542a9415f3a62ad1c4da23e35dd869814a9010c6a36c90d2f5"
+   "very_long": "82eec7dfb8a61882874214a392c80d14bf681e941b0f1902fb306dc5b40ba578"
   },
   "pixie": {
    "short": "28c6a008f731172743822ef71b9582638bcaa7feebbc8ab9f5812f5339dcaff6",
@@ -37,9 +37,9 @@
   },
   "long_straight": {
    "short": "11b3247051fe753816b30b95e65b7e65c0378cba1a576ee424428b3b49b9f92c",
-   "medium": "f5b42d72eb2dc6d5f062f364be37f9f38477cf35a1416be5288bd1d23d8397f1",
+   "medium": "70cb82c73be8f40e52809a21b5925c08b850f89ccf1a22976550397432b35bac",
    "long": "6653a1a3eb539b0064319bac2dc3620c88537950295a238301738427f999f817",
-   "very_long": "ec77cee6be8872c473f305720e9c4ca281ac20e450991b2d55bb514164e97bf6"
+   "very_long": "a21c5ff2ed5dd19947e984942813ee8b9a3f39d67b0d25a56a7129b819a06318"
   },
   "long_wavy": {
    "short": "f3cfff87f2ddceb3273340b96ce090ef6d04199c3953bb488297bb8169eca067",
