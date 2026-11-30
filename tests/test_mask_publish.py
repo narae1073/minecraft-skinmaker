@@ -210,3 +210,70 @@ def test_merge_with_length_scope_leaves_the_other_lengths_alone(tmp_path):
     assert after["long"] == prod["hair_style.bob"]["lengths"]["long"]
     assert after["short"] != draft["hair_style.bob"]["lengths"]["short"]
     assert AM.validate_asset({"masks": MP.load_masks_file(asset)}) == []
+
+
+def test_hair_length_diff_reports_shared_level_changes():
+    """An entry's shared faces are edits too, and must not be silently dropped.
+
+    A hair_style has per-length grids *and* a shared level (the head silhouette,
+    plus anything painted without "이 길이만"). Reporting only `lengths` made such
+    an edit appear as "changed" with no detail in the publish dialog — which is
+    how `short`'s body.front edit looked unreported.
+    """
+    from skinmaker import mask_publish as MP
+
+    base = {"L1": {"head.left": [[1]]},
+            "lengths": {"short": {"L1": {}}, "long": {"L1": {}}}}
+    edited = {"L1": {"head.left": [[1]], "body.front": [[1]]},
+              "lengths": {"short": {"L1": {}}, "long": {"L1": {}}}}
+
+    d = MP.hair_length_diff({"hair_style.bob": edited}, {"hair_style.bob": base})
+    assert d["hair_style.bob"]["shared"] == ["L1/body.front"]
+    assert d["hair_style.bob"]["changed"] == []
+
+    # No shared change -> no entry, so the dialog does not show a spurious note.
+    assert MP.hair_length_diff({"hair_style.bob": base}, {"hair_style.bob": base}) == {}
+
+
+def test_hair_length_diff_covers_every_style_and_length():
+    """Every style x length must be reported when that one length changes."""
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+    from skinmaker import mask_publish as MP
+
+    # conftest hides non-head keys by default; without this the asset reads as an
+    # empty dict and the loop would pass vacuously.
+    use_real_attribute_masks()
+    prod = AM.load_masks()
+    styles = [k.split(".", 1)[1] for k in prod if k.startswith("hair_style.")]
+    assert styles, "hair styles missing from the asset"
+    missing = []
+    for style in styles:
+        for length in AM.ENUMS["hair_length"]:
+            import copy
+            draft = copy.deepcopy(prod)
+            per = draft[f"hair_style.{style}"]["lengths"][length]
+            per.setdefault("L1", {})["body.front"] = [[1] * 8 for _ in range(12)]
+            got = (MP.hair_length_diff(draft, prod).get(f"hair_style.{style}") or {})
+            if length not in (got.get("changed") or []):
+                missing.append(f"{style}.{length}")
+    assert not missing, f"per-length edits not reported: {missing}"
+
+
+def test_hair_length_diff_reports_multiple_lengths_at_once():
+    """Editing several lengths must report all of them, not just the first."""
+    import copy
+
+    from conftest import use_real_attribute_masks
+    from skinmaker import attribute_masks as AM
+    from skinmaker import mask_publish as MP
+
+    use_real_attribute_masks()
+    prod = AM.load_masks()
+    assert "hair_style.short" in prod, "hair masks missing from the asset"
+    draft = copy.deepcopy(prod)
+    entry = draft["hair_style.short"]
+    for length in ("long", "very_long"):
+        entry["lengths"][length].setdefault("L1", {})["body.front"] = [[1] * 8 for _ in range(12)]
+    got = MP.hair_length_diff(draft, prod)["hair_style.short"]["changed"]
+    assert set(got) == {"long", "very_long"}, got
