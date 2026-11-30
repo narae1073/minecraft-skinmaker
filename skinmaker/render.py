@@ -379,14 +379,27 @@ def render_head(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
     # No colour sample exists, so use a conservative light/dark heuristic.
     headwear = attrs.get("headwear")
     if headwear in ("cap", "beanie"):
-        hat = rgba("#e9eef3") if headwear == "cap" else rgba("#1f1f1f")
-        hat = shade(hat, FACE_SHADE["front"])
+        # No drawing yet: keep the long-standing look (light cap, dark beanie).
+        # With a drawing, the hat takes the photo's garment colour so it reads as
+        # this person's clothing, and the drawing supplies the shading.
+        default_hat = rgba("#e9eef3") if headwear == "cap" else rgba("#1f1f1f")
         hw_grid = AM.get_mask(masks or {}, "headwear", headwear, "L1", "head", "front")
+        hw_paint = AM.get_paint(masks or {}, "headwear", headwear, "head", "front")
+        hat_base = (colors.get("top") or default_hat) if hw_paint else default_hat
+        hat = shade(hat_base, FACE_SHADE["front"])
         if hw_grid:
             for v, row in enumerate(hw_grid):
                 for u, bit in enumerate(row):
-                    if bit:
-                        canvas.put("head", "front", u, v, hat, 0)
+                    if not bit:
+                        continue
+                    cell = hat
+                    # Brightness only: the hue stays the photo's, so one drawing
+                    # works for every photo (the owner's requirement).
+                    if hw_paint is not None and v < len(hw_paint) and u < len(hw_paint[v]):
+                        bright = hw_paint[v][u]
+                        if bright:
+                            cell = shade(hat_base, (bright / 100.0) * FACE_SHADE["front"])
+                    canvas.put("head", "front", u, v, cell, 0)
         else:
             for u in range(1, 7):
                 canvas.put("head", "front", u, 1, hat, 0)
@@ -1430,25 +1443,47 @@ def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, h
                         canvas.put(part, face_name, u, v, shade(c, 0.86), 1)
 
 
-def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None, hat_color: str | None = None) -> None:
-    """Paint the headwear mask cells last, over hair and skin."""
+def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
+               hat_color: str | None = None, colors: dict | None = None) -> None:
+    """Paint the headwear mask cells last, over hair and skin.
+
+    The colour is, in order: an explicit ``hat_color``, the photo's own garment
+    sample, then the old fixed grey/black. The photo sample matters because a
+    hand-drawn hat should look like it belongs to this person's outfit instead of
+    being a flat stock colour.
+    """
     value = attrs.get("headwear")
     if value not in ("cap", "beanie"):
         return
+    default_hat = rgba("#e9eef3") if value == "cap" else rgba("#1f1f1f")
+    # Same rule as render_head: the photo colour is only taken once the mask has a
+    # drawing, so an untouched cap keeps its long-standing light look.
+    painted = AM.get_paint(masks or {}, "headwear", value, "head", "front") is not None
     if hat_color:
         base = rgba(hat_color)
+    elif painted and colors and colors.get("top"):
+        base = colors["top"]
     else:
-        base = rgba("#e9eef3") if value == "cap" else rgba("#1f1f1f")
+        base = default_hat
     for face in canvas.layout.part("head", 0).faces:
         grid = AM.get_mask(masks or {}, "headwear", value, "L1", "head", face)
         if not grid:
             continue
         f = canvas.layout.face("head", face, 0)
         color = shade(base, FACE_SHADE.get(face, 1.0))
+        # Hand-drawn cells carry brightness only, so a drawing survives a photo
+        # change: the hue always comes from this skin's own garment colour.
+        paint = AM.get_paint(masks or {}, "headwear", value, "head", face)
         for v, row in enumerate(grid[: f.h]):
             for u, bit in enumerate(row[: f.w]):
-                if bit:
-                    canvas.put("head", face, u, v, color, 0)
+                if not bit:
+                    continue
+                cell = color
+                if paint is not None and v < len(paint) and u < len(paint[v]):
+                    bright = paint[v][u]
+                    if bright:
+                        cell = shade(base, (bright / 100.0) * FACE_SHADE.get(face, 1.0))
+                canvas.put("head", face, u, v, cell, 0)
 
 
 def render(
@@ -1612,7 +1647,7 @@ def render(
             px[xy] = c
     if hat_on_top:
         # A hat sits on top of the hair. Opt-in (per-skin editor): production keeps its order.
-        _paint_hat(canvas, attrs, masks, hat_color)
+        _paint_hat(canvas, attrs, masks, hat_color, colors)
     # Draw the hood AFTER noise: its flat crown must stay solid. Applying the
     # deterministic 1-3px block noise after the hood turns the crown into a
     # grid of isolated light/dark cells.

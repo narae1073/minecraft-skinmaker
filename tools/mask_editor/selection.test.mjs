@@ -112,3 +112,22 @@ test('right-click erases in 3D and left paints', async () => {
   assert.equal(strokeValueForButton(0, { shift: true }), 0);      // shift-erase
   assert.equal(strokeValueForButton(2, { mode: 'paint' }), 0);    // right wins over paint
 });
+
+test('painting turns the mask on, clearing does not turn it off', async () => {
+  const { paintCellWrites } = await import('./selection.js');
+  assert.deepEqual(paintCellWrites(false, 100), { maskOn: true, shade: 100 });
+  assert.deepEqual(paintCellWrites(true, 100), { maskOn: true, shade: 100 });
+  // Erasing the pixel keeps the mask: the silhouette is a separate decision.
+  assert.deepEqual(paintCellWrites(true, 0), { maskOn: true, shade: 0 });
+  assert.deepEqual(paintCellWrites(false, 0), { maskOn: false, shade: 0 });
+});
+
+test('paint shades are brightness percentages, never zero', async () => {
+  const { PAINT_SHADES, clampPaintShade } = await import('./selection.js');
+  assert.ok(PAINT_SHADES.length >= 4);
+  assert.ok(PAINT_SHADES.every((v) => v > 0 && v <= 255));
+  assert.equal(clampPaintShade(100), 100);
+  assert.equal(clampPaintShade(0), 0);      // the "empty" sentinel
+  assert.equal(clampPaintShade(-5), 0);
+  assert.equal(clampPaintShade(999), 255);  // clamped, not thrown
+});

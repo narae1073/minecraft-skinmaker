@@ -92,3 +92,25 @@ export function strokeValueForButton(button, { mode = 'paint', shift = false } =
   if (shift || mode === 'erase') return 0;
   return 1;
 }
+
+// Brightness steps for the direct-pixel painter. These are percentages of the
+// garment colour sampled from the photo, not fixed RGB: that is what makes one
+// drawing work for every photo (the tint follows the photo, the shading does not).
+export const PAINT_SHADES = [45, 70, 88, 100, 115, 135, 160, 190];
+
+// 0 is the "not painted" sentinel in the asset, so a shade of exactly 0 is never
+// offered. Clamp rather than reject: an out-of-range value from an old draft must
+// not crash the editor.
+export function clampPaintShade(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(1, Math.min(255, Math.round(n)));
+}
+
+// Paint mirrors the mask rule the owner asked for:
+//   * painting a cell turns the MASK on there (a pixel can never float outside
+//     the silhouette), and
+//   * clearing the pixel does NOT clear the mask (the mask may be deliberate).
+export function paintCellWrites(maskOn, shade) {
+  return { maskOn: maskOn || shade > 0, shade: clampPaintShade(shade) };
+}

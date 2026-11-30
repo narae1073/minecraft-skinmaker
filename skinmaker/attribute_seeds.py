@@ -156,6 +156,22 @@ def _normalize_key(src, fill_missing: bool = True) -> dict:
                 ]
             elif fill_missing:
                 out[layer][face] = _blank(face)
+    # Hand-painted artwork rides along. It is brightness only (0 = unpainted), and
+    # it is NOT folded into the 0/1 layers: dropping it here would delete the
+    # owner's drawing the moment the draft was saved and reloaded.
+    paint = src.get(AM.PAINT_KEY)
+    if isinstance(paint, dict):
+        kept = {}
+        for face, grid in paint.items():
+            if not isinstance(grid, list):
+                continue
+            kept[face] = [
+                [max(0, min(255, int(row[u]))) if isinstance(row, list) and u < len(row) else 0
+                 for u in range(len(row))] if isinstance(row, list) else []
+                for row in grid
+            ]
+        if kept:
+            out[AM.PAINT_KEY] = kept
     return out
 
 
