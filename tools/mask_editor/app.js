@@ -870,7 +870,7 @@ async function preview() {
   const r = await apiFetch('/api/preview', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ combo: state.combo, model: state.model, key: state.key, value: state.value,
-                           masks: state.masks, mode: state.viewMode, source: state.source,
+                           masks: state.masks, mode: hasTarget() ? state.viewMode : 'final', source: state.source,
                            index: JOB_INDEX }),
   });
   const j = await r.json();
@@ -925,6 +925,7 @@ function renderValueTabs() {
 
 // Reset one mask entry (current key/value) to its photo/seed baseline.
 async function restoreValueSeed() {
+  if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); return; }
   const name = `${state.key}.${state.value}`;
   const r = await apiFetch(`/api/seed?key=${encodeURIComponent(state.key)}&value=${encodeURIComponent(state.value)}`);
   const j = await r.json();
@@ -1123,6 +1124,8 @@ function renderMaskTarget() {
   // No target is a visible state, not a hidden bar: the skin editor opens on it,
   // and painting is refused until a mask is picked.
   bar.classList.toggle('mtNone', !key || !value);
+  // The "pick a mask first" notice is answered once a mask is picked.
+  if (key && value && state.notice === NO_TARGET_NOTICE) state.notice = '';
   const valueEl = $('#maskTargetValue');
   if (!key || !value) {
     if (valueEl) valueEl.textContent = '선택된 마스크 없음 — 속성 패널의 "마스크" 버튼으로 고르세요';
@@ -1659,6 +1662,7 @@ function bindButtons() {
   });
   $('#saveBtn').onclick = () => save().catch(() => {});
   $('#seedBtn').onclick = async () => {
+    if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); return; }
     const r = await apiFetch(`/api/seed?key=${encodeURIComponent(state.key)}&value=${encodeURIComponent(state.value)}`);
     const j = await r.json();
     if (!j.mask) return;
@@ -2504,10 +2508,11 @@ async function boot() {
     state.jobAttrOverrides = j.attribute_overrides || {};
   }
   setModelView(state.model);
-  // Skin editor: nothing selected until the user picks a mask. The developer
-  // editor keeps its first key (its target follows the combo).
-  state.key = JOB ? null : Object.keys(state.maskable)[0];
-  state.value = JOB ? null : state.maskable[state.key][0];
+  // Both editors open with NO mask selected (the developer editor used to start
+  // on hood.up, its first key, so a first stroke silently edited the hood).
+  // Painting is refused until a mask is picked.
+  state.key = null;
+  state.value = null;
   const first = state.boxes.find((b) => b.layer === 'L1' && b.face === 'head.front') || state.boxes[0];
   state.layer = first.layer;
   state.face = first.face;
