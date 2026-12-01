@@ -621,11 +621,19 @@ def render_arms(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
                                       pattern_on_sleeve, face_name, thickness)
 
             if f.h < 12:
-                # top/bottom 면(4×4): 셔츠 있으면 셔츠(무늬 포함), 없으면 피부.
+                # 4x4 top/bottom caps. `top` is the shoulder and takes the shirt;
+                # `bottom` is the PALM and must stay skin whatever the sleeve does
+                # (it used to run the shirt path and paint the garment colour on
+                # the hand). `top_bit` was also indexing the torso grid with an
+                # arm row, which is unrelated to this face.
                 for v in range(f.h):
                     for u in range(f.w):
-                        bit = (v < len(grid) and u < len(grid[v]) and grid[v][u]) if grid else shirt_base is not None
-                        c = sleeve_color(u, v) if (bit and shirt_base is not None and top_bit(u, v)) else shade(colors["skin"], FACE_SHADE[face_name])
+                        skin = shade(colors["skin"], FACE_SHADE[face_name])
+                        if face_name == "bottom" or shirt_base is None:
+                            canvas.put(part, face_name, u, v, skin, 0)
+                            continue
+                        bit = (v < len(grid) and u < len(grid[v]) and grid[v][u]) if grid else True
+                        c = sleeve_color(u, v) if bit else skin
                         canvas.put(part, face_name, u, v, c, 0)
                 continue
             seam_row = shirt_end if shirt_end < f.h - 1 and sleeve not in ("long", "none") else -1

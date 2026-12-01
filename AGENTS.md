@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 886 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 888 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -187,6 +187,12 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   brings its legs (`variants.garment_only` / `visible_parts` / `visible_rows`).
   `stylePick.epoch` keys the thumbnail cache and is bumped on every attribute or
   mask change, so the open menu re-renders without a reload.
+- **The arm's `bottom` cap is the palm and is always skin.** It used to run the
+  shirt path, painting the garment colour on the hand (2026-12-01). The `top` cap
+  (the shoulder) does take the shirt, and `bottom` must never be masked.
+- **Garment thumbnails clear the box caps.** `variants.clear_caps` erases the
+  `top`/`bottom` faces of body/arms/legs for the style thumbnail, so a top reads as
+  an open shell instead of a filled block; the real render keeps them.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).
@@ -275,7 +281,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 886 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 888 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
