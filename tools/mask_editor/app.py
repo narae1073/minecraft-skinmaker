@@ -586,7 +586,7 @@ async def variants(req: Request):
 
     items = V.render_variants(key, one, get_layout(model))
     return JSONResponse({"key": key, "values": [
-        {"value": it["value"], "parts": it["parts"], "skin": V.png_data_url(it["image"])}
+        {"value": it["value"], "parts": it["parts"], "rows": it.get("rows"), "skin": V.png_data_url(it["image"])}
         for it in items]}, headers={"Cache-Control": "no-store"})
 
 

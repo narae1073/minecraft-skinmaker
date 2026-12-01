@@ -277,6 +277,8 @@ export function buildAttributesPanel(opts) {
       status.textContent = `${label} 저장됨${j.revision != null ? ` · revision ${j.revision}` : ''}${warn ? ' ⚠ ' + warn : ''}`;
       status.classList.toggle('warn', Boolean(warn));
       updateDiff();
+      // After the change is stored: the 3D style menu re-renders from it.
+      if (opts.onApplied) opts.onApplied(j, meta);
     } catch (e) {
       status.textContent = '저장 실패: ' + e.message;
     } finally {

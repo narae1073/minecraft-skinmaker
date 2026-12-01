@@ -993,18 +993,16 @@ async function fetchVariants(key) {
   return j.values || [];
 }
 
-async function openStylePicker(key) {
+function openStylePicker(key) {
   if (stylePick.open === key) { closeStylePicker(); return; }
   closeStylePicker();
   stylePick.open = key;
-  const seq = ++stylePick.seq;
   for (const b of document.querySelectorAll('#styleCats button')) b.classList.toggle('active', b.dataset.key === key);
   const picker = $('#stylePicker');
   if (!picker) return;
   picker.hidden = false;
   document.querySelector('.editor')?.classList.add('pickerOpen');
   const values = (state.enums && state.enums[key]) || [];
-  const items = {};
   for (const value of values) {
     const item = document.createElement('button');
     item.type = 'button';
@@ -1017,58 +1015,89 @@ async function openStylePicker(key) {
     const label = document.createElement('span');
     label.textContent = attrText(key, value);
     item.append(wait, label);
-    item.onclick = () => {
-      if (applyAttr(key, value)) { stylePick.epoch++; markStyleCurrent(); }
-    };
+    item.onclick = () => { applyAttr(key, value); markStyleCurrent(); };
     picker.append(item);
-    items[value] = item;
   }
   markStyleCurrent();
-  const cacheKey = `${key}|${state.model}|${stylePick.epoch}`;
-  let thumbs = stylePick.cache[cacheKey];
-  if (!thumbs) {
-    let variants;
-    try {
-      variants = await fetchVariants(key);
-    } catch (e) {
-      if (seq !== stylePick.seq) return;
-      const msg = document.createElement('div');
-      msg.className = 'pickerMsg';
-      msg.textContent = '미리보기 실패: ' + e.message;
-      picker.prepend(msg);
-      return;
-    }
-    thumbs = {};
-    for (const v of variants) {
-      if (seq !== stylePick.seq) return;
-      try {
-        thumbs[v.value] = await renderThumb(v.skin, v.parts, { model: state.model });
-      } catch (e) {
-        console.error(e);
-        continue;
-      }
-      showThumb(items[v.value], thumbs[v.value]);
-    }
-    stylePick.cache = { [cacheKey]: thumbs, ...pruneCache(stylePick.cache) };
-    return;
-  }
-  for (const [value, url] of Object.entries(thumbs)) showThumb(items[value], url);
+  loadStyleThumbs(key);
 }
 
-// Keep the cache small: only the current epoch is worth anything.
-function pruneCache(cache) {
-  const out = {};
-  for (const [k, v] of Object.entries(cache)) if (k.endsWith(`|${stylePick.epoch}`)) out[k] = v;
-  return out;
+// (Re)render the open category's thumbnails from the CURRENT skin. Existing
+// images stay up until their replacements are ready, so a refresh after an
+// attribute change does not flash the list empty.
+async function loadStyleThumbs(key) {
+  const seq = ++stylePick.seq;
+  const picker = $('#stylePicker');
+  if (!picker) return;
+  const cacheKey = `${key}|${state.model}|${stylePick.epoch}`;
+  const cached = stylePick.cache[cacheKey];
+  const items = {};
+  for (const item of picker.querySelectorAll('.styleItem')) items[item.dataset.value] = item;
+  picker.querySelector('.pickerMsg')?.remove();
+  if (cached) {
+    for (const [value, url] of Object.entries(cached)) showThumb(items[value], url);
+    return;
+  }
+  let variants;
+  try {
+    variants = await fetchVariants(key);
+  } catch (e) {
+    if (seq !== stylePick.seq) return;
+    const msg = document.createElement('div');
+    msg.className = 'pickerMsg';
+    msg.textContent = '미리보기 실패: ' + e.message;
+    picker.prepend(msg);
+    return;
+  }
+  const thumbs = {};
+  for (const v of variants) {
+    if (seq !== stylePick.seq) return;   // a newer refresh (or close) took over
+    try {
+      thumbs[v.value] = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
+    } catch (e) {
+      console.error(e);
+      continue;
+    }
+    if (seq !== stylePick.seq) return;
+    showThumb(items[v.value], thumbs[v.value]);
+  }
+  stylePick.cache = { [cacheKey]: thumbs };
+}
+
+// Refresh the open category after an attribute change. Debounced: one panel
+// change can fire several updates (a value, then its reset), and each refresh is
+// a server render of every value in the category.
+let styleRefreshTimer = null;
+function refreshStylePicker() {
+  stylePick.epoch++;
+  markStyleCurrent();
+  clearTimeout(styleRefreshTimer);
+  styleRefreshTimer = setTimeout(() => {
+    styleRefreshTimer = null;
+    if (stylePick.open) loadStyleThumbs(stylePick.open);
+  }, 250);
+}
+
+// Any attribute change (a closure, sleeves, a hat ...) changes what the open
+// style category looks like, so its thumbnails are re-rendered at once. Picking
+// a value of the open category itself only moves the highlight: each thumbnail
+// already shows its own value.
+function onAttributesApplied(meta = {}) {
+  if (meta.kind === 'attributes' && meta.key && meta.key === stylePick.open) {
+    stylePick.epoch++;
+    markStyleCurrent();
+    return;
+  }
+  refreshStylePicker();
 }
 
 function showThumb(item, url) {
-  if (!item || !url) return;
-  const img = document.createElement('img');
-  img.alt = item.title;
-  img.src = url;
-  const wait = item.querySelector('.thumbWait');
-  if (wait) wait.replaceWith(img);
+  if (!item) return;
+  // `null` = nothing to draw (the "none" garment): an explicit empty box.
+  const next = url ? document.createElement('img') : document.createElement('span');
+  if (url) { next.alt = item.title; next.src = url; } else { next.className = 'thumbWait thumbNone'; next.textContent = '없음'; }
+  const current = item.querySelector('img, .thumbWait');
+  if (current) current.replaceWith(next); else item.prepend(next);
 }
 
 function buildStyleCats() {
@@ -1083,10 +1112,6 @@ function buildStyleCats() {
     b.textContent = cat.label;
     b.onclick = () => openStylePicker(cat.key);
     host.append(b);
-    // A change from the attribute panel moves the highlight and makes every
-    // other category's thumbnails stale (a new hat changes the hair previews).
-    const sel = attrPanel()?.selects?.[cat.key];
-    if (sel) sel.addEventListener('change', () => { stylePick.epoch++; markStyleCurrent(); });
   }
 }
 
@@ -1767,6 +1792,7 @@ function buildJobAttributesPanel() {
       return j;
     },
     busyAfter: () => updateStatus(),
+    onApplied: (_j, meta) => onAttributesApplied(meta),
   });
   return jobAttrPanel.panel;
 }
@@ -1825,6 +1851,7 @@ function addStandalonePanels() {
 
   let standalonePanel = null;
   standalonePanel = buildAttributesPanel({
+    onApplied: (_j, meta) => onAttributesApplied(meta),
     enums: state.enums,
     combo: state.combo,
     maskable: state.maskable,
@@ -1958,6 +1985,7 @@ function switchSkinModel(model) {
     b.classList.toggle('active', b.dataset.model === model);
     b.setAttribute('aria-pressed', b.dataset.model === model ? 'true' : 'false');
   }
+  refreshStylePicker();   // thumbnails are model-specific (arm width)
   renderMaskTarget();
   scheduleDraw();
   schedulePreview(0);

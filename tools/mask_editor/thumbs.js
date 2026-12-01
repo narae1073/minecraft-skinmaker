@@ -3,10 +3,8 @@
 // for bottoms). One WebGL renderer is shared by every thumbnail.
 import * as THREE from 'three';
 import { boxWithUV, PART_UV, PART_UV2, PART_UV_SLIM, PART_UV2_SLIM } from './viewer.js';
-import { thumbMeshes, THUMB_HAND_PX } from './selection.js';
+import { thumbMeshes } from './selection.js';
 
-const PX = 1.5 / 12;            // one skin pixel in model units (arms are 12px = 1.5)
-const ARM_BOTTOM = 2.25 - 0.75; // arm centre y - half height
 // Camera direction: 45 degrees on every axis (front-right-top), as the owner asked.
 const VIEW_DIR = new THREE.Vector3(1, 1, 1).normalize();
 
@@ -31,7 +29,6 @@ function sharedRenderer(size) {
   if (!shared) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.localClippingEnabled = true;
     shared = { renderer, size: 0 };
   }
   if (shared.size !== size) {
@@ -53,10 +50,18 @@ function loadTexture(url) {
   });
 }
 
-// Render one thumbnail. `parts` is the server's list (head, body, arms, legs).
-// Returns a PNG data URL. The orthographic frame is fitted to the visible boxes
-// INCLUDING the L2 shell, so hair that sticks out of the head is never cropped.
-export async function renderThumb(skinUrl, parts, { model = 'classic', size = 160 } = {}) {
+// Mesh -> server body group (for the visible-row framing).
+const GROUP = { head: 'head', body: 'body', r_arm: 'arms', l_arm: 'arms', r_leg: 'legs', l_leg: 'legs' };
+const PART_ROWS = { head: 8, body: 12, arms: 12, legs: 12 };
+
+// Render one thumbnail. `parts` is the server's list (head, body, arms, legs);
+// an empty list (the "none" garment) returns null. Returns a PNG data URL.
+// The orthographic frame is fitted to the visible boxes INCLUDING the L2 shell,
+// so hair sticking out of the head is never cropped; `rows` ({group: [first,
+// last]}) narrows a garment's frame to the rows it actually covers.
+export async function renderThumb(skinUrl, parts, { model = 'classic', size = 160, rows = null } = {}) {
+  const { meshes: wanted } = thumbMeshes(parts);
+  if (!wanted.length) return null;
   const renderer = sharedRenderer(size);
   const texture = await loadTexture(skinUrl);
   const scene = new THREE.Scene();
@@ -67,26 +72,29 @@ export async function renderThumb(skinUrl, parts, { model = 'classic', size = 16
   const slim = model === 'slim';
   const uv1 = slim ? PART_UV_SLIM : PART_UV;
   const uv2 = slim ? PART_UV2_SLIM : PART_UV2;
-  const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, alphaTest: 0.5 });
-  // Tops show the arms without the hands: cut the bottom of every arm box.
-  const cutY = ARM_BOTTOM + THUMB_HAND_PX * PX;
-  const armMaterial = material.clone();
-  armMaterial.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -cutY)];
-  const { meshes: wanted, cutHands } = thumbMeshes(parts);
+  // Double-sided: a garment-only texture leaves holes (no skin), and through a
+  // hole the inside of the far faces must read as the garment, not vanish.
+  const material = new THREE.MeshStandardMaterial({
+    map: texture, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide,
+  });
   const table = specs(model);
   const box = new THREE.Box3();
-  const disposables = [texture, material, armMaterial];
+  const disposables = [texture, material];
   for (const part of wanted) {
     for (const [uvPart, layer, w, h, d, x, y, z] of table[part]) {
       const geo = boxWithUV(w, h, d, (layer === 1 ? uv1 : uv2)[uvPart]);
       disposables.push(geo);
-      const isArm = part === 'r_arm' || part === 'l_arm';
-      const mesh = new THREE.Mesh(geo, isArm && cutHands ? armMaterial : material);
+      const mesh = new THREE.Mesh(geo, material);
       mesh.position.set(x, y, z);
       scene.add(mesh);
       const b = new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2),
                                new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2));
-      if (isArm && cutHands) b.min.y = Math.max(b.min.y, cutY);
+      const range = rows && rows[GROUP[part]];
+      if (range) {
+        const per = h / PART_ROWS[GROUP[part]];
+        b.max.y = y + h / 2 - range[0] * per;
+        b.min.y = y + h / 2 - (range[1] + 1) * per;
+      }
       box.union(b);
     }
   }

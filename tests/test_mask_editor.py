@@ -890,18 +890,40 @@ def test_stub_draft_entry_falls_back_to_the_approved_asset(tmp_path, monkeypatch
 
 def test_variants_render_every_value_of_a_category_with_its_parts():
     """3D style-switch thumbnails: one render per value, parts per category."""
+    import base64
+    import io
+    from PIL import Image
+
     c = TestClient(mod.app)
     d = c.get("/api/defaults").json()
-    for key, parts in (("hair_style", ["head"]), ("headwear", ["head"]),
-                       ("bottom_garment", ["legs"])):
+
+    def get(key):
         r = c.post("/api/variants", json={"key": key, "combo": d["combo"], "masks": d["masks"]})
         assert r.status_code == 200, r.text
         values = r.json()["values"]
         assert [v["value"] for v in values] == list(d["enums"][key])
-        assert all(v["parts"] == parts and v["skin"].startswith("data:image/png;base64,") for v in values)
-    tops = {v["value"]: v["parts"] for v in c.post(
-        "/api/variants", json={"key": "top_garment", "combo": d["combo"], "masks": d["masks"]}).json()["values"]}
-    # A dress reaches the legs (measured against a tee), a tee does not; tops never show the head.
-    assert "legs" in tops["dress"] and tops["tee"] == ["body", "arms"]
-    assert all("head" not in p for p in tops.values())
+        return {v["value"]: v for v in values}
+
+    def image(v):
+        return Image.open(io.BytesIO(base64.b64decode(v["skin"].split(",", 1)[1]))).convert("RGBA")
+
+    # Hair, hats and the hood show the head only.
+    for key in ("hair_style", "headwear", "hood"):
+        assert all(v["parts"] == ["head"] for v in get(key).values()), key
+    # Garments are shown as their own pixels only: "none" is empty, a tee keeps
+    # no head pixel and no skin, a dress brings its legs, shorts are legs only.
+    tops = get("top_garment")
+    assert tops["none"]["parts"] == [] and image(tops["none"]).getbbox() is None
+    assert tops["tee"]["parts"] == ["body", "arms"]
+    assert "legs" in tops["dress"]["parts"]
+    from skinmaker.format import get_layout
+    lay = get_layout("classic")
+    head = lay.face("head", "front", 0)
+    tee = image(tops["tee"])
+    assert tee.crop((head.x, head.y, head.x + head.w, head.y + head.h)).getbbox() is None
+    bottoms = get("bottom_garment")
+    assert bottoms["none"]["parts"] == [] and bottoms["shorts"]["parts"] == ["legs"]
+    # Shorts cover only the top rows of the legs: the frame follows those rows.
+    lo, hi = bottoms["shorts"]["rows"]["legs"]
+    assert lo == 0 and hi < 11
     assert c.post("/api/variants", json={"key": "beard"}).status_code == 400

@@ -191,11 +191,9 @@ export const STYLE_CATEGORIES = [
   { key: 'bottom_garment', label: '하의' },
 ];
 
-// How many pixels at the bottom of an arm are the hand (cut off for tops).
-export const THUMB_HAND_PX = 3;
-
-// Server part list -> meshes to draw. "arms" means arms WITHOUT hands; the head
-// is never drawn for tops/bottoms, the body never for hair/hats.
+// Server part list -> meshes to draw. Garment thumbnails arrive with every
+// non-garment pixel already transparent (skin, hands, shoes), so no part is cut:
+// the arms are whole boxes and only the sleeves are visible on them.
 export function thumbMeshes(parts) {
   const set = new Set(parts || []);
   const meshes = [];
@@ -203,5 +201,5 @@ export function thumbMeshes(parts) {
   if (set.has('body')) meshes.push('body');
   if (set.has('arms')) meshes.push('r_arm', 'l_arm');
   if (set.has('legs')) meshes.push('r_leg', 'l_leg');
-  return { meshes, cutHands: set.has('arms') };
+  return { meshes };
 }

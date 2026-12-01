@@ -617,7 +617,7 @@ async def job_variants(token: str, request: Request):
         fail(404, "not_found", "그 후보가 없어요.")
     model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
     items = await asyncio.to_thread(JOBS.variant_images, record, index, key, masks, model)
-    return {"key": key, "values": [{"value": it["value"], "parts": it["parts"],
+    return {"key": key, "values": [{"value": it["value"], "parts": it["parts"], "rows": it.get("rows"),
                                     "skin": V.png_data_url(it["image"])} for it in items]}
 
 
