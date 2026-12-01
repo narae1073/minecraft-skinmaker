@@ -180,3 +180,28 @@ export const PAINT_RENDERED_KEYS = ['headwear'];
 export function paintIsRendered(key) {
   return PAINT_RENDERED_KEYS.includes(key);
 }
+
+// ---- 3D style-switch thumbnails --------------------------------------------
+// Categories under the layer button, in display order. `key` is the attribute.
+export const STYLE_CATEGORIES = [
+  { key: 'hair_style', label: '헤어' },
+  { key: 'headwear', label: '모자' },
+  { key: 'hood', label: '후드' },
+  { key: 'top_garment', label: '상의' },
+  { key: 'bottom_garment', label: '하의' },
+];
+
+// How many pixels at the bottom of an arm are the hand (cut off for tops).
+export const THUMB_HAND_PX = 3;
+
+// Server part list -> meshes to draw. "arms" means arms WITHOUT hands; the head
+// is never drawn for tops/bottoms, the body never for hair/hats.
+export function thumbMeshes(parts) {
+  const set = new Set(parts || []);
+  const meshes = [];
+  if (set.has('head')) meshes.push('head');
+  if (set.has('body')) meshes.push('body');
+  if (set.has('arms')) meshes.push('r_arm', 'l_arm');
+  if (set.has('legs')) meshes.push('r_leg', 'l_leg');
+  return { meshes, cutHands: set.has('arms') };
+}

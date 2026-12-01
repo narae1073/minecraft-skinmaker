@@ -886,3 +886,22 @@ def test_stub_draft_entry_falls_back_to_the_approved_asset(tmp_path, monkeypatch
     cells = sum(sum(1 for bit in row if bit)
                 for g in (got.get("L1") or {}).values() for row in g)
     assert cells == real, f"stub draft shadowed the approved hood ({cells} != {real})"
+
+
+def test_variants_render_every_value_of_a_category_with_its_parts():
+    """3D style-switch thumbnails: one render per value, parts per category."""
+    c = TestClient(mod.app)
+    d = c.get("/api/defaults").json()
+    for key, parts in (("hair_style", ["head"]), ("headwear", ["head"]),
+                       ("bottom_garment", ["legs"])):
+        r = c.post("/api/variants", json={"key": key, "combo": d["combo"], "masks": d["masks"]})
+        assert r.status_code == 200, r.text
+        values = r.json()["values"]
+        assert [v["value"] for v in values] == list(d["enums"][key])
+        assert all(v["parts"] == parts and v["skin"].startswith("data:image/png;base64,") for v in values)
+    tops = {v["value"]: v["parts"] for v in c.post(
+        "/api/variants", json={"key": "top_garment", "combo": d["combo"], "masks": d["masks"]}).json()["values"]}
+    # A dress reaches the legs (measured against a tee), a tee does not; tops never show the head.
+    assert "legs" in tops["dress"] and tops["tee"] == ["body", "arms"]
+    assert all("head" not in p for p in tops.values())
+    assert c.post("/api/variants", json={"key": "beard"}).status_code == 400

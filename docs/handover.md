@@ -86,6 +86,24 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
 - The job editor's hat starts from the published `headwear.*` mask, not the old
   L1-only drafts.
 
+## Editor: 3D style switch and the edit target (2026-12-01)
+
+- Under the 3D layer button: 헤어 · 모자 · 후드 · 상의 · 하의. Each opens a column
+  of 45-degree thumbnails of THIS skin with that value (`/api/variants`, job:
+  `/api/v1/jobs/{id}/variants`, one rate-limit token, nothing saved). Parts come
+  from `skinmaker/variants.py`: hair/hat = head (framed with the L2 shell),
+  top = torso + arms minus `THUMB_HAND_PX` (+ legs when the render changes the
+  legs vs a tee, i.e. dress), bottom = legs. A pick goes through the attribute
+  panel's own select, so it saves exactly like the panel.
+- The skin editor (`/edit/{id}`) opens with **no mask selected**; painting is
+  refused until one is picked. The 3D layer defaults to **L2**.
+- The edit-target bar is loud (gold; red stripes when nothing is selected) and is
+  mirrored as a badge inside the 3D viewer, because on mobile the atlas is on
+  another tab.
+- `/edit/lib/*.js` is served `no-cache`: the modules import names from each other,
+  and the old `max-age=3600` could pair a new `app.js` with a stale
+  `selection.js` for an hour after a deploy (blank editor).
+
 ## Editor: classic / slim switch
 
 Both editors can switch body type (`classic` 4px arm / `slim` 3px arm). The job

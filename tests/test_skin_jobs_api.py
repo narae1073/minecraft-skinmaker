@@ -539,6 +539,10 @@ def test_editor_lib_serves_every_imported_module(_isolated):
     assert not missing, f"/edit/lib 404 for imported modules: {missing}"
     # And the page-timeline sanity: the entry module itself loads.
     assert owner.get("/edit/lib/app.js").status_code == 200
+    # The modules import names from each other, so none may be cached for an
+    # hour: a fresh app.js with a stale selection.js blanks the editor.
+    for name in seen | {"app.js"}:
+        assert owner.get(f"/edit/lib/{name}").headers.get("cache-control") == "no-cache", name
 
 
 def test_editor_payload_offers_both_models_and_the_generated_one(_isolated):
@@ -599,3 +603,23 @@ def test_preview_rejects_an_unknown_model(_isolated):
     token = _generate(owner).json()["data"]["job"]["id"]
     r = owner.post(f"/api/v1/jobs/{token}/preview", json={"index": 1, "model": "huge"})
     assert r.status_code == 400
+
+
+def test_job_variants_render_each_value_without_saving(_isolated):
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    before = owner.get(f"/api/v1/jobs/{token}/editor").json()
+    r = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "headwear", "index": 1})
+    assert r.status_code == 200, r.text
+    values = r.json()["values"]
+    assert [v["value"] for v in values] == ["none", "beanie", "cap"]
+    assert all(v["parts"] == ["head"] for v in values)
+    # Previews of a hat differ from the bare head, and nothing was stored.
+    by = {v["value"]: v["skin"] for v in values}
+    assert by["cap"] != by["none"] and by["beanie"] != by["none"]
+    after = owner.get(f"/api/v1/jobs/{token}/editor").json()
+    assert after["combo"] == before["combo"] and after.get("revision") == before.get("revision")
+    assert "headwear.cap" not in owner.get(f"/api/v1/jobs/{token}/overlay").json()["masks"]
+    assert owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "beard"}).status_code == 400
+    assert TestClient(A.app).post(f"/api/v1/jobs/{token}/variants",
+                                  json={"key": "headwear"}).status_code == 403

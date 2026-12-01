@@ -1,9 +1,10 @@
 import { initViewer } from './viewer.js';
+import { renderThumb } from './thumbs.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
          paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton,
-         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered } from './selection.js';
+         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
@@ -69,7 +70,7 @@ const state = {
   mode: 'paint', viewMode: 'final', source: 'draft', mirror: false,
   // Which layer the 3D view paints and shows. Kept apart from state.layer (the
   // 2D atlas selection) so switching one does not silently move the other.
-  layer3d: 'L1',
+  layer3d: 'L2',
   // Direct-pixel mode: brush writes brightness into entry.paint instead of the
   // 0/1 mask, so the drawing becomes that mask's artwork.
   pixelMode: false,
@@ -100,6 +101,10 @@ const COMBO_PRESETS = [
 ];
 
 const maskName = () => `${state.key}.${state.value}`;
+// The skin editor opens with NO mask selected (it used to start on hood.up, so a
+// first stroke silently edited the hood). Every paint path checks this first.
+const hasTarget = () => !!(state.key && state.value);
+const NO_TARGET_NOTICE = '편집할 마스크를 먼저 고르세요 — 속성 패널의 "마스크" 버튼';
 
 // A hair_style entry nests one grid set per length (``entry.lengths[name]``).
 // Everything that touches grids goes through this scope, so painting edits the
@@ -410,7 +415,7 @@ function updateStatus() {
     where += ` · atlas (${state.hover.u}, ${state.hover.v})`;
   }
   const notice = state.notice ? ` · ${state.notice}` : '';
-  cell.textContent = `${maskName()} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px (우클릭·Shift = 지우개) · model=${state.model}${notice}`;
+  cell.textContent = `${hasTarget() ? maskName() : '마스크 선택 없음'} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px (우클릭·Shift = 지우개) · model=${state.model}${notice}`;
   syncNapeHint();
 }
 
@@ -698,6 +703,7 @@ function setLocal(box, u, v, value) {
 function paintTexel(U, V, value) {
   const box = boxAt(state.boxes, U, V);
   if (!box) return false;
+  if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); renderMaskTarget(); return false; }
   state.layer = box.layer;
   state.face = box.face;
   // Sync first: the warning depends on which face is selected, and the user may
@@ -733,6 +739,7 @@ function noteNapePaint() {
 function paintFaceCell(face, layer, u, v, value) {
   const box = state.boxes.find((b) => b.face === face && b.layer === layer);
   if (!box) return false;
+  if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); renderMaskTarget(); return false; }
   state.layer = layer;
   state.face = face;
   syncNapeHint();
@@ -898,7 +905,7 @@ function renderKeyTabs() {
 
 function renderValueTabs() {
   const vt = $('#valueTabs'); vt.innerHTML = '';
-  for (const value of state.maskable[state.key]) {
+  for (const value of (state.maskable[state.key] || [])) {
     const b = document.createElement('button');
     b.textContent = value; b.dataset.value = value;
     b.onclick = () => setValue(value);
@@ -929,26 +936,223 @@ async function restoreValueSeed() {
   $('#status').textContent = `${name} 사진 추정값으로 복원 — Undo로 취소 가능`;
 }
 
+// ---- 3D style switch ---------------------------------------------------------
+// Category buttons under the layer button; each opens a column of thumbnails of
+// THIS skin with that value applied, rendered by the server and drawn in 3D at a
+// 45-degree view. Picking one goes through the attribute panel's own select, so
+// it saves (job) or updates the combo (developer) exactly like the panel does.
+const stylePick = { open: null, seq: 0, epoch: 0, cache: {} };
+
+function attrPanel() {
+  return JOB ? jobAttrPanel : (window.maskEditor && window.maskEditor.standalonePanel);
+}
+
+function currentAttr(key) {
+  const sel = attrPanel()?.selects?.[key];
+  return sel ? sel.value : (state.combo ? state.combo[key] : null);
+}
+
+function applyAttr(key, value) {
+  const sel = attrPanel()?.selects?.[key];
+  if (!sel) return false;
+  if (sel.value !== value) {
+    sel.value = value;
+    sel.dispatchEvent(new Event('change'));
+  }
+  return true;
+}
+
+function markStyleCurrent() {
+  const picker = $('#stylePicker');
+  if (!picker || !stylePick.open) return;
+  const cur = currentAttr(stylePick.open);
+  for (const item of picker.querySelectorAll('.styleItem')) {
+    item.classList.toggle('current', item.dataset.value === cur);
+  }
+}
+
+function closeStylePicker() {
+  stylePick.open = null;
+  stylePick.seq++;
+  const picker = $('#stylePicker');
+  if (picker) { picker.hidden = true; picker.innerHTML = ''; }
+  document.querySelector('.editor')?.classList.remove('pickerOpen');
+  for (const b of document.querySelectorAll('#styleCats button')) b.classList.remove('active');
+}
+
+async function fetchVariants(key) {
+  const body = JOB
+    ? { key, index: JOB_INDEX, model: state.model, masks: state.masks }
+    : { key, combo: state.combo, model: state.model, masks: state.masks, source: state.source };
+  const r = await apiFetch(JOB ? `${JOB_API}/variants` : '/api/variants', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail?.message || j.error || String(r.status));
+  return j.values || [];
+}
+
+async function openStylePicker(key) {
+  if (stylePick.open === key) { closeStylePicker(); return; }
+  closeStylePicker();
+  stylePick.open = key;
+  const seq = ++stylePick.seq;
+  for (const b of document.querySelectorAll('#styleCats button')) b.classList.toggle('active', b.dataset.key === key);
+  const picker = $('#stylePicker');
+  if (!picker) return;
+  picker.hidden = false;
+  document.querySelector('.editor')?.classList.add('pickerOpen');
+  const values = (state.enums && state.enums[key]) || [];
+  const items = {};
+  for (const value of values) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'styleItem';
+    item.dataset.value = value;
+    item.title = `${JOB_ATTR_LABELS[key] || key}: ${attrText(key, value)}`;
+    const wait = document.createElement('span');
+    wait.className = 'thumbWait';
+    wait.textContent = '…';
+    const label = document.createElement('span');
+    label.textContent = attrText(key, value);
+    item.append(wait, label);
+    item.onclick = () => {
+      if (applyAttr(key, value)) { stylePick.epoch++; markStyleCurrent(); }
+    };
+    picker.append(item);
+    items[value] = item;
+  }
+  markStyleCurrent();
+  const cacheKey = `${key}|${state.model}|${stylePick.epoch}`;
+  let thumbs = stylePick.cache[cacheKey];
+  if (!thumbs) {
+    let variants;
+    try {
+      variants = await fetchVariants(key);
+    } catch (e) {
+      if (seq !== stylePick.seq) return;
+      const msg = document.createElement('div');
+      msg.className = 'pickerMsg';
+      msg.textContent = '미리보기 실패: ' + e.message;
+      picker.prepend(msg);
+      return;
+    }
+    thumbs = {};
+    for (const v of variants) {
+      if (seq !== stylePick.seq) return;
+      try {
+        thumbs[v.value] = await renderThumb(v.skin, v.parts, { model: state.model });
+      } catch (e) {
+        console.error(e);
+        continue;
+      }
+      showThumb(items[v.value], thumbs[v.value]);
+    }
+    stylePick.cache = { [cacheKey]: thumbs, ...pruneCache(stylePick.cache) };
+    return;
+  }
+  for (const [value, url] of Object.entries(thumbs)) showThumb(items[value], url);
+}
+
+// Keep the cache small: only the current epoch is worth anything.
+function pruneCache(cache) {
+  const out = {};
+  for (const [k, v] of Object.entries(cache)) if (k.endsWith(`|${stylePick.epoch}`)) out[k] = v;
+  return out;
+}
+
+function showThumb(item, url) {
+  if (!item || !url) return;
+  const img = document.createElement('img');
+  img.alt = item.title;
+  img.src = url;
+  const wait = item.querySelector('.thumbWait');
+  if (wait) wait.replaceWith(img);
+}
+
+function buildStyleCats() {
+  const host = $('#styleCats');
+  if (!host) return;
+  host.innerHTML = '';
+  for (const cat of STYLE_CATEGORIES) {
+    if (!state.enums || !state.enums[cat.key]) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = cat.key;
+    b.textContent = cat.label;
+    b.onclick = () => openStylePicker(cat.key);
+    host.append(b);
+    // A change from the attribute panel moves the highlight and makes every
+    // other category's thumbnails stale (a new hat changes the hair previews).
+    const sel = attrPanel()?.selects?.[cat.key];
+    if (sel) sel.addEventListener('change', () => { stylePick.epoch++; markStyleCurrent(); });
+  }
+}
+
+// Same target, inside the 3D viewer: on mobile the atlas (and its bar) is on
+// another tab, so the viewer has to say what a 3D stroke will edit.
+function renderViewerTarget() {
+  const el = $('#viewerTarget');
+  if (!el) return;
+  if (!hasTarget()) {
+    el.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = '마스크 선택 없음';
+    el.append(span);
+    el.classList.add('none');
+    return;
+  }
+  el.classList.remove('none');
+  el.textContent = '';
+  const label = document.createElement('span');
+  label.textContent = `수정 중 · ${JOB_ATTR_LABELS[state.key] || state.key} › ${attrText(state.key, state.value)}`
+    + (state.hairLength ? ` · ${attrText('hair_length', state.hairLength)}` : '');
+  const chip = document.createElement('b');
+  chip.textContent = state.layer3d;
+  chip.dataset.layer = state.layer3d;
+  el.append(label, chip);
+}
+
 function renderMaskTarget() {
+  renderViewerTarget();
   const bar = $('#maskTargetBar');
   if (!bar) return;
   const key = state.key;
   const value = state.value;
-  if (!key || !value) { bar.hidden = true; return; }
   bar.hidden = false;
+  // No target is a visible state, not a hidden bar: the skin editor opens on it,
+  // and painting is refused until a mask is picked.
+  bar.classList.toggle('mtNone', !key || !value);
   const valueEl = $('#maskTargetValue');
+  if (!key || !value) {
+    if (valueEl) valueEl.textContent = '선택된 마스크 없음 — 속성 패널의 "마스크" 버튼으로 고르세요';
+    for (const id of ['#maskTargetLengths', '#hairScopeRow', '#maskTargetLayer']) { const el = $(id); if (el) el.hidden = true; }
+    const meta = $('#maskTargetMeta'); if (meta) meta.textContent = '';
+    return;
+  }
   if (valueEl) {
+    // Korean names first (what the attribute panel shows), raw key.value small,
+    // so the target reads the same in both places.
     valueEl.innerHTML = '';
     const attr = document.createElement('span');
     attr.className = 'mtAttr';
-    attr.textContent = key;
+    attr.textContent = JOB_ATTR_LABELS[key] || key;
     const sep = document.createElement('span');
     sep.className = 'mtSep';
-    sep.textContent = '.';
+    sep.textContent = '›';
     const val = document.createElement('span');
     val.className = 'mtVal';
-    val.textContent = value;
-    valueEl.append(attr, sep, val);
+    val.textContent = attrText(key, value);
+    const raw = document.createElement('code');
+    raw.className = 'mtRaw';
+    raw.textContent = `${key}.${value}`;
+    valueEl.append(attr, sep, val, raw);
+  }
+  const layerEl = $('#maskTargetLayer');
+  if (layerEl) {
+    const box = activeBox();
+    layerEl.hidden = !box;
+    if (box) { layerEl.textContent = box.layer; layerEl.dataset.layer = box.layer; }
   }
   // Hair styles hold a grid set per length; the selector says which one the
   // brush writes to and is the only way to reach a different drape.
@@ -1032,6 +1236,17 @@ function syncTabs() {
   if (restore) {
     restore.title = `지금 선택한 ${state.key}.${state.value} 마스크만 사진 기반 시드로 되돌립니다`;
   }
+}
+
+// Back to "no mask selected" (skin editor's starting state).
+function clearMaskTarget() {
+  state.key = null;
+  state.value = null;
+  state.hairLength = null;
+  renderKeyTabs();
+  syncTabs();
+  scheduleDraw(); overlayPreview();
+  updateStatus();
 }
 
 function setKey(k) {
@@ -1175,6 +1390,7 @@ function applyLayer3d() {
 function toggleLayer3d() {
   state.layer3d = nextLayer3d(state.layer3d);
   applyLayer3d();
+  renderViewerTarget();
 }
 
 // Direct-pixel controls: a brightness palette (the hue is the photo's) and the
@@ -1310,6 +1526,7 @@ function bind3d(v) {
 function actOnActiveBox(fn) {
   const box = activeBox();
   if (!box) return;
+  if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); return; }
   txnBegin();
   fn(box);
   txnCommit();
@@ -1345,6 +1562,7 @@ function scheduleAutosave() {
 
 // Any mask change arms the 4 s autosave and the leave warning.
 function markDirty() {
+  stylePick.epoch++;   // style thumbnails were rendered from the old masks
   state.dirty = true;
   saveBadge();
   scheduleAutosave();
@@ -1662,6 +1880,11 @@ function buildJobMaskTargetPanel() {
   const valueSel = document.createElement('select');
   valueSel.id = 'jobMaskValue';
   valueSel.setAttribute('aria-label', '마스크 값');
+  // "Nothing selected" is a real choice: the editor opens on it.
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = '— 선택 안 함 —';
+  keySel.append(none);
   for (const key of Object.keys(state.maskable || {})) {
     const o = document.createElement('option');
     o.value = key;
@@ -1683,11 +1906,13 @@ function buildJobMaskTargetPanel() {
       o.textContent = attrText(keySel.value, v);
       valueSel.append(o);
     }
-    valueSel.value = values.includes(state.value) ? state.value : values[0];
+    valueSel.value = values.includes(state.value) ? state.value : (values[0] ?? '');
+    valueSel.disabled = values.length === 0;
   };
 
   keySel.onchange = () => {
-    setKey(keySel.value);
+    if (!keySel.value) clearMaskTarget();
+    else setKey(keySel.value);
     fillValues();
     syncMaskTargetUI();
   };
@@ -1698,11 +1923,15 @@ function buildJobMaskTargetPanel() {
 
   syncMaskTargetUI = () => {
     if (!keySel) return;
-    keySel.value = state.key;
+    keySel.value = state.key || '';
     fillValues();
-    valueSel.value = state.value;
+    if (state.value) valueSel.value = state.value;
     const code = document.getElementById('jobMaskName');
-    if (code) code.textContent = `${state.key}.${state.value} (${state.layer || '—'} · ${state.face || '—'})`;
+    if (code) {
+      code.textContent = hasTarget()
+        ? `${state.key}.${state.value} (${state.layer || '—'} · ${state.face || '—'})`
+        : '선택 없음';
+    }
   };
 
   adv.append(summary, row, hint);
@@ -2275,8 +2504,10 @@ async function boot() {
     state.jobAttrOverrides = j.attribute_overrides || {};
   }
   setModelView(state.model);
-  state.key = Object.keys(state.maskable)[0];
-  state.value = state.maskable[state.key][0];
+  // Skin editor: nothing selected until the user picks a mask. The developer
+  // editor keeps its first key (its target follows the combo).
+  state.key = JOB ? null : Object.keys(state.maskable)[0];
+  state.value = JOB ? null : state.maskable[state.key][0];
   const first = state.boxes.find((b) => b.layer === 'L1' && b.face === 'head.front') || state.boxes[0];
   state.layer = first.layer;
   state.face = first.face;
@@ -2294,6 +2525,7 @@ async function boot() {
     viewer.setModel(state.model);
     applyLayer3d();
     bind3d(viewer);
+    buildStyleCats();
   } catch (e) {
     console.error(e);
     $('#status').textContent = '3D 뷰어 초기화 실패(WebGL): ' + e.message + ' — 2D atlas로 편집 가능';

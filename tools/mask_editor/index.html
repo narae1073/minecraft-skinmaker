@@ -90,26 +90,44 @@ main {
   top: 0;
   z-index: 6;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 8px;
-  padding: 6px 10px;
-  background: var(--mc-panel-3, #332c25);
-  border: 2px solid var(--mc-edge);
-  border-left: 4px solid var(--mc-gold);
-  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35);
+  padding: 10px 12px;
+  /* Loud on purpose: editing the wrong mask is the costly mistake here. */
+  background: linear-gradient(90deg, rgba(232, 180, 60, 0.30), rgba(232, 180, 60, 0.10) 70%), var(--mc-panel-3, #332c25);
+  border: 2px solid var(--mc-gold);
+  border-left: 8px solid var(--mc-gold);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), inset 2px 2px 0 rgba(0, 0, 0, 0.35);
 }
 .maskTargetBar .mtLabel {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--mc-ink-faint);
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  color: #1b1712;
+  background: var(--mc-gold);
 }
-.maskTargetBar .mtValue { font-size: 15px; word-break: break-all; }
-.maskTargetBar .mtValue .mtSep { color: var(--mc-ink-faint); margin: 0 2px; }
-.maskTargetBar .mtValue .mtAttr { color: var(--mc-ink); }
+.maskTargetBar .mtValue { font-size: 20px; line-height: 1.2; word-break: break-all; }
+.maskTargetBar .mtValue .mtSep { color: var(--mc-ink-faint); margin: 0 6px; }
+.maskTargetBar .mtValue .mtAttr { color: var(--mc-ink); font-weight: 700; }
 .maskTargetBar .mtValue .mtVal { color: var(--mc-gold); font-weight: 700; }
+.maskTargetBar .mtValue .mtRaw { margin-left: 8px; font-size: 12px; color: var(--mc-ink-dim); }
+.maskTargetBar .mtLayer {
+  font: 700 15px "NeoDunggeunmo", system-ui, sans-serif;
+  padding: 2px 8px;
+  color: #f4f0e8;
+  background: #1d4ed8;
+}
+.maskTargetBar .mtLayer[data-layer="L2"] { background: #c2410c; }
+.maskTargetBar .mtLayer[hidden] { display: none; }
+.maskTargetBar.mtNone {
+  background: repeating-linear-gradient(135deg, rgba(220, 60, 60, 0.22) 0 10px, rgba(220, 60, 60, 0.10) 10px 20px), var(--mc-panel-3, #332c25);
+  border-color: #dc3c3c;
+}
+.maskTargetBar.mtNone .mtLabel { background: #dc3c3c; color: #fff; }
+.maskTargetBar.mtNone .mtValue { font-size: 15px; color: #ffd0d0; }
 .maskTargetBar .mtMeta { margin-left: auto; font-size: 12px; color: var(--mc-ink-dim); white-space: nowrap; }
 .maskTargetBar .mtScope {
   /* Own line: it qualifies the length buttons above it, and sitting inline made
@@ -430,6 +448,86 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   background: rgba(58, 36, 20, 0.92);
   border-color: #c2410c;
 }
+.viewerTarget {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  left: 70px;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  font: 700 13px "NeoDunggeunmo", system-ui, sans-serif;
+  color: #1b1712;
+  text-align: right;
+}
+.viewerTarget span { padding: 4px 8px; background: rgba(232, 180, 60, 0.95); border: 2px solid #1b1712; }
+.viewerTarget b { padding: 4px 8px; color: #f4f0e8; background: #1d4ed8; border: 2px solid #1b1712; }
+.viewerTarget b[data-layer="L2"] { background: #c2410c; }
+.viewerTarget.none span { color: #fff; background: rgba(220, 60, 60, 0.95); }
+.styleCats {
+  position: absolute;
+  top: 50px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.styleCats button {
+  min-width: 52px;
+  padding: 6px 8px;
+  font: 700 13px "NeoDunggeunmo", system-ui, sans-serif;
+  color: #f4f0e8;
+  background: rgba(23, 19, 15, 0.86);
+  border: 2px solid var(--mc-edge, #5a4d3e);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.styleCats button.active { color: #1b1712; background: var(--mc-gold); border-color: #1b1712; }
+.stylePicker {
+  position: absolute;
+  top: 50px;
+  left: 74px;
+  bottom: 10px;
+  z-index: 5;
+  width: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 4px;
+  background: rgba(23, 19, 15, 0.72);
+  border: 2px solid var(--mc-edge, #5a4d3e);
+}
+.stylePicker[hidden] { display: none; }
+/* The usage hint sits at the viewer's bottom and would cover the list. */
+.editor.pickerOpen .viewerHint { display: none; }
+.stylePicker .styleItem {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  font: 12px "NeoDunggeunmo", system-ui, sans-serif;
+  color: #f4f0e8;
+  background: #241e18;
+  border: 2px solid #4a3f33;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.stylePicker .styleItem.current { border-color: var(--mc-gold); box-shadow: 0 0 0 2px rgba(232, 180, 60, 0.45); }
+.stylePicker .styleItem img, .stylePicker .styleItem .thumbWait {
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+  background: #17130f;
+}
+.stylePicker .styleItem .thumbWait { display: grid; place-items: center; color: var(--mc-ink-faint, #8a7d6c); font-size: 11px; }
+.stylePicker .pickerMsg { font-size: 12px; color: #ffd0d0; padding: 4px; }
 #viewer {
   /* the layer button is absolutely positioned inside it */
   position: relative;
@@ -748,6 +846,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
     <div class="maskTargetBar" id="maskTargetBar" hidden>
       <span class="mtLabel">수정 중</span>
       <span class="mtValue" id="maskTargetValue"></span>
+      <span class="mtLayer" id="maskTargetLayer" hidden title="지금 칠하는 레이어"></span>
       <span class="mtLengths" id="maskTargetLengths" hidden></span>
       <label class="mtScope" id="hairScopeRow" hidden
              title="머리 실루엣처럼 모든 길이에 공통인 면은 공유에, 길이마다 다르게 칠하려면 '이 길이만'을 고르세요">
@@ -808,8 +907,11 @@ body:not([data-job]) #valueTabs { display: none !important; }
   </section>
   <section class="panel editor">
     <div id="viewer">
-      <button type="button" id="layer3dBtn" class="layer3dBtn" data-layer="L1"
-              title="3D에서 칠할 레이어 — 눌러서 전환">L1</button>
+      <button type="button" id="layer3dBtn" class="layer3dBtn" data-layer="L2"
+              title="3D에서 칠할 레이어 — 눌러서 전환">L2</button>
+      <div class="viewerTarget" id="viewerTarget" aria-live="polite"></div>
+      <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
+      <div class="stylePicker" id="stylePicker" hidden></div>
     </div>
     <div class="viewerHint">좌클릭 칠하기 · 우클릭 지우기 · 휠 드래그 회전 · 휠 줌</div>
     <div class="napeHint" id="napeHint" hidden>
