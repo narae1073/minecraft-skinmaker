@@ -95,8 +95,9 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
   top = torso + arms minus `THUMB_HAND_PX` (+ legs when the render changes the
   legs vs a tee, i.e. dress), bottom = legs. A pick goes through the attribute
   panel's own select, so it saves exactly like the panel.
-- The skin editor (`/edit/{id}`) opens with **no mask selected**; painting is
-  refused until one is picked. The 3D layer defaults to **L2**.
+- **Both editors** (dev and `/edit/{id}`) open with **no mask selected**; paint,
+  fill, clear and seed-restore are refused until one is picked, and Mask view
+  falls back to Final. The 3D layer defaults to **L2**.
 - The edit-target bar is loud (gold; red stripes when nothing is selected) and is
   mirrored as a badge inside the 3D viewer, because on mobile the atlas is on
   another tab.
