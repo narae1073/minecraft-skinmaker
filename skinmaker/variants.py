@@ -39,8 +39,40 @@ def values_for(key: str) -> tuple[str, ...]:
     return tuple(ENUMS[key])
 
 
-def garment_only(image, bare):
-    """``image`` with every pixel equal to ``bare`` (same skin, no garment) cleared."""
+# Faces that close the box: the shoulders (body/arm `top`) and the waist/hem
+# (`bottom`). They read as a SOLID FILLED body in the 3D thumbnail - the garment
+# looked like it was wrapped around a block - so they are cleared for the
+# thumbnail only. Mirrored per part because each limb has its own cap.
+CAP_FACES = ("top", "bottom")
+
+
+def clear_caps(image, layout, groups) -> None:
+    """Erase the top/bottom caps of the given body groups, in place.
+
+    Args:
+        image: RGBA PIL image to modify.
+        layout: the UV layout of the model the image was rendered with.
+        groups: body group names ("body", "arms", "legs").
+    """
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(image)
+    for group in groups:
+        for part in PART_GROUPS.get(group, ()):
+            for layer in (0, 1):
+                for face in CAP_FACES:
+                    if face not in layout.part(part, layer).faces:
+                        continue
+                    f = layout.face(part, face, layer)
+                    draw.rectangle((f.x, f.y, f.x + f.w - 1, f.y + f.h - 1), fill=(0, 0, 0, 0))
+
+
+def garment_only(image, bare, layout=None, groups=None):
+    """``image`` with every pixel equal to ``bare`` (same skin, no garment) cleared.
+
+    With ``layout`` and ``groups`` the box caps are cleared as well, so the
+    thumbnail shows an open garment instead of a filled torso.
+    """
     from PIL import ImageChops
 
     a = image.convert("RGBA")
@@ -49,6 +81,8 @@ def garment_only(image, bare):
     out = a.copy()
     alpha = ImageChops.multiply(a.getchannel("A"), diff)
     out.putalpha(alpha)
+    if layout is not None and groups:
+        clear_caps(out, layout, groups)
     return out
 
 
@@ -107,7 +141,9 @@ def render_variants(key: str, render_one, layout) -> list[dict]:
     bare = images.get(NONE_VALUE) or render_one(NONE_VALUE)
     out = []
     for v in values:
-        only = garment_only(images[v], bare)
+        # The caps are cleared before measuring, so `parts`/`rows` describe what
+        # the thumbnail actually draws.
+        only = garment_only(images[v], bare, layout, ("body", "arms", "legs"))
         out.append({"value": v, "image": only, "parts": visible_parts(only, layout),
                     "rows": visible_rows(only, layout)})
     return out

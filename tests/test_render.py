@@ -53,11 +53,13 @@ from skinmaker import hairstencil as HS
 
 # rule 스텐실 렌더의 픽셀 베이스라인. 2026-10-27 L2 헤어를 성긴 가닥으로 개정하며
 # 재기록 — 2026-11-01 chin-row flip + reference body drape (이전: reference L1 shape/tones/L2). 이전: 2026-10-21 L2 부피 셸 도입. 이후 rule 경로가 조용히 변하면 잡는다.
+# 2026-12-01: the arm `bottom` cap (the palm) is skin for every sleeve length; it
+# used to take the shirt colour, so every hash moved.
 NOISE_OFF_GOLDEN = {
-    "short": "f9d45ddc0d3b6ab1",
-    "medium": "d4419820289f130a",
-    "long": "3ae4f6c3a81c3e18",
-    "very_long": "279f327fa7961687",
+    "short": "ba8e1ca369574c00",
+    "medium": "e77a9b611945a9f9",
+    "long": "c96658d77d7e16cc",
+    "very_long": "f66c7048ad3de7c8",
 }
 
 
@@ -1379,3 +1381,29 @@ def test_top_garment_l2_is_empty_without_a_mask():
         n = sum(1 for v in range(f.h) for u in range(f.w)
                 if canvas.get(part, "front", u, v, 1)[3] != 0)
         assert n == 0, f"{part} L2 should be empty without a mask, got {n}"
+
+
+def test_the_palm_stays_skin_whatever_the_sleeve_does():
+    """The 4x4 `bottom` cap of an arm is the palm, not the cuff.
+
+    It used to run the shirt path, so the garment colour was painted on the hand
+    (the user's "손바닥에 상의 색" report), for every sleeve length including none.
+    """
+    from skinmaker.canvas import shade
+    from skinmaker.render import FACE_SHADE
+
+    obs = observed()
+    for sleeve in ("none", "short", "long"):
+        canvas = R.render(obs, attrs(top_garment="sweater", sleeve_len=sleeve), (), "classic")
+        f = canvas.layout.face("r_arm", "bottom", 0)
+        want = tuple(shade(R.resolve_colors(obs)["skin"], FACE_SHADE["bottom"]))[:3]
+        for u in range(f.w):
+            for v in range(f.h):
+                got = canvas.get("r_arm", "bottom", u, v)[:3]
+                assert got == want, f"sleeve={sleeve} palm ({u},{v}) is {got}, want {want}"
+        # The shoulder cap still takes the garment, so the fix did not flatten it.
+        t = canvas.layout.face("r_arm", "top", 0)
+        garment = tuple(R.resolve_colors(obs)["top"])[:3]
+        got_top = canvas.get("r_arm", "top", 0, 0)[:3]
+        assert got_top != garment or sleeve == "none"  # top is shaded, not raw
+        assert got_top != want, "the shoulder must not be bare skin"

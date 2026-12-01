@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes (2026-12-01); L2 no longer borrows the L1 grid, so each layer draws only its own cells; regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-12-01); the palm cap is now skin for every sleeve length; regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -18,52 +18,52 @@
  ],
  "renders": {
   "short": {
-   "short": "6bb9ec94afdfbc22c1109795b162b646d5b0a1494377b022c21732d98d2f23c6",
-   "medium": "dfd5b3e4cadb1dad18f3c5df42378e96d9e17e13702177ec647ad14d0f06777e",
-   "long": "90d18b22cc6f8811b89896d8a2138d55260335ed3699ffc0765fa116ebe80c8a",
-   "very_long": "5db2522ebb7cfb1e1c00084759df13be8c5beb7cd5820b6e190120b08e07525c"
+   "short": "b9387dec4b761dd9db695ad94f6392663da8e63024fc453f2d96b9d0ea3c8145",
+   "medium": "51d908ab708eff6762f25f000f53ce6da482f4a46b7b8f144c0ba5ead968dc9c",
+   "long": "fda8e493eaa3eb4835ca91a5729ee3adc811be2f65fb06223f017418e557987b",
+   "very_long": "8126fbabcf0312e8f588ffda3fd709214a5aa0f423cb379551113a46456427ae"
   },
   "pixie": {
-   "short": "fcc31cb8eaa1b64d61c34b8ae733542b8bffe6737aeb7e540f79f02e93cd6f46",
-   "medium": "4718413cd95722c742809694d9e91c1e3d45c1e34fcf23f8797522b30fa7be6b",
-   "long": "d28ada1c7a991393bf1a3423193863056ab1f930dcde089dec9c24dbf482df18",
-   "very_long": "f767b2a71b8ed28f65687de467b4a264e87c566720617379593c14e087251c8a"
+   "short": "72e2b8ffa0eed4ba40023fcec73baf6c59f36569028af4bb81b4a6a367bc4fed",
+   "medium": "b95008f49234f1e73714d3298ec6a99964befb63b91adc614285e7fef21ef20d",
+   "long": "1c27d39db29d75ae6aed0bd7fd0deabe453a27601bc12ec621c286d6e4ae8440",
+   "very_long": "6c6ff154457c928bc02abb4b9f39cb1fdbfd73803084689d6ca9c638bcbba77d"
   },
   "bob": {
-   "short": "5f3bbe75b888aaa9d78f7ce7d4124a75f531900c9b1e5da5f87f26f50158c39e",
-   "medium": "0a292a69fff9a22e8fee8bb6e2127dbd7538f81784fff9e80049b65125a5441a",
-   "long": "439838b5528e2dbf432b2d16f5522341cd96d02731bfdf5dc1d754fed4afe6f0",
-   "very_long": "0e9db4dacbd98ed8e6b207e3a7f7edb4a7543532125d7c2e4d1d28bf6a259a2e"
+   "short": "1ff8bf171b8aeaac927b101a3c935c8a58f3cf2c7d0468a567e371f0689ab69f",
+   "medium": "1ba64c4935c001b765d85cb7447c63935f2d60eb3065a356d536e4c2e02515ac",
+   "long": "d2fcb746e3a30d331e5a05788126be8d56f6438f315185f5f4dbf767879ee461",
+   "very_long": "12a8bbf1defd7a520ca488419eb5105bbfe9f7625ce9b4f68a59f34fa41a3900"
   },
   "long_straight": {
-   "short": "fafbda0cb6b0f7a3c171e0e517eaa5212a6c7158e27f87b2894197303fa2a2b8",
-   "medium": "60591d5b42a1cc60d803498780d4d7fd48a32081dead6e2521f801755be53dd2",
-   "long": "bd43cc44d2d85e6907d9a395300c517c3bb6dd96f518fe65f796813c7be4f302",
-   "very_long": "70030bc7f4b9b62dd986f627ee54bf25c596a6669001859573e38f527541dbb8"
+   "short": "85cc0d983738a1b1b2887916d55709244694c43498bdeca4502ef7702d5cc3e3",
+   "medium": "d1579f794f6ac383a1e39f98ffd2102bf848c0bf1fceca5fc365970661b1acb9",
+   "long": "3d861a295487aa8eea5c4acd34c6b7279b45ef9435810ea5a067a713844e2b61",
+   "very_long": "2e95cb1edef53795fec9d3de53ef1be269dc8b35c6c99c75797847de2a9f6814"
   },
   "long_wavy": {
-   "short": "ae1c74f87767cd95e0ff1466c1213ed4c140103d4efee65ca6b075a4a240bf95",
-   "medium": "8fa7d2fdc53c891b35bda4ae917a1e7852cc4668e6ee4187605947640fb4ef92",
-   "long": "a8e86465da951500f0e51f1abd5740e00c38f93a4a68c74ded942c78301117a1",
-   "very_long": "bad45b1a84b711da6a9ae486103567f91b47a73c01522b09bb00f87970871a3e"
+   "short": "b9e9efc6aee48a553e00631125300992d8255bfdc6e06d3425cb0ed65646ce03",
+   "medium": "d3b96e097f92ffea8cf8fff8e24cd6a707f4908aec14e6d3be47cfe09b49d161",
+   "long": "62b7ffc05d52bd0e773cb0ea128803a77363040e787b529ecab100124e249ce5",
+   "very_long": "fb017b694a6bb4fb9698ef7b2cda265716f84e8cfa10fd87b47e7e7f366dde65"
   },
   "curly": {
-   "short": "91b5f5704f56b74c80dfe684d64fc9d6802f97270d7c23040ae9fec2d1863431",
-   "medium": "6c5d6a2b7464d51b05a0c93aec2fbc9530a83ee688008feb64972c4bd5052eee",
-   "long": "177977a7a891cf35536229be658aac3348884847dfe5f8e0467c58e937e05f13",
-   "very_long": "2ca2f10d572bb1c7df7f58abcb5f9a716230b2aa8c41836546ad39f8dd5c2f81"
+   "short": "c2303e2c195ddb52a7892a5daa273b36ad99ddf326003191c7e7fcb940897727",
+   "medium": "4466ed7147921a341d2b379f08446691b7944e02bee0db7760406ee663491e78",
+   "long": "4497203fbb8bd3363de4cb14424e68cf1353e8394b91739ab74a596bb9aa37aa",
+   "very_long": "99c3342ec50f0ba105437b6257ad731bb901dd90a82beba1813b27412b0a31b0"
   },
   "ponytail": {
-   "short": "a40b0b751a9f909fdb99cca9532c8e335f4cf55299d18fcb9681ff59d31b5bbf",
-   "medium": "9f5c55c85bed1d7efad87d4e4c6ef99a6e7b6e7e6e1023e913a427024bde9656",
-   "long": "b59a6f3e9ff7a3102cff10c726945d047a1f99230bb20f93ad0b21fc31d29d2b",
-   "very_long": "51c5051c816ab6578e0a0c9e1c9a8f72e1ee870acb3abd82ae1a4c3ea8d06519"
+   "short": "4ba116fd9a88e8ae8dcc2e71e9e9b774850139744aa9067e7079f0d98d2e5ec6",
+   "medium": "fd42f1925311eaa4bb742ac4b883ab07437431a126390024114686ca444f0042",
+   "long": "d007185e88d44775c7724f86146b36c92287fd34d16c5c7a1245a6e43437ea7b",
+   "very_long": "887517d348dc161444b403efd9576dca2f39213e7965cc7e50ef778485f6a339"
   },
   "bun": {
-   "short": "0d01bf11330919ee2f7ab06df288b408340b3ddcdbeea16d8a0294715ebda73b",
-   "medium": "eabde97ca030858d6c2962bde029636c171b74307a3a6cfe9958dd1fb41516d7",
-   "long": "ef7d061c79de920588bb1ea34fcf2330b5c4eaf7ff0cfb671f52ec6299e3a642",
-   "very_long": "0c001e26fa09fe5fb8dc41a76a788fb746998ea0c208113be5da68490cfde9b5"
+   "short": "6ff8183ce9651478abd2e040abfcbf651c2de1b96c1238a764d5cf0a4fcc2838",
+   "medium": "51d720dc84c1e1e295d43ef5d4246e96a6f86db321370e8184114302671e087d",
+   "long": "a050091d602e6e5f55f0c4c291b8d2acdc98a597a6e7625b7becfc76d147f7e2",
+   "very_long": "a17ea20b5bcc23a3bdb8b31ae3389ecbdf20a20502adfb693aa350581166ff35"
   }
  }
 }

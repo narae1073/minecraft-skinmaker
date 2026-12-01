@@ -927,3 +927,40 @@ def test_variants_render_every_value_of_a_category_with_its_parts():
     lo, hi = bottoms["shorts"]["rows"]["legs"]
     assert lo == 0 and hi < 11
     assert c.post("/api/variants", json={"key": "beard"}).status_code == 400
+
+
+def test_garment_thumbnails_clear_the_box_caps():
+    """The 3D thumbnail must not look like a garment wrapped around a block.
+
+    The top/bottom caps of the body are the shoulders and the waist; keeping them
+    filled made the torso read as solid ("속이 찬") from the 45-degree camera. They
+    are cleared for the thumbnail only - the real render keeps them.
+    """
+    import base64
+    import io
+
+    from PIL import Image
+
+    from skinmaker.format import get_layout
+
+    c = TestClient(mod.app)
+    d = c.get("/api/defaults").json()
+    r = c.post("/api/variants", json={"key": "top_garment", "combo": d["combo"], "masks": d["masks"]})
+    assert r.status_code == 200, r.text
+    values = {v["value"]: v for v in r.json()["values"]}
+    lay = get_layout("classic")
+
+    def image(v):
+        return Image.open(io.BytesIO(base64.b64decode(v["skin"].split(",", 1)[1]))).convert("RGBA")
+
+    def opaque(im, part, face, layer=0):
+        f = lay.face(part, face, layer)
+        return sum(1 for y in range(f.h) for x in range(f.w) if im.getpixel((f.x + x, f.y + y))[3] > 0)
+
+    tee = image(values["tee"])
+    # The shoulders and the waist are open, so the shirt reads as a shell.
+    assert opaque(tee, "body", "top") == 0, "the shoulder cap must be clear"
+    assert opaque(tee, "body", "bottom") == 0, "the waist cap must be clear"
+    # ...while the garment itself is still there.
+    assert opaque(tee, "body", "front") > 0
+    assert opaque(tee, "r_arm", "front") > 0
