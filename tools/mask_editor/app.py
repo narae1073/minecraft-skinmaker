@@ -553,6 +553,43 @@ def _attrs_for(key: str, value: str) -> A.Attributes:
     return A.validate(base)
 
 
+@app.post("/api/variants")
+async def variants(req: Request):
+    """One render per value of a style category (3D viewer thumbnails).
+
+    Same inputs as /api/preview's combo path; the category's value is swapped in
+    per render. Nothing is written to disk.
+    """
+    from skinmaker import variants as V
+    body = await req.json()
+    key = body.get("key")
+    if key not in V.VARIANT_KEYS:
+        return JSONResponse({"error": "bad key"}, status_code=400)
+    model = str(body.get("model", "classic"))
+    if model not in ("classic", "slim"):
+        return JSONResponse({"error": "bad model"}, status_code=400)
+    source = str(body.get("source", "draft"))
+    if source not in ("draft", "production"):
+        return JSONResponse({"error": "bad source"}, status_code=400)
+    combo = body.get("combo") or {}
+    if not isinstance(combo, dict):
+        return JSONResponse({"error": "bad combo"}, status_code=400)
+    for name, val in combo.items():
+        if name not in COMBO_ENUMS or val not in COMBO_ENUMS[name]:
+            return JSONResponse({"error": f"bad combo {name}={val}"}, status_code=400)
+    masks = None if source == "production" else body.get("masks", {})
+    observed = _observed()
+
+    def one(value):
+        attrs = _combo_attrs({**combo, key: value})
+        return R.render(observed, attrs, (), mask_override=masks, model=model).image
+
+    items = V.render_variants(key, one, get_layout(model))
+    return JSONResponse({"key": key, "values": [
+        {"value": it["value"], "parts": it["parts"], "skin": V.png_data_url(it["image"])}
+        for it in items]}, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/preview")
 async def preview(req: Request):
     body = await req.json()

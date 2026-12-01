@@ -162,3 +162,18 @@ test('pixel paint is only accepted on keys the renderer reads', () => {
   assert.ok(!paintIsRendered('hair_style'));
   assert.ok(!paintIsRendered('top_garment'));
 });
+
+import { thumbMeshes, STYLE_CATEGORIES, LAYER3D_ORDER as _L } from './selection.js';
+
+test('thumbnail parts: hair is head only, tops cut the hands, a dress adds legs', () => {
+  assert.deepEqual(thumbMeshes(['head']), { meshes: ['head'], cutHands: false });
+  assert.deepEqual(thumbMeshes(['body', 'arms']), { meshes: ['body', 'r_arm', 'l_arm'], cutHands: true });
+  assert.deepEqual(thumbMeshes(['body', 'arms', 'legs']).meshes, ['body', 'r_arm', 'l_arm', 'r_leg', 'l_leg']);
+  assert.deepEqual(thumbMeshes(['legs']).meshes, ['r_leg', 'l_leg']);
+  assert.ok(!thumbMeshes(['body', 'arms']).meshes.includes('head'), 'a top never draws the head');
+});
+
+test('style categories cover hair, hat, hood, top and bottom', () => {
+  assert.deepEqual(STYLE_CATEGORIES.map((c) => c.key),
+    ['hair_style', 'headwear', 'hood', 'top_garment', 'bottom_garment']);
+});

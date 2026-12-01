@@ -589,6 +589,38 @@ async def job_preview(token: str, request: Request):
             "warnings": [], "coerced": [], "derived": [], "problems": problems}
 
 
+@app.post("/api/v1/jobs/{token}/variants")
+async def job_variants(token: str, request: Request):
+    """One render per value of a style category, for the 3D viewer's thumbnails.
+
+    Nothing is saved. Counts as ONE render against the rate limit: the values are
+    a fixed, small enum (at most 11), and the client asks once per opened category.
+    """
+    from skinmaker import variants as V
+    _require_json(request)
+    record = _job_for_owner(request, token)
+    if not _render_limiter.allow(client_ip(request)):
+        fail(429, "rate_limited", "잠시 후 다시 시도해주세요.")
+    body = await request.json()
+    if not isinstance(body, dict):
+        fail(400, "bad_request", "잘못된 요청이에요.")
+    key = body.get("key")
+    if key not in V.VARIANT_KEYS:
+        fail(400, "bad_key", "지원하지 않는 범주예요.")
+    masks = body.get("masks")
+    if masks is not None:
+        errors = JOBS.validate_masks(masks, JOBS.EDITOR_BODY_MAX_BYTES)
+        if errors:
+            fail(400, "bad_masks", "; ".join(errors[:5]))
+    index = _candidate_index(body.get("index"))
+    if JOBS.candidate(record, index) is None:
+        fail(404, "not_found", "그 후보가 없어요.")
+    model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
+    items = await asyncio.to_thread(JOBS.variant_images, record, index, key, masks, model)
+    return {"key": key, "values": [{"value": it["value"], "parts": it["parts"],
+                                    "skin": V.png_data_url(it["image"])} for it in items]}
+
+
 @app.post("/api/v1/jobs/{token}/render")
 async def job_render(token: str, request: Request):
     _require_json(request)
@@ -620,7 +652,7 @@ EDITOR_DIR = REPO_ROOT / "tools" / "mask_editor"
 # follow the imports in app.js. It used to be a hand-maintained set, and adding
 # selection.js broke every /edit/{id} page (404 on the import kills the module
 # graph). `test_editor_lib_serves_every_imported_module` now guards it.
-EDITOR_LIB_FILES = {"app.js", "viewer.js", "atlas.js", "selection.js", "panel.js"}
+EDITOR_LIB_FILES = {"app.js", "viewer.js", "atlas.js", "selection.js", "panel.js", "thumbs.js"}
 EDITOR_VENDOR_FILES = {"three.core.js", "three.module.js", "OrbitControls.js"}
 _EDITOR_CSS = """
 body[data-job] #comboTitle, body[data-job] #comboPanel, body[data-job] #srcBtn, body[data-job] .group:has(#photoInput), body[data-job] #maskTargetTitle, body[data-job] #kindTabs, body[data-job] #valueTabs { display: none !important; }
@@ -661,7 +693,13 @@ def job_editor_asset(name: str):
         fail(404, "not_found", "없는 파일이에요.")
     if not path.is_file():
         fail(404, "not_found", "없는 파일이에요.")
-    return FileResponse(path, headers={"Cache-Control": "public, max-age=3600"})
+    # The editor's own modules import names from each other, so they must update
+    # together: with max-age=3600 a browser could pair a fresh app.js with an
+    # hour-old selection.js after a deploy, and one missing export blanks the
+    # whole editor. `no-cache` revalidates (ETag) on every load. three.js never
+    # changes between deploys and keeps its cache.
+    cache = "no-cache" if name in EDITOR_LIB_FILES else "public, max-age=3600"
+    return FileResponse(path, headers={"Cache-Control": cache})
 
 
 def mount_frontend(application: FastAPI, dist: Path = FRONTEND_DIST) -> None:

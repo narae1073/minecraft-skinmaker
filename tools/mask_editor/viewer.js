@@ -9,7 +9,7 @@ const shiftFaces = (faces, dx, dy) => Object.fromEntries(
   Object.entries(faces).map(([k, [x, y, w, h]]) => [k, [x + dx, y + dy, w, h]]),
 );
 
-function boxWithUV(w, h, d, faces) {
+export function boxWithUV(w, h, d, faces) {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv;
   const order = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];

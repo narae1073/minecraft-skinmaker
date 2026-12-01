@@ -8,6 +8,7 @@ secret sent as an HttpOnly cookie; the job keeps only its SHA-256.
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 import datetime
 import hashlib
@@ -511,6 +512,37 @@ def _rects(layout) -> dict:
             part, short = face.split(".", 1)
             rects[layer][face] = list(layout.face(part, short, idx).rect)
     return rects
+
+
+def variant_images(record: dict, index: int, key: str, masks: dict | None = None,
+                   model: str | None = None) -> list[dict]:
+    """Render this candidate once per value of ``key``, nothing saved.
+
+    Feeds the 3D viewer's style-switch thumbnails. Each value goes through
+    ``set_attributes`` on a COPY of the record, so a hat brings its mask exactly
+    as choosing it would. ``masks`` (the editor's unsaved state) is applied the
+    same way ``preview_png`` applies it. Returns ``[{value, image, parts}]``.
+    """
+    from skinmaker import variants as V
+    from skinmaker.format import get_layout
+
+    base_overlay = None if masks is None else diff_against_baseline(masks, record, index)
+
+    def one(value):
+        rec = copy.deepcopy(record)
+        set_attributes(rec, {key: value})
+        overlay = None
+        if base_overlay is not None:
+            overlay = dict(base_overlay)
+            hat = f"headwear.{value}" if key == "headwear" else None
+            if hat and hat not in overlay:
+                entry = effective_overlay(rec, index).get(hat)
+                if entry is not None:
+                    overlay[hat] = entry
+        image, _flat, _problems = render_candidate(rec, index, overlay, include_flat=False, model=model)
+        return image
+
+    return V.render_variants(key, one, get_layout(model or record["model"]))
 
 
 def preview_png(record: dict, index: int, masks: dict | None = None,
