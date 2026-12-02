@@ -36,9 +36,16 @@ async function jobFetch(url, opts = {}) {
 
 async function apiFetch(url, opts = {}) {
   if (JOB) return jobFetch(url, opts);
-  const send = () => fetch(url, { cache: 'no-store', ...opts });
+  // same-origin so the auth cookie set by /api/auth is actually sent.
+  const send = () => fetch(url, { cache: 'no-store', credentials: 'same-origin', ...opts });
   const r = await send();
   if (r.status !== 401) return r;
+  // Normally the page route already set the cookie, so this only fires when the
+  // server runs without a token file or the cookie was rejected.
+  if (typeof state !== 'undefined') {
+    state.notice = '로그인이 필요합니다 — 토큰을 입력하거나 새로고침 해주세요.';
+    updateStatus();
+  }
   const token = window.prompt('편집기 접근 토큰 (서버의 out/mask_editor/access_token 값)');
   if (!token) return r;
   const auth = await fetch('/api/auth', {

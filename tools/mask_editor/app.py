@@ -228,7 +228,7 @@ async def editor_auth(request: Request):
     if not token or not hmac.compare_digest(given.encode(), token.encode()):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     response = JSONResponse({"ok": True})
-    response.set_cookie(TOKEN_COOKIE, token, httponly=True, samesite="strict", max_age=60 * 60 * 24 * 30)
+    response.set_cookie(TOKEN_COOKIE, token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30)
     return response
 
 

@@ -964,3 +964,24 @@ def test_garment_thumbnails_clear_the_box_caps():
     # ...while the garment itself is still there.
     assert opaque(tee, "body", "front") > 0
     assert opaque(tee, "r_arm", "front") > 0
+
+
+def test_editor_fetches_always_send_the_auth_cookie():
+    """A 401 must not happen just because a request forgot the cookie.
+
+    The editor authenticates with a cookie, so every XHR must opt into
+    same-origin credentials. Two places used to rely on the fetch default
+    (which happens to be same-origin) and the three.js TextureLoader used
+    withCredentials = false, so the 3D skin 401'd even after a successful
+    login - the authorisation succeeded and the view stayed empty.
+    """
+    from pathlib import Path
+
+    app_js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    # Both fetch helpers name it explicitly rather than inheriting the default.
+    assert app_js.count("credentials: 'same-origin'") >= 2
+
+    viewer_js = Path("tools/mask_editor/viewer.js").read_text(encoding="utf-8")
+    assert "setWithCredentials" in viewer_js, (
+        "the 3D texture loader must send the auth cookie"
+    )
