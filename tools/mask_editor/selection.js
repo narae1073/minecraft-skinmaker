@@ -236,3 +236,10 @@ export function sameOverlayCell(a, b) {
   if (!a || !b) return false;
   return a.every((c, i) => c === b[i]);
 }
+
+// Whether a stroke may start. The mask editor needs a mask box under the cursor;
+// the pixel editor paints the atlas directly and has no boxes.
+export function strokeAllowed(mode, hasBox) {
+  if (mode === 'pixel') return true;
+  return Boolean(hasBox);
+}
