@@ -948,6 +948,14 @@ function applyPreviewSkin(skinUrl, maskUrl = null) {
   const finalUrl = skinUrl.startsWith('data:') ? skinUrl : skinUrl + '?t=' + stamp;
   // The base skin is always the final render, even in Mask view.
   const img = new Image();
+  // An <img> cannot send the X-Editor-Token header, so it authenticates by cookie
+  // only. When that cookie is missing the request 401s and onload never fires -
+  // which looked exactly like "the skin stopped loading" with no visible error.
+  img.onerror = () => {
+    if (seq !== previewSeq) return;
+    state.notice = '스킨 이미지를 불러오지 못했습니다 — 로그인이 만료됐을 수 있어요. 새로고침 해주세요.';
+    updateStatus();
+  };
   img.onload = () => {
     if (seq !== previewSeq) return;
     state.baseImg = img;
@@ -1560,14 +1568,11 @@ function setEditorMode(mode) {
   document.body.dataset.editorMode = state.editorMode;
   const side = $('#pixelSide');
   if (side) side.hidden = state.editorMode !== 'pixel';
-  const btn = $('#pixelModeBtn');
-  if (btn) {
-    btn.textContent = state.editorMode === 'pixel' ? '마스크 에디터' : '직접 에디터';
-    btn.classList.toggle('active', state.editorMode === 'pixel');
-    btn.title = state.editorMode === 'pixel'
-      ? '마스크 편집기로 돌아갑니다'
-      : '직접 그린 픽셀은 마스크보다 우선합니다';
-  }
+  // Two buttons side by side; the active one is filled (purple / yellow).
+  const maskBtn = $('#maskModeBtn2');
+  if (maskBtn) maskBtn.classList.toggle('active', state.editorMode === 'mask');
+  const pixelBtn = $('#pixelModeBtn');
+  if (pixelBtn) pixelBtn.classList.toggle('active', state.editorMode === 'pixel');
   paintSwatchUi();
   scheduleDraw();
   overlayPreview();
@@ -1576,8 +1581,12 @@ function setEditorMode(mode) {
 
 function bindPixelEditor() {
   document.body.dataset.editorMode = state.editorMode;
+  const initialSide = $('#pixelSide');
+  if (initialSide) initialSide.hidden = state.editorMode !== 'pixel';
+  const maskBtn = $('#maskModeBtn2');
+  if (maskBtn) maskBtn.onclick = () => setEditorMode('mask');
   const modeBtn = $('#pixelModeBtn');
-  if (modeBtn) modeBtn.onclick = () => setEditorMode(state.editorMode === 'pixel' ? 'mask' : 'pixel');
+  if (modeBtn) modeBtn.onclick = () => setEditorMode('pixel');
   const color = $('#pixelColor');
   if (color) {
     color.value = state.pixelColor;

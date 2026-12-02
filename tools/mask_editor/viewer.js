@@ -153,17 +153,25 @@ export function initViewer(container) {
   let loadToken = 0;
   // Instant preview: show a canvas texture (client-side overlay) until the
   // server render for the same edit arrives.
+  // One reusable texture for the instant overlay. Building a fresh CanvasTexture
+  // per call (and flagging material.needsUpdate) forced a shader/texture upload
+  // many times per second while a stroke was live, which stalled the renderer.
+  let canvasTexture = null;
+
   function setSkinCanvas(canvas) {
     loadToken++;
-    const t = new THREE.CanvasTexture(canvas);
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.NearestFilter;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
-    if (texture) texture.dispose();
-    texture = t;
-    material.map = t;
-    material.needsUpdate = true;
+    if (!canvasTexture) {
+      canvasTexture = new THREE.CanvasTexture(canvas);
+      canvasTexture.magFilter = THREE.NearestFilter;
+      canvasTexture.minFilter = THREE.NearestFilter;
+      canvasTexture.colorSpace = THREE.SRGBColorSpace;
+      if (texture) texture.dispose();
+      texture = canvasTexture;
+      material.map = canvasTexture;
+      material.needsUpdate = true;
+    }
+    canvasTexture.image = canvas;
+    canvasTexture.needsUpdate = true;
   }
 
   function setSkin(url) {
