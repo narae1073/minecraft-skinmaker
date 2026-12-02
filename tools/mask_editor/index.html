@@ -215,10 +215,56 @@ body[data-editor-mode="pixel"] .group:has(#photoInput),
 body[data-editor-mode="pixel"] #faceActions,
 body[data-editor-mode="pixel"] #fileSection,
 body[data-editor-mode="pixel"] #comboPanel,
-body[data-editor-mode="pixel"] #maskTargetTitle {
+body[data-editor-mode="pixel"] #maskTargetTitle,
+body[data-editor-mode="pixel"] #kindTabs,
+body[data-editor-mode="pixel"] #valueTabs,
+body[data-editor-mode="pixel"] #comboTitle,
+body[data-editor-mode="pixel"] #comboPanel {
   display: none !important;
 }
+/* The right-hand panel becomes the colour side in pixel mode. */
+body[data-editor-mode="mask"] #pixelSide { display: none !important; }
 body[data-editor-mode="mask"] #pixelTools { display: none !important; }
+/* Mode colours: pixel editor = purple, mask editor = yellow. */
+#pixelModeBtn { border-color: #7c4dff; }
+body[data-editor-mode="pixel"] #pixelModeBtn {
+  background: #7c4dff; border-color: #b39dff; color: #12002e; font-weight: 700;
+}
+body[data-editor-mode="mask"] #pixelModeBtn {
+  background: #f2c94c; border-color: #ffe58a; color: #2b2000; font-weight: 700;
+}
+/* Round colour picker shown instead of the attributes panel in pixel mode. */
+.pixelSide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 8px;
+}
+.pixelSide .swatch {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid var(--mc-edge);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  background: #c0392b;
+}
+.pixelSide .ring {
+  display: grid;
+  grid-template-columns: repeat(6, 26px);
+  gap: 4px;
+}
+.pixelSide .ring button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--mc-edge);
+  padding: 0;
+  cursor: pointer;
+}
+.pixelSide .ring button.active { outline: 2px solid var(--mc-gold); outline-offset: 1px; }
+.pixelSide .sideLabel { font-size: 12px; color: var(--mc-ink-dim); }
 #pixelColor {
   width: 34px;
   height: 24px;
@@ -959,6 +1005,16 @@ body:not([data-job]) #valueTabs { display: none !important; }
     </div>
   </section>
   <aside class="panel controls">
+    <div class="pixelSide" id="pixelSide" hidden>
+      <span class="sideLabel">색</span>
+      <button type="button" id="pixelSwatch" class="swatch" title="클릭해서 색 고르기"></button>
+      <input type="color" id="pixelColorHidden" hidden />
+      <span class="sideLabel">빠른 색</span>
+      <div class="ring" id="pixelRing"></div>
+      <span class="sideLabel">스포이드</span>
+      <button type="button" id="eyedropperSide" title="스킨에서 색을 가져옵니다">스포이드</button>
+      <button type="button" id="pixelClearSide" title="직접 그린 픽셀을 모두 지웁니다">전체 지우기</button>
+    </div>
     <div class="sectionTitle" id="comboTitle">조합 미리보기 (16 keys)</div>
     <div id="comboPanel">
       <div class="row">

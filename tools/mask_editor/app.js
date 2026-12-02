@@ -796,9 +796,34 @@ function noteNapePaint() {
 }
 
 // 3D hits are face-local already.
+// face/u/v -> absolute atlas column/row (the overlay grid is texture space).
+function overlayFromFace(box, u, v) {
+  if (!box) return null;
+  return [box.x + u, box.y + v];
+}
+
 function paintFaceCell(face, layer, u, v, value) {
   const box = state.boxes.find((b) => b.face === face && b.layer === layer);
   if (!box) return false;
+  // Pixel mode in 3D writes the overlay, addressed in texture space.
+  if (state.editorMode === 'pixel') {
+    if (state.eyedropper) {
+      const at = overlayFromFace(box, u, v);
+      if (at && pickOverlayColor(at[0], at[1])) {
+        state.eyedropper = false;
+        const b = $('#eyedropperBtn'); if (b) b.classList.remove('active');
+      }
+      return false;
+    }
+    const at = overlayFromFace(box, u, v);
+    if (!at) return false;
+    const v2 = state.pixelTool === 'erase' ? 0 : value;
+    let changed = false;
+    for (const [cu, cv] of brushCells(u, v, state.brush, box.w, box.h)) {
+      changed = paintOverlay(box.x + cu, box.y + cv, v2) || changed;
+    }
+    return changed;
+  }
   if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); renderMaskTarget(); return false; }
   state.layer = layer;
   state.face = face;
@@ -815,7 +840,9 @@ function paintFaceCell(face, layer, u, v, value) {
 }
 
 function beginStroke(U, V, erase) {
-  if (!boxAt(state.boxes, U, V)) return false;
+  // The pixel editor paints anywhere on the atlas, so the mask-box hit test does
+  // not apply there (it was rejecting every stroke: no box under the cursor).
+  if (!strokeAllowed(state.editorMode, Boolean(boxAt(state.boxes, U, V)))) return false;
   state.stroke = erase ? 0 : 1;
   txnBegin();
   state.painting = true;
@@ -1515,9 +1542,24 @@ function renderPalette() {
 }
 
 // Switch between the mask editor and the full-colour pixel editor.
+const PIXEL_SWATCHES = ['#000000', '#ffffff', '#c0392b', '#e67e22', '#f1c40f', '#2ecc71',
+                        '#16a085', '#3498db', '#2c3e50', '#9b59b6', '#e84393', '#8d6e63'];
+
+function paintSwatchUi() {
+  const sw = $('#pixelSwatch');
+  if (sw) sw.style.background = state.pixelColor;
+  for (const b of document.querySelectorAll('#pixelRing button')) {
+    b.classList.toggle('active', b.dataset.color === state.pixelColor);
+  }
+  const input = $('#pixelColor');
+  if (input && input.value !== state.pixelColor) input.value = state.pixelColor;
+}
+
 function setEditorMode(mode) {
   state.editorMode = mode === 'pixel' ? 'pixel' : 'mask';
   document.body.dataset.editorMode = state.editorMode;
+  const side = $('#pixelSide');
+  if (side) side.hidden = state.editorMode !== 'pixel';
   const btn = $('#pixelModeBtn');
   if (btn) {
     btn.textContent = state.editorMode === 'pixel' ? '마스크 에디터' : '직접 에디터';
@@ -1526,6 +1568,7 @@ function setEditorMode(mode) {
       ? '마스크 편집기로 돌아갑니다'
       : '직접 그린 픽셀은 마스크보다 우선합니다';
   }
+  paintSwatchUi();
   scheduleDraw();
   overlayPreview();
   updateStatus();
@@ -1559,13 +1602,38 @@ function bindPixelEditor() {
       scheduleDraw();
     };
   }
-  const drop = $('#eyedropperBtn');
-  if (drop) {
-    drop.onclick = () => {
-      state.eyedropper = !state.eyedropper;
-      drop.classList.toggle('active', state.eyedropper);
-    };
+  // Two eyedropper buttons (toolbar + side panel) share one state.
+  const toggleEyedropper = () => {
+    state.eyedropper = !state.eyedropper;
+    for (const id of ('#eyedropperBtn', '#eyedropperSide')) {
+      const b = $(id); if (b) b.classList.toggle('active', state.eyedropper);
+    }
+  };
+  for (const id of ('#eyedropperBtn', '#eyedropperSide')) {
+    const b = $(id); if (b) b.onclick = toggleEyedropper;
   }
+  // Round swatch opens the native picker; the ring is a quick palette.
+  const swatch = $('#pixelSwatch');
+  const hidden = $('#pixelColorHidden');
+  if (swatch && hidden) {
+    swatch.onclick = () => { hidden.value = state.pixelColor; hidden.click(); };
+    hidden.oninput = (e) => { state.pixelColor = e.target.value; paintSwatchUi(); };
+  }
+  const ring = $('#pixelRing');
+  if (ring) {
+    ring.textContent = '';
+    for (const color of PIXEL_SWATCHES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.color = color;
+      b.style.background = color;
+      b.title = color;
+      b.onclick = () => { state.pixelColor = color; paintSwatchUi(); };
+      ring.append(b);
+    }
+  }
+  const clearSide = $('#pixelClearSide');
+  if (clearSide) clearSide.onclick = () => { const c = $('#pixelClearBtn'); if (c) c.click(); };
   const clear = $('#pixelClearBtn');
   if (clear) {
     clear.onclick = () => {

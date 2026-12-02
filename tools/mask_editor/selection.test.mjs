@@ -200,3 +200,14 @@ test('a fresh overlay grid is all empty', async () => {
   assert.equal(g.length, OVERLAY_SIZE);
   assert.ok(g.every((row) => row.length === OVERLAY_SIZE && row.every((c) => c === null)));
 });
+
+test('a pixel-mode stroke is not rejected by the mask-box hit test', async () => {
+  // beginStroke used to bail on `!boxAt(...)`, so in pixel mode (no mask box
+  // under the cursor) every stroke was dropped - the "직접 픽셀 수정이 작동
+  // 안 돼" report. The guard now only applies to the mask editor.
+  const { strokeAllowed } = await import('./selection.js');
+  assert.equal(strokeAllowed('mask', false), false, 'mask mode still needs a box');
+  assert.equal(strokeAllowed('mask', true), true);
+  assert.equal(strokeAllowed('pixel', false), true, 'pixel mode paints anywhere');
+  assert.equal(strokeAllowed('pixel', true), true);
+});
