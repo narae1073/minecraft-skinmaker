@@ -176,13 +176,23 @@ export function initViewer(container) {
 
   function setSkin(url) {
     const token = ++loadToken;
-    new THREE.TextureLoader().load(url, (t) => {
+    // TextureLoader's loader defaults to withCredentials = false, so a
+    // cookie-authenticated URL 401s. The 3D view therefore showed nothing even
+    // after a successful login, while the 2D atlas (a plain <img>, which does
+    // send cookies same-origin) kept working.
+    const loader = new THREE.TextureLoader();
+    loader.setWithCredentials?.(true);
+    loader.load(url, (t) => {
       if (token !== loadToken) { t.dispose(); return; }
       t.magFilter = THREE.NearestFilter;
       t.minFilter = THREE.NearestFilter;
       t.colorSpace = THREE.SRGBColorSpace;
       t.needsUpdate = true;
-      if (texture) texture.dispose();
+      if (texture && texture !== t) texture.dispose();
+      // The cached overlay texture dies with `texture`; drop the cache so the
+      // next setSkinCanvas builds a live one. Reusing the disposed object meant
+      // the 3D preview silently rendered nothing after the first server render.
+      canvasTexture = null;
       texture = t;
       material.map = t;
       material.needsUpdate = true;
