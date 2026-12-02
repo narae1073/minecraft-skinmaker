@@ -121,7 +121,7 @@ export function brushCells(u, v, size, w, h) {
 // Draw the atlas. `cellOn(box, u, v)` and `hasMaskFor(box)` read the current
 // mask; `opts.activeBox`, `opts.hover` and `opts.base` are optional.
 export function drawAtlas(ctx, opts) {
-  const { boxes, zoom, cellOn, hasMaskFor, paintAt, garmentAt, activeBox, hover, base, brush } = opts;
+  const { boxes, zoom, cellOn, hasMaskFor, paintAt, garmentAt, overlayAt, activeBox, hover, base, brush } = opts;
   const size = ATLAS * zoom;
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = '#17130f';
@@ -191,6 +191,20 @@ export function drawAtlas(ctx, opts) {
         for (let dy = 0; dy < zoom; dy += step) ctx.fillRect(x0, y0 + dy, zoom, 1);
       }
       ctx.restore();
+    }
+  }
+
+  // 2b. The pixel editor's drawing layer, on top of everything: the renderer
+  // applies it last, so the atlas must show it last too or the preview lies.
+  if (overlayAt) {
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const cell = overlayAt(x, y);
+        if (!cell) continue;
+        const [r, g, b, a] = cell;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(255, a)) / 255})`;
+        ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+      }
     }
   }
 

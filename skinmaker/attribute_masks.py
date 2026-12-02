@@ -25,6 +25,7 @@ import json
 from pathlib import Path
 
 from .attributes import ENUMS
+from .format import TEXTURE_SIZE
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSET_PATH = ROOT / "assets" / "attribute_masks.json"
@@ -128,6 +129,36 @@ def resolve_model(masks: dict, model: str) -> dict:
     return out
 
 
+# A full-colour artwork layer drawn in the pixel editor. It is NOT a classify
+# attribute (it has no ENUM value and the VLM never predicts it), so it lives
+# outside the `attr.value` namespace and is excluded from every mask lookup.
+# Rendering applies it last: a hand-drawn pixel beats any mask-derived cell.
+OVERLAY_KEY = "overlay"
+
+
+def validate_overlay(entry) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(entry, dict):
+        return ["overlay must be an object"]
+    grid = entry.get("grid")
+    if grid is not None:
+        if not isinstance(grid, list) or len(grid) != TEXTURE_SIZE:
+            errors.append(f"overlay.grid: must be {TEXTURE_SIZE} rows")
+        else:
+            for y, row in enumerate(grid):
+                if not isinstance(row, list) or len(row) != TEXTURE_SIZE:
+                    errors.append(f"overlay.grid[{y}]: must be {TEXTURE_SIZE} cells")
+                    break
+                for x, cell in enumerate(row):
+                    if cell in (0, None):
+                        continue
+                    if (not isinstance(cell, list) or len(cell) != 4
+                            or not all(isinstance(c, int) and 0 <= c <= 255 for c in cell)):
+                        errors.append(f"overlay.grid[{y}][{x}]: expected null or [r,g,b,a]")
+                        break
+    return errors
+
+
 def validate_asset(data: dict) -> list[str]:
     """Schema validation; the editor/approval script must reject on any error."""
     errors: list[str] = []
@@ -136,6 +167,11 @@ def validate_asset(data: dict) -> list[str]:
     masks = data.get("masks", data)
     if not isinstance(masks, dict):
         return ["masks must be an object"]
+    # Copy before excluding: validate_asset must not mutate the caller's asset.
+    overlay = masks[OVERLAY_KEY] if OVERLAY_KEY in masks else None
+    if overlay is not None:
+        errors.extend(validate_overlay(overlay))
+        masks = {k: v for k, v in masks.items() if k != OVERLAY_KEY}
 
     def check_layers(prefix: str, layers: dict) -> None:
         for layer, face_map in layers.items():

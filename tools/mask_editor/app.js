@@ -75,6 +75,13 @@ const state = {
   // 0/1 mask, so the drawing becomes that mask's artwork.
   pixelMode: false,
   paintShade: 100,
+  // 'mask' = the mask editor, 'pixel' = the full-colour drawing editor. One page,
+  // two tool sets; the mode only changes what a stroke writes and which groups
+  // are visible.
+  editorMode: 'mask',
+  pixelColor: '#c0392b',
+  pixelTool: 'paint',
+  eyedropper: false,
   // Preview the drawing with the photo's garment colour instead of greyscale.
   paintRealColor: false,
   photoColors: null,
@@ -311,6 +318,49 @@ function displayGrid(name, layer, face, sub) {
   return readGrid(name, layer, face, sub);
 }
 
+// --- pixel editor: a full-colour 64x64 layer ---------------------------------
+
+function overlayGrid() {
+  if (!state.masks.overlay) state.masks.overlay = { grid: null };
+  const o = state.masks.overlay;
+  if (!Array.isArray(o.grid)) o.grid = emptyOverlayGrid(OVERLAY_SIZE);
+  return o.grid;
+}
+
+function overlayAt(x, y) {
+  const o = state.masks.overlay;
+  const row = o && Array.isArray(o.grid) && o.grid[y];
+  return row ? row[x] : null;
+}
+
+// One texel of the drawing layer. `value` is 0 for erase, 1 to paint the picked
+// colour. Returns whether anything changed, like the mask paths.
+function paintOverlay(x, y, value) {
+  if (x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
+  const grid = overlayGrid();
+  const cell = overlayCellFor(state.pixelTool, state.pixelColor, value);
+  const from = grid[y][x];
+  if (sameOverlayCell(from, cell)) return false;
+  grid[y][x] = cell;
+  if (txn) txn.push({ overlay: true, x, y, from, to: cell });
+  return true;
+}
+
+// Pick the colour under the cursor from the last render (what the user sees).
+function pickOverlayColor(x, y) {
+  if (!state.baseImg || x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
+  const c = document.createElement('canvas');
+  c.width = c.height = OVERLAY_SIZE;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(state.baseImg, 0, 0, OVERLAY_SIZE, OVERLAY_SIZE);
+  const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
+  if (!a) return false;
+  state.pixelColor = rgbToHex([r, g, b]);
+  const input = $('#pixelColor');
+  if (input) input.value = state.pixelColor;
+  return true;
+}
+
 // Hand-painted brightness at a cell (0 = not painted). The atlas shows it as
 // greyscale, so the same helper feeds both the mask and the paint display.
 // The photo's garment colour, used only by the "실제 색 미리보기" toggle. The
@@ -370,7 +420,7 @@ function drawAtlasNow() {
   }
   atlasCtx.imageSmoothingEnabled = false;
   drawAtlas(atlasCtx, {
-    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, paintAt, garmentAt: garmentColor,
+    boxes: state.boxes, zoom: z, cellOn, hasMaskFor, paintAt, garmentAt: garmentColor, overlayAt,
     activeBox: activeBox(), hover: state.hover, brush: state.brush,
     base: state.showBase && state.baseImg ? state.baseImg : null,
   });
@@ -701,6 +751,16 @@ function setLocal(box, u, v, value) {
 // The brush stamps a centered square clipped to that box, so it never spills
 // onto the neighbouring face.
 function paintTexel(U, V, value) {
+  // The pixel editor addresses the atlas directly and ignores masks entirely: it
+  // is a full-colour drawing layer that the renderer applies last.
+  if (state.editorMode === 'pixel') {
+    if (state.eyedropper) {
+      if (pickOverlayColor(U, V)) { state.eyedropper = false; const b = $('#eyedropperBtn'); if (b) b.classList.remove('active'); }
+      return false;
+    }
+    const v = state.pixelTool === 'erase' ? 0 : value;
+    return paintOverlay(U, V, v);
+  }
   const box = boxAt(state.boxes, U, V);
   if (!box) return false;
   if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); renderMaskTarget(); return false; }
@@ -824,6 +884,16 @@ function overlayPreview() {
           overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
         }
       }
+    }
+  }
+  // The drawing layer wins over masks in the real render, so stamp it on the
+  // preview last here as well.
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const cell = overlayAt(x, y);
+      if (!cell || !cell[3]) continue;
+      overlayCtx.fillStyle = `rgba(${cell[0]}, ${cell[1]}, ${cell[2]}, ${cell[3] / 255})`;
+      overlayCtx.fillRect(x, y, 1, 1);
     }
   }
   viewer.setSkinCanvas(overlayCanvas);
@@ -1444,6 +1514,71 @@ function renderPalette() {
   }
 }
 
+// Switch between the mask editor and the full-colour pixel editor.
+function setEditorMode(mode) {
+  state.editorMode = mode === 'pixel' ? 'pixel' : 'mask';
+  document.body.dataset.editorMode = state.editorMode;
+  const btn = $('#pixelModeBtn');
+  if (btn) {
+    btn.textContent = state.editorMode === 'pixel' ? '마스크 에디터' : '직접 에디터';
+    btn.classList.toggle('active', state.editorMode === 'pixel');
+    btn.title = state.editorMode === 'pixel'
+      ? '마스크 편집기로 돌아갑니다'
+      : '직접 그린 픽셀은 마스크보다 우선합니다';
+  }
+  scheduleDraw();
+  overlayPreview();
+  updateStatus();
+}
+
+function bindPixelEditor() {
+  document.body.dataset.editorMode = state.editorMode;
+  const modeBtn = $('#pixelModeBtn');
+  if (modeBtn) modeBtn.onclick = () => setEditorMode(state.editorMode === 'pixel' ? 'mask' : 'pixel');
+  const color = $('#pixelColor');
+  if (color) {
+    color.value = state.pixelColor;
+    color.oninput = (e) => { state.pixelColor = e.target.value; };
+  }
+  const paint = $('#pixelPaintBtn');
+  const erase = $('#pixelEraseBtn');
+  const setTool = (tool) => {
+    state.pixelTool = tool;
+    if (paint) paint.classList.toggle('active', tool === 'paint');
+    if (erase) erase.classList.toggle('active', tool === 'erase');
+  };
+  if (paint) paint.onclick = () => setTool('paint');
+  if (erase) erase.onclick = () => setTool('erase');
+  for (const b of document.querySelectorAll('.pixelBrushBtn')) {
+    b.setAttribute('aria-pressed', String(Number(b.dataset.brush) === state.brush));
+    b.onclick = () => {
+      state.brush = Number(b.dataset.brush) || 1;
+      for (const o of document.querySelectorAll('.pixelBrushBtn')) {
+        o.setAttribute('aria-pressed', String(o === b));
+      }
+      scheduleDraw();
+    };
+  }
+  const drop = $('#eyedropperBtn');
+  if (drop) {
+    drop.onclick = () => {
+      state.eyedropper = !state.eyedropper;
+      drop.classList.toggle('active', state.eyedropper);
+    };
+  }
+  const clear = $('#pixelClearBtn');
+  if (clear) {
+    clear.onclick = () => {
+      if (!state.masks.overlay) return;
+      txnBegin();
+      state.masks.overlay = { grid: null };
+      txnCommit();
+      historyChanged();
+      onMaskChanged({ live: true });
+    };
+  }
+}
+
 function bindPixelMode() {
   const toggle = $('#pixelMode');
   renderPalette();
@@ -1653,6 +1788,7 @@ function bindButtons() {
   const layer3dBtn = $('#layer3dBtn');
   if (layer3dBtn) layer3dBtn.onclick = toggleLayer3d;
   bindPixelMode();
+  bindPixelEditor();
   $('#photoInput').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) uploadPhoto(f); e.target.value = ''; };
   $('#photoClear').onclick = clearPhoto;
   $('#paintBtn').onclick = () => setMode('paint');
