@@ -225,14 +225,18 @@ body[data-editor-mode="pixel"] #comboPanel {
 /* The right-hand panel becomes the colour side in pixel mode. */
 body[data-editor-mode="mask"] #pixelSide { display: none !important; }
 body[data-editor-mode="mask"] #pixelTools { display: none !important; }
-/* Mode colours: pixel editor = purple, mask editor = yellow. */
-#pixelModeBtn { border-color: #7c4dff; }
-body[data-editor-mode="pixel"] #pixelModeBtn {
-  background: #7c4dff; border-color: #b39dff; color: #12002e; font-weight: 700;
-}
-body[data-editor-mode="mask"] #pixelModeBtn {
+/* Two side-by-side mode buttons: the active one is filled. The pixel editor is
+   purple, the mask editor yellow. */
+.modeBtn { border-width: 2px; }
+.modeBtn[hidden] { display: none !important; }
+#maskModeBtn2 {
   background: #f2c94c; border-color: #ffe58a; color: #2b2000; font-weight: 700;
 }
+#maskModeBtn2:not(.active) { background: none; border-color: #f2c94c; color: #f2c94c; font-weight: 400; }
+#pixelModeBtn {
+  background: #7c4dff; border-color: #b39dff; color: #12002e; font-weight: 700;
+}
+#pixelModeBtn:not(.active) { background: none; border-color: #7c4dff; color: #b39dff; font-weight: 400; }
 /* Round colour picker shown instead of the attributes panel in pixel mode. */
 .pixelSide {
   display: flex;
@@ -903,7 +907,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
   <div class="header-actions" id="headerActions">
     <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
     <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
-    <button id="pixelModeBtn" title="마스크 편집기와 직접 픽셀 에디터를 전환합니다">직접 에디터</button>
+    <button id="maskModeBtn2" class="modeBtn active" title="마스크 편집기">마스크 에디터</button>
+    <button id="pixelModeBtn" class="modeBtn" title="직접 픽셀(색) 에디터">직접 에디터</button>
     <span id="saveState" class="hint saveState" role="status">저장됨</span>
   </div>
   <button id="shortcutBtn" class="header-help" title="단축키 (?)" aria-label="단축키 도움말">?</button>
