@@ -26,7 +26,7 @@ from . import reference_pack as RP
 from . import attribute_masks as AM
 from .hood_masks import apply_hood_masks, load_hood_masks
 from .structure import apply_structure
-from .format import HEAD_ACCESSORY_LAYER  # noqa: F401  (규칙 문서화용: ACC.는 손대지 않는다)
+from .format import HEAD_ACCESSORY_LAYER, TEXTURE_SIZE  # noqa: F401  (규칙 문서화용: ACC.는 손대지 않는다)
 
 FACE_SHADE = {
     "top": 1.12,
@@ -1734,7 +1734,35 @@ def render(
             for part, u in (("right", 6), ("left", 1)):
                 for v in (4, 5):
                     canvas.put("head", part, u, v, ear, 0)
+    # Full-colour artwork from the pixel editor goes down LAST: a hand-drawn pixel
+    # beats anything a mask decided, which is the rule the editor advertises.
+    apply_overlay(canvas, masks)
     return canvas
+
+
+def apply_overlay(canvas: SkinCanvas, masks: dict | None) -> None:
+    """Stamp the pixel editor's 64x64 artwork onto the finished skin.
+
+    The grid is stored in texture space (not per face), because the pixel editor
+    paints without choosing a mask: it addresses the atlas directly. A null cell
+    means "leave the render alone".
+    """
+    overlay = (masks or {}).get(AM.OVERLAY_KEY)
+    if not isinstance(overlay, dict):
+        return
+    grid = overlay.get("grid")
+    if not isinstance(grid, list):
+        return
+    px = canvas.image.load()
+    for y, row in enumerate(grid[:TEXTURE_SIZE]):
+        if not isinstance(row, list):
+            continue
+        for x, cell in enumerate(row[:TEXTURE_SIZE]):
+            if not cell or not isinstance(cell, list) or len(cell) != 4:
+                continue
+            r, g, b, a = (max(0, min(255, int(c))) for c in cell)
+            if a:
+                px[x, y] = (r, g, b, a)
 
 
 # --- 텍스처 노이즈 (스티브류 밴딩; docs/specs/2026-10-12-skin-noise-editor-design.md) ---

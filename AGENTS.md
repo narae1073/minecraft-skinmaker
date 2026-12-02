@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 888 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 891 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -193,6 +193,13 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
 - **Garment thumbnails clear the box caps.** `variants.clear_caps` erases the
   `top`/`bottom` faces of body/arms/legs for the style thumbnail, so a top reads as
   an open shell instead of a filled block; the real render keeps them.
+- **The pixel editor is a full-colour layer, not a mask.** `overlay.grid` holds a
+  64x64 `[r,g,b,a]` grid (null = leave the render alone) under the top-level
+  `overlay` key - deliberately outside the `attr.value` namespace, because it has
+  no ENUM value and the VLM never predicts it. `render.apply_overlay` stamps it
+  LAST, so a hand-drawn pixel beats any mask. `_defaults` must copy `overlay`
+  through: the MASKABLE loop never sees it, and dropping it lost the drawing on
+  the next open. The editor switches with `body[data-editor-mode]`.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).
@@ -281,7 +288,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 888 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 891 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job

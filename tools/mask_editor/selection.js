@@ -203,3 +203,36 @@ export function thumbMeshes(parts) {
   if (set.has('legs')) meshes.push('r_leg', 'l_leg');
   return { meshes };
 }
+
+// --- pixel editor: overlay grid helpers (pure, so they are testable) ---------
+
+export const OVERLAY_SIZE = 64;
+
+export function emptyOverlayGrid(size = OVERLAY_SIZE) {
+  return Array.from({ length: size }, () => Array(size).fill(null));
+}
+
+export function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return [0, 0, 0];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function rgbToHex(rgb) {
+  return '#' + rgb.slice(0, 3).map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('');
+}
+
+// What a stroke writes at one cell: an [r,g,b,a] colour, or null to clear.
+// `erase` and a falsy `value` both clear; the tool wins over the picker.
+export function overlayCellFor(tool, color, value = 1) {
+  if (tool === 'erase' || !value) return null;
+  return [...hexToRgb(color), 255];
+}
+
+// True when the two cells are the same (both empty, or same colour).
+export function sameOverlayCell(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.every((c, i) => c === b[i]);
+}

@@ -204,6 +204,30 @@ main {
 .brushBtn { padding: 6px 9px; font-size: 14px; }
 /* Direct-pixel palette: brightness steps only, because the hue comes from the
    photo at render time. Each swatch is labelled with its percentage. */
+/* The pixel editor hides the mask-only panels instead of rebuilding the page:
+   one DOM, one draw loop, two tool sets. */
+body[data-editor-mode="pixel"] #maskTargetBar,
+body[data-editor-mode="pixel"] .group:has(#kindTabs),
+body[data-editor-mode="pixel"] .group:has(#valueTabs),
+body[data-editor-mode="pixel"] #hairScopeRow,
+body[data-editor-mode="pixel"] .group:has(#palette),
+body[data-editor-mode="pixel"] .group:has(#photoInput),
+body[data-editor-mode="pixel"] #faceActions,
+body[data-editor-mode="pixel"] #fileSection,
+body[data-editor-mode="pixel"] #comboPanel,
+body[data-editor-mode="pixel"] #maskTargetTitle {
+  display: none !important;
+}
+body[data-editor-mode="mask"] #pixelTools { display: none !important; }
+#pixelColor {
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--mc-edge);
+  background: none;
+  cursor: pointer;
+  vertical-align: middle;
+}
 .palette { display: inline-flex; gap: 3px; align-items: center; }
 .palette button {
   width: 20px;
@@ -833,6 +857,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
   <div class="header-actions" id="headerActions">
     <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
     <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
+    <button id="pixelModeBtn" title="마스크 편집기와 직접 픽셀 에디터를 전환합니다">직접 에디터</button>
     <span id="saveState" class="hint saveState" role="status">저장됨</span>
   </div>
   <button id="shortcutBtn" class="header-help" title="단축키 (?)" aria-label="단축키 도움말">?</button>
@@ -875,6 +900,19 @@ body:not([data-job]) #valueTabs { display: none !important; }
           <button class="brushBtn" data-brush="4" aria-pressed="false" title="4px (키 4)">4px</button>
         </span>
         <label><input type="checkbox" id="mirror" /> 좌우 미러</label>
+      </div>
+      <div class="group" id="pixelTools" hidden>
+        <span class="gtitle">직접 픽셀</span>
+        <button id="pixelPaintBtn" class="active">칠하기</button>
+        <button id="pixelEraseBtn">지우개</button>
+        <span class="brushSizes" role="group" aria-label="직접 픽셀 브러시">
+          <button class="pixelBrushBtn" data-brush="1" aria-pressed="true">1px</button>
+          <button class="pixelBrushBtn" data-brush="2" aria-pressed="false">2px</button>
+          <button class="pixelBrushBtn" data-brush="3" aria-pressed="false">3px</button>
+        </span>
+        <label title="칠할 색"><input type="color" id="pixelColor" value="#c0392b" /> 색</label>
+        <button id="eyedropperBtn" title="스포이드: 클릭한 픽셀의 색을 가져옵니다">스포이드</button>
+        <button id="pixelClearBtn" title="직접 그린 픽셀을 모두 지웁니다">전체 지우기</button>
       </div>
       <div class="group">
         <span class="gtitle">직접 그리기</span>

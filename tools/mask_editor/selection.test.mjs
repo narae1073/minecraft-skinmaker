@@ -177,3 +177,26 @@ test('style categories cover hair, hat, hood, top and bottom', () => {
   assert.deepEqual(STYLE_CATEGORIES.map((c) => c.key),
     ['hair_style', 'headwear', 'hood', 'top_garment', 'bottom_garment']);
 });
+
+test('the pixel editor stores full colour, and the eraser clears', async () => {
+  const { overlayCellFor, sameOverlayCell, hexToRgb, rgbToHex } = await import('./selection.js');
+  assert.deepEqual(overlayCellFor('paint', '#00ff00'), [0, 255, 0, 255]);
+  assert.deepEqual(overlayCellFor('paint', '#c0392b'), [192, 57, 43, 255]);
+  // The eraser clears even though a colour is selected.
+  assert.equal(overlayCellFor('erase', '#00ff00'), null);
+  assert.equal(overlayCellFor('paint', '#00ff00', 0), null);
+  assert.ok(sameOverlayCell(null, null));
+  assert.ok(sameOverlayCell([1, 2, 3, 255], [1, 2, 3, 255]));
+  assert.ok(!sameOverlayCell([1, 2, 3, 255], [1, 2, 4, 255]));
+  assert.ok(!sameOverlayCell(null, [0, 0, 0, 255]));
+  // Round-trips through hex, which is what the colour input gives us back.
+  assert.equal(rgbToHex(hexToRgb('#abcdef')), '#abcdef');
+  assert.equal(rgbToHex([255, 0, 0]), '#ff0000');
+});
+
+test('a fresh overlay grid is all empty', async () => {
+  const { emptyOverlayGrid, OVERLAY_SIZE } = await import('./selection.js');
+  const g = emptyOverlayGrid();
+  assert.equal(g.length, OVERLAY_SIZE);
+  assert.ok(g.every((row) => row.length === OVERLAY_SIZE && row.every((c) => c === null)));
+});

@@ -343,6 +343,14 @@ def _defaults() -> dict:
                 masks[name] = _normalize_hair_style(src)
                 continue
             masks[name] = _normalize_key(src)
+    # The pixel editor's artwork is a top-level key, not an `attr.value` mask, so
+    # the MASKABLE loop above never sees it. Dropping it here lost the drawing the
+    # next time the editor opened (the draft on disk still had it).
+    for extra in (AM.OVERLAY_KEY,):
+        if extra in saved:
+            masks[extra] = saved[extra]
+        elif extra in approved:
+            masks[extra] = approved[extra]
     return masks
 
 
