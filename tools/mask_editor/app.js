@@ -583,6 +583,14 @@ function applyCommand(cmd, forward) {
   }
   const list = forward ? cmd.changes : [...cmd.changes].reverse();
   for (const c of list) {
+    if (c.overlay) {
+      // A pixel-editor cell (paintOverlay). This branch was missing: undo/redo
+      // of a pixel stroke fell through to the mask path, changed nothing on the
+      // model, and wrote a junk `undefined` mask entry that made the next save
+      // fail validation (2026-12-03).
+      overlayGrid()[c.y][c.x] = forward ? c.to : c.from;
+      continue;
+    }
     if (c.paint) {
       // A paint entry restores the brightness grid of its own layer, never the
       // 0/1 mask (the mask bit has its own entry from setCell).
@@ -1582,16 +1590,20 @@ function setShowBase(on) {
 // The 3D view shows (and paints) one layer at a time, chosen by the L1/L2 button
 // over the viewer. Showing both made the overlay shell hide the layer underneath,
 // so an L2 edit looked like it had painted nothing.
+const LAYER3D_LABEL = { L1: '레이어 1', L2: '레이어 2' };
+
 function applyLayer3d() {
   if (!viewer) return;
   viewer.setEditableLayer(layer3dMeshes(state.layer3d));
   const btn = $('#layer3dBtn');
   if (btn) {
-    btn.textContent = state.layer3d;
+    // Spelled out for people who do not know the L1/L2 jargon; data-layer keeps
+    // the short code for styling.
+    btn.textContent = LAYER3D_LABEL[state.layer3d] || state.layer3d;
     btn.dataset.layer = state.layer3d;
     btn.title = state.layer3d === 'L1'
-      ? '3D에서 L1을 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 L2로'
-      : '3D에서 L2를 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 L1로';
+      ? '3D에서 레이어 1(피부·옷 바탕)을 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 레이어 2로'
+      : '3D에서 레이어 2(바깥 겉옷·머리 덧층)를 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 레이어 1로';
   }
 }
 

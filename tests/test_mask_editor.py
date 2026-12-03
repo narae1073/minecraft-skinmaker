@@ -1058,7 +1058,10 @@ def test_viewer_overlays_are_arranged_as_asked():
 
     # The edit-target band is anchored to the LEFT, next to the layer button.
     target = rule(".viewerTarget")
-    assert "left: 64px" in target, "the target band must sit right of the layer button"
+    # Right of the layer button. The button reads "레이어 1/2" (was "L1/L2" at
+    # 64px), so the band must start past its ~90px width.
+    left = re.search(r"left:\s*(\d+)px", target)
+    assert left and int(left.group(1)) >= 100, "the target band must sit right of the layer button"
     assert "right: auto" in target, "it must not be pinned to the right edge"
 
     # Only one layer control exists: the button, not also a chip in the band.
@@ -1308,3 +1311,23 @@ def test_3d_eyedropper_falls_through_transparent_l2():
     block = block[: block.index("\n}\n")]
     assert "['L2', 'L1']" in block
     assert "pickOverlayColor(" in block
+
+
+def test_undo_restores_pixel_editor_cells():
+    """Pixel strokes are recorded as overlay entries; undo/redo must replay them.
+
+    applyCommand had no overlay branch, so undo in the pixel editor did nothing
+    to the model and wrote a junk `undefined` mask key that then failed the save
+    (2026-12-03)."""
+    from pathlib import Path
+
+    js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    record = js[js.index("function paintOverlay"):]
+    record = record[: record.index("\n}\n")]
+    assert "overlay: true" in record, "paintOverlay records overlay entries"
+    apply = js[js.index("function applyCommand"):]
+    apply = apply[: apply.index("\n}\n")]
+    assert "if (c.overlay)" in apply
+    assert "overlayGrid()[c.y][c.x]" in apply
+    # The overlay branch must come before the mask fallthrough.
+    assert apply.index("if (c.overlay)") < apply.index("ensureGrid(")

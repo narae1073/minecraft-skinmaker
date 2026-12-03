@@ -151,6 +151,11 @@ def validate_masks(masks, limit: int) -> list[str]:
         return ["masks too large"]
     errors = AM.validate_asset({"masks": masks})
     for key in masks:
+        # The pixel editor's drawing layer is not a kind.value key; validate_asset
+        # checks it. Rejecting it here made every drawn pixel fail the save and
+        # the preview with "unknown mask key: 'overlay'" (2026-12-03).
+        if key == AM.OVERLAY_KEY:
+            continue
         if AM._split_key(key) is None:
             errors.append(f"unknown mask key: {key!r}")
     return errors
@@ -407,7 +412,8 @@ def effective_masks(record: dict, index: int) -> dict:
     base = baseline_masks(record, index)
     out = dict(base)
     for name, entry in effective_overlay(record, index).items():
-        out[name] = _normalized(entry)
+        # The drawing layer is not a mask entry; normalising it erased it.
+        out[name] = entry if name == AM.OVERLAY_KEY else _normalized(entry)
     return out
 
 
@@ -465,6 +471,14 @@ def diff_against_baseline(masks: dict, record: dict, index: int) -> dict:
     base = baseline_masks(record, index)
     changed = {}
     for name, entry in masks.items():
+        if name == AM.OVERLAY_KEY:
+            # The pixel editor's drawing: a 64x64 RGBA grid, not a mask entry.
+            # The mask normaliser would turn it into an empty {L1, L2}. Keep it
+            # only when something is drawn.
+            grid = entry.get("grid") if isinstance(entry, dict) else None
+            if isinstance(grid, list) and any(c for row in grid if isinstance(row, list) for c in row):
+                changed[name] = {"grid": grid}
+            continue
         norm = _normalized(entry)
         if name not in base or norm != base[name]:
             changed[name] = norm

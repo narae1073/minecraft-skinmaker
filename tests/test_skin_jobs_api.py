@@ -623,3 +623,41 @@ def test_job_variants_render_each_value_without_saving(_isolated):
     assert owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "beard"}).status_code == 400
     assert TestClient(A.app).post(f"/api/v1/jobs/{token}/variants",
                                   json={"key": "headwear"}).status_code == 403
+
+
+def test_pixel_editor_drawing_previews_saves_and_reloads(_isolated):
+    """The pixel editor's `overlay` grid must survive the job API end to end.
+
+    validate_masks rejected the key ("unknown mask key: 'overlay'"), so every
+    preview and save with a drawn pixel answered 400, and the mask normaliser
+    would have erased the grid on save and on reload (2026-12-03)."""
+    import base64
+    import io
+    from PIL import Image
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    masks = _editor(owner, token).json()["masks"]
+    grid = [[None] * 64 for _ in range(64)]
+    grid[14][10] = [0, 255, 0, 255]
+    drawn = dict(masks, overlay={"grid": grid})
+
+    r = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": drawn, "index": 1})
+    assert r.status_code == 200, r.text
+    png = Image.open(io.BytesIO(base64.b64decode(r.json()["skin"].split(",", 1)[1]))).convert("RGBA")
+    assert png.getpixel((10, 14)) == (0, 255, 0, 255)
+
+    saved = owner.put(f"/api/v1/jobs/{token}/overlay", json={"masks": drawn, "index": 1})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["changed"] == ["overlay"]
+
+    reloaded = _editor(owner, token).json()["masks"]
+    assert reloaded["overlay"]["grid"][14][10] == [0, 255, 0, 255]
+
+    final = owner.post(f"/api/v1/jobs/{token}/render", json={"index": 1})
+    assert final.status_code == 200, final.text
+    skin = Image.open(io.BytesIO((_isolated / final.json()["skin"].split("/")[-1]).read_bytes())).convert("RGBA")
+    assert skin.getpixel((10, 14)) == (0, 255, 0, 255)
+
+    # An empty drawing is not stored as a change.
+    blank = dict(masks, overlay={"grid": [[None] * 64 for _ in range(64)]})
+    assert owner.put(f"/api/v1/jobs/{token}/overlay", json={"masks": blank, "index": 1}).json()["changed"] == []
