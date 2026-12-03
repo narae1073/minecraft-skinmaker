@@ -1070,9 +1070,9 @@ def test_viewer_overlays_are_arranged_as_asked():
     assert "createElement('b')" not in code, "no second layer chip in the band"
     assert "state.layer3d" not in code, "the layer is shown by the button alone"
 
-    # Undo/redo live over the viewer, top right.
-    hist = rule(".viewerHistory")
-    assert "right: 10px" in hist and "top: 10px" in hist
+    # Undo/redo live over the viewer, top right (the bar now carries the corner).
+    bar = rule(".viewerBar")
+    assert "right: 10px" in bar and "top: 10px" in bar
     assert 'id="undoBtn"' in html and 'id="redoBtn"' in html
     viewer_start = html.index('<div id="viewer">')
     viewer_end = html.index("</section>", viewer_start)
@@ -1180,11 +1180,12 @@ def test_pixel_tools_live_over_the_viewer():
     for size in ("1px", "2px", "3px"):
         assert size in viewer, f"brush size {size} must be a text button"
 
-    # Under the undo/redo cluster: same right edge, below it.
-    hist = rule(".viewerHistory")
-    tools = rule(".pixelTools")
-    assert "top: 10px" in hist and "right: 10px" in hist
-    assert "top: 52px" in tools and "right: 10px" in tools
+    # Same row as undo/redo: a horizontal bar, not a second column below it.
+    bar = rule(".viewerBar")
+    assert "top: 10px" in bar and "right: 10px" in bar
+    tools = rule(".viewerTools")
+    assert "display: flex" in tools
+    assert "position: absolute" not in tools, "the bar positions it, not the tools"
 
     # The removed side-panel controls are gone from the markup...
     for dead in ("pixelSwatch", "pixelRing", "pixelColorHidden", "eyedropperSide",
@@ -1213,8 +1214,9 @@ def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
     from pathlib import Path
 
     html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
-    start = html.index('<div class="pixelTools"')
-    block = html[start: html.index("</div>", start)]
+    start = html.index('<div class="viewerTools"')
+    # the block ends at the colour input, which is its last child
+    block = html[start: html.index("/>", html.index('class="pixColor"', start))]
 
     # Inline SVG, not a font glyph.
     assert block.count("<svg viewBox") == 3, "paint/erase/eyedropper need SVG icons"
@@ -1236,3 +1238,43 @@ def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
     color = rule('.pixelTools input[type="color"].pixColor')
     assert "background: #ffffff" in color
     assert "width: 100%" in color
+
+
+def test_pixel_tools_share_the_redo_row_and_are_exclusive():
+    """One horizontal bar: undo/redo then the tools; one tool active at a time."""
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+    js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+
+    bar = html[html.index('<div class="viewerBar"'): html.index('<div class="styleCats"')]
+    assert 'id="undoBtn"' in bar and 'id="pixelTools"' in bar, "both on one row"
+    assert bar.count('id="pixelPaintBtn"') == 1, "exactly one paint button"
+    assert bar.count('id="eyedropperBtn"') == 1
+
+    def rule(sel: str) -> str:
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
+        return " ".join(m.group(1).split()) if m else ""
+
+    assert "flex-direction: row" in rule(".viewerBar") or "display: flex" in rule(".viewerBar")
+    # The history cluster must no longer pin itself to the corner: the bar owns it.
+    hist = rule(".viewerHistory")
+    assert "position: absolute" not in hist
+
+    # One exclusive tool: a single setter drives all three buttons.
+    assert "function setPixelTool(" in js
+    assert "state.eyedropper = tool === 'eyedropper'" in js
+    # The old independent toggle must be gone.
+    assert "state.eyedropper = !state.eyedropper" not in js
+
+
+def test_eyedropper_samples_the_skin_not_only_the_drawing():
+    """Sampling must fall back to the rendered skin under the drawing."""
+    from pathlib import Path
+
+    js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    block = js[js.index("function pickOverlayColor"):]
+    block = block[: block.index("\n}\n")]
+    assert "overlayAt(x, y)" in block, "a painted cell wins"
+    assert "state.baseImg" in block, "the rendered skin must be sampled too"
