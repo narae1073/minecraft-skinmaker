@@ -671,6 +671,11 @@ function historyChanged() {
     ? `실행 취소 (${state.history.undo.length}) — Ctrl+Z` : '실행 취소 — Ctrl+Z';
   redoBtn.title = state.history.redo.length
     ? `다시 실행 (${state.history.redo.length}) — Ctrl+Y` : '다시 실행 — Ctrl+Y';
+  // The atlas pair mirrors the viewer pair (one history).
+  const aUndo = $('#atlasUndoBtn');
+  const aRedo = $('#atlasRedoBtn');
+  if (aUndo) { aUndo.disabled = undoBtn.disabled; aUndo.title = undoBtn.title; }
+  if (aRedo) { aRedo.disabled = redoBtn.disabled; aRedo.title = redoBtn.title; }
   scheduleDraw(); overlayPreview(); schedulePreview(0); updateStatus();
 }
 
@@ -2184,6 +2189,8 @@ function bindButtons() {
   }
   $('#undoBtn').onclick = undo;
   $('#redoBtn').onclick = redo;
+  const atlasUndo = $('#atlasUndoBtn'); if (atlasUndo) atlasUndo.onclick = undo;
+  const atlasRedo = $('#atlasRedoBtn'); if (atlasRedo) atlasRedo.onclick = redo;
   $('#resetBtn').onclick = resetToSeed;
   $('#clearBtn').onclick = () => actOnActiveBox((box) => {
     for (let v = 0; v < box.h; v++) for (let u = 0; u < box.w; u++) setCell(box, u, v, 0);
