@@ -694,3 +694,30 @@ def test_mid_frame_crop_covers_akimbo_arms_and_hands():
     assert region.x <= face.x - 1.5 * face.w      # 반대쪽 어깨·소매
     assert region.right >= face.x + 2.5 * face.w  # 옆팔꿈치가 들어온다
     assert region.y <= face.y - 1.1 * face.h      # 올린 손끝
+
+
+def test_fullbody_crop_keeps_outstretched_sleeves():
+    """Arms held out must stay in the model crop.
+
+    side=1.7 cut image101's oversized sweatshirt at the dropped shoulders; the
+    model saw no sleeves and answered tee + short (2026-12-03). A full-body crop
+    now reaches FULLBODY_SIDE face widths past the face on each side; portraits
+    keep 1.7."""
+    face = Q.FaceBox(236, 84, 45, 61)                     # image101 (503x699)
+    full = photo((503, 699), face)
+    assert C.framing(full) == "fullbody"
+    crop = C.prepare(full)
+    # Outstretched sleeves end near x=95 and x=510: the crop spans them.
+    assert crop.image.size[0] >= 480, crop.image.size
+    assert C.FULLBODY_SIDE >= 4.5
+    # Portraits keep side=1.7: test_portrait_crop_unchanged_and_fullbody_gets_more_pixels.
+
+
+def test_prompt_defines_sweatshirts_and_judges_sleeves_by_the_forearm():
+    """flash-lite called a crew-neck sweatshirt a tee. The hints say what each
+    top is, and that a covered forearm means long even when the sleeve is loose."""
+    prompt = A.build_prompt()
+    top = next(l for l in prompt.splitlines() if l.startswith("- top_garment:"))
+    sleeve = next(l for l in prompt.splitlines() if l.startswith("- sleeve_len:"))
+    assert "맨투맨" in top and "sweater=" in top and "tee=" in top
+    assert "three_quarter" in sleeve and "아래팔" in sleeve and "long" in sleeve
