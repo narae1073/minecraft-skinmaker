@@ -1,0 +1,500 @@
+{
+ "model": "classic",
+ "noise_level": 0.5,
+ "degrade": [],
+ "observed": {
+  "skin": {
+   "hex": "#cd9f89",
+   "share": 1.0,
+   "confident": true,
+   "rgb": [
+    205,
+    159,
+    137
+   ],
+   "pixels": 177
+  },
+  "hair": {
+   "hex": "#3d363a",
+   "share": 0.8208310351167494,
+   "confident": true,
+   "rgb": [
+    61,
+    54,
+    58
+   ],
+   "pixels": 17858
+  },
+  "top": {
+   "hex": "#b7caba",
+   "share": 0.14684253095252908,
+   "confident": false,
+   "rgb": [
+    183,
+    202,
+    186
+   ],
+   "pixels": 11801
+  },
+  "bottom": {
+   "hex": "#36464c",
+   "share": 0.4916421841758687,
+   "confident": true,
+   "rgb": [
+    54,
+    70,
+    76
+   ],
+   "pixels": 4853
+  },
+  "wb_gain": [
+   1.0145639211618793,
+   1.0,
+   1.025132257616782
+  ],
+  "wb_confident": true,
+  "skin_chroma": [
+   0.40918162982335937,
+   0.3173652709143805,
+   0.27345309926226014
+  ],
+  "top_alt": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "stripe": "plain",
+  "cover": {
+   "sleeve_len": null,
+   "bottom_len": null,
+   "arms_known": 0,
+   "legs_known": 0
+  },
+  "bottom_plausible": true,
+  "shoe": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "lower_body_seen": true,
+  "hair_stencil": {
+   "front": [
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     false,
+     false,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ]
+   ],
+   "top_hair": true,
+   "side_profiles": {
+    "left": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "right": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "back": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ]
+   },
+   "body_rows": 8,
+   "bottom": [
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ]
+   ],
+   "front_body_rows": 0,
+   "back_body_rows": 0,
+   "bangs_evidence": null
+  },
+  "iris": {
+   "hex": "#7e554c",
+   "share": 0.10477453580901856,
+   "confident": true,
+   "rgb": [
+    126,
+    85,
+    76
+   ],
+   "pixels": 158
+  },
+  "outer": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "inner": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "tie": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "hair_overlay": true,
+  "lower_body_clothed": true,
+  "lower_body_bare": false,
+  "fullbody": false,
+  "skirt_hem_rows": 6,
+  "skirt_sample": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "dress_sample": {
+   "hex": "#000000",
+   "share": 0.0,
+   "confident": false,
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "pixels": 0
+  },
+  "stripe_px": 1,
+  "top_texture": {
+   "body": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAl0lEQVR4nHVPMQoDIRAc9RlX2PmCKyyuvM5/WB1CIG2qtIGApeU94cA/+IbrtvAZQooNRkgyxcLOzA6z4tg3ZVw7szIOQDvzpDUACQAAswCY/QjfkDGV3wKA5/XW90rE8x3VzjzaJ60lgODtqFWiSiSDtzEVZVwvxhDHvgHoFfg6piLWZQ7esr23CN6KdZkvj/sYwvLfB18DGTCY/8mSoQAAAABJRU5ErkJggg=="
+   },
+   "side": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAMCAIAAADKwItEAAAAUElEQVR4nGPctCiHWc2bgYHh762tTBAWAwODtLw8EwMSwMF5+vAh099bW1Fk4HwWuGkMDAyMLjYmEFZemgXj1hPbGRgY+ktqGRgYoBws9gAA7LQVf4sxmgMAAAAASUVORK5CYII="
+   },
+   "leg": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAMCAIAAADKwItEAAAAUElEQVR4nGPctCiHWc2bgYHh762tTBAWAwODtLw8EwMSwMF5+vAh099bW1Fk4HwWuGkMDAyMLjYmEFZemgXj1hPbGRgY+ktqGRgYoBws9gAA7LQVf4sxmgMAAAAASUVORK5CYII="
+   },
+   "complexity": 7.65,
+   "bbox": [
+    77,
+    249,
+    304,
+    630
+   ],
+   "palette": [
+    [
+     181,
+     200,
+     183
+    ],
+    [
+     205,
+     193,
+     139
+    ],
+    [
+     178,
+     162,
+     108
+    ],
+    [
+     68,
+     60,
+     52
+    ]
+   ],
+   "back": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAl0lEQVR4nHVPMQoDIRAc9RlX2PmCKyyuvM5/WB1CIG2qtIGApeU94cA/+IbrtvAZQooNRkgyxcLOzA6z4tg3ZVw7szIOQDvzpDUACQAAswCY/QjfkDGV3wKA5/XW90rE8x3VzjzaJ60lgODtqFWiSiSDtzEVZVwvxhDHvgHoFfg6piLWZQ7esr23CN6KdZkvj/sYwvLfB18DGTCY/8mSoQAAAABJRU5ErkJggg=="
+   },
+   "graphic": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAqElEQVR4nGNc3+PCZlP860jvAQY7NxvTX0d61XW1GBgYGK/tzLvP78kAA4oft0MYTDcvX2NAAnBFTAcY7JAlEDquz2/fdeQ0AwZgglBwObjJTHAlaPqYJvSlXp/fDpeDuJWBgYFxfY8LAwPD9PlHNRMrGRgYHBgOQbiMbtqcmYnWbDbFDAwME5ODIMozE62ZGBgYIKIMDAz5c9flz10HtQNiAhqYPv8oAA8JOVDEcaTKAAAAAElFTkSuQmCC"
+   },
+   "flowers": null
+  },
+  "bottom_texture": {
+   "body": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAtklEQVR4nG2NO1IDMRAFWzsjieVXNsEWd+EcRNw/w1UUxl5Js9IQLM7o5EXdL7y9fwDxeLDLGSiX1c8/8nJUt5aWBYgPT0Br2xABFCifJxEhCZAINUZAy+lren60qBMR8OuqOUvSKcxZc+bGKEX+UvczcBcTQJIi4tYCSTPU0W10AMN731UdkzB6sA1wM9q2v6qNHmxzM8B7D7UC4xvluo6bTtv2DbWqr5X/0Pl1cWvt9uGw134Bht5gs8UYcUwAAAAASUVORK5CYII="
+   },
+   "side": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAMCAIAAADKwItEAAAAeUlEQVR4nCXNQQ7CIBBA0T8DbSB078KbeA8X3n9vYtIKHYbiwneBJ4/nK5bNj/2sp0pYgVg2IHr9AkBYl+j7MYP6GDkXJSdAxgVoWJcYdAadw1TG1ayLGaAzqJhhfr4/cVgH6D7dI7UB012866yN7v9K0/1GSZIT8AMC0jnOSxtdbwAAAABJRU5ErkJggg=="
+   },
+   "leg": {
+    "__png__": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAMCAIAAADKwItEAAAAeUlEQVR4nCXNQQ7CIBBA0T8DbSB078KbeA8X3n9vYtIKHYbiwneBJ4/nK5bNj/2sp0pYgVg2IHr9AkBYl+j7MYP6GDkXJSdAxgVoWJcYdAadw1TG1ayLGaAzqJhhfr4/cVgH6D7dI7UB012866yN7v9K0/1GSZIT8AMC0jnOSxtdbwAAAABJRU5ErkJggg=="
+   },
+   "complexity": 3.82,
+   "bbox": [
+    51,
+    498,
+    269,
+    630
+   ],
+   "palette": [],
+   "back": null,
+   "graphic": null,
+   "flowers": null
+  }
+ },
+ "candidates": [
+  {
+   "index": 1,
+   "varied": "as-answered",
+   "seed": 7425347871731887635,
+   "attributes": {
+    "values": {
+     "top_garment": "sweater",
+     "bottom_garment": "jeans",
+     "pattern": "plain",
+     "sleeve_len": "long",
+     "hair_length": "medium",
+     "hair_style": "long_wavy",
+     "hood": "none",
+     "headwear": "none",
+     "hood_fit": "normal",
+     "beard": "none",
+     "inner_top": "tee",
+     "neckwear": "none",
+     "closure_type": "open",
+     "collar_type": "none",
+     "pocket_type": "none",
+     "symmetry": "symmetric"
+    },
+    "hair_bbox": [
+     200,
+     90,
+     800,
+     470
+    ],
+    "coerced": [],
+    "missing": [],
+    "raw": {
+     "top_garment": "sweater",
+     "bottom_garment": "jeans",
+     "pattern": "plain",
+     "sleeve_len": "long",
+     "hair_length": "medium",
+     "hair_style": "long_wavy",
+     "hood": "none",
+     "headwear": "none",
+     "hood_fit": "normal",
+     "beard": "none",
+     "inner_top": "tee",
+     "neckwear": "none",
+     "closure_type": "open",
+     "collar_type": "none",
+     "pocket_type": "none",
+     "symmetry": "symmetric",
+     "hair_bbox": [
+      200,
+      90,
+      800,
+      470
+     ]
+    },
+    "derived": []
+   }
+  }
+ ],
+ "overlay": {},
+ "revision": 0,
+ "source": "image138.jpeg"
+}

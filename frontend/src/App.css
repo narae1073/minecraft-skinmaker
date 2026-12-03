@@ -285,15 +285,21 @@ h1 {
   grid-row: 1 / -1;
 }
 
+/* 파일 선택: dark green (owner request 2026-12-04). */
 .file-picker-btn {
   flex-shrink: 0;
   padding: 6px 10px;
   font-size: 16px;
+  color: #fff;
+  background: var(--mc-emerald-deep);
+  border: 2px solid #000;
+  box-shadow: var(--mc-bevel);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
 }
 
 .file-picker-btn:hover:not(:disabled) {
-  color: var(--mc-gold);
-  background: var(--mc-gui-hover);
+  color: #fff;
+  background: var(--mc-emerald-dark);
 }
 
 .file-picker-btn:disabled {
@@ -488,6 +494,22 @@ h1 {
 
 .generate-btn:active:not(:disabled) {
   box-shadow: var(--mc-bevel-pressed);
+}
+
+/* 스킨 에디터 entry under 스킨 변환하기: yellow. */
+.generate-btn.editor-entry-btn {
+  color: #1b1712;
+  background-color: var(--mc-gold);
+  text-shadow: none;
+}
+
+.generate-btn.editor-entry-btn:hover:not(:disabled) {
+  color: #1b1712;
+  background-color: #ffe36a;
+}
+
+.upload-section > .convert-group .editor-entry-btn {
+  min-height: 44px;
 }
 
 .camera-btn {
@@ -1063,21 +1085,22 @@ h1 {
    Skin editor modal
    ========================================================================== */
 
+/* 스킨 편집: yellow (owner request 2026-12-04), dark ink for contrast. */
 .edit-btn {
   padding: 6px 10px;
-  color: #fff;
+  color: #1b1712;
   font-size: 16px;
-  background: var(--mc-gui);
+  background: var(--mc-gold);
   border: 2px solid #000;
   border-radius: 0;
   box-shadow: var(--mc-bevel);
-  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+  text-shadow: none;
   cursor: pointer;
 }
 
 .edit-btn:hover {
-  color: var(--mc-gold);
-  background: var(--mc-gui-hover);
+  color: #1b1712;
+  background: #ffe36a;
 }
 
 .edit-btn:active { box-shadow: var(--mc-bevel-pressed); }

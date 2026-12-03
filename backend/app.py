@@ -401,6 +401,39 @@ def _require_json(request: Request) -> None:
         fail(415, "bad_content_type", "JSON 요청만 받아요.")
 
 
+# The web page's '스킨 에디터' button opens a ready-made skin when the visitor
+# has none of their own: a copy of this template (scripts/make_demo_job.py,
+# built once from out/people_photos_original/2/image138.jpeg). A job record
+# holds only derived data - colours, attributes, noise seeds - never a photo.
+DEMO_JOB = REPO_ROOT / "assets" / "demo_job.json"
+
+
+@app.post("/api/v1/jobs/demo")
+async def job_demo(request: Request, response: Response):
+    """A new editable job for this browser, copied from the template. No
+    pipeline runs. Same per-IP limit as a conversion: each call stores a job."""
+    if not job_editor_on():
+        fail(404, "not_found", "스킨 편집 기능이 현재 꺼져 있어요.")
+    if not _rate_limiter.allow(client_ip(request)):
+        fail(429, "rate_limited", "요청이 너무 잦아요. 잠시 후 다시 시도해주세요.")
+    try:
+        template = json.loads(DEMO_JOB.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fail(503, "demo_unavailable", "기본 스킨을 불러오지 못했어요.")
+    secret = JOBS.owner_secret_from_request(request)
+    is_new = secret is None
+    if is_new:
+        secret = JOBS.new_owner_secret()
+    token = uuid.uuid4().hex[:12]
+    record = {**template, "id": token, "owner_hash": JOBS.owner_hash(secret),
+              "overlay": {}, "revision": 0, "demo": True}
+    JOBS.save_record(record)
+    if is_new:
+        response.set_cookie(key=JOBS.OWNER_COOKIE, value=secret, httponly=True, samesite="strict",
+                            max_age=60 * 60 * 24 * 365, path="/", secure=_is_https(request))
+    return {"job": {"id": token, "editable": True}}
+
+
 @app.get("/api/v1/jobs/{token}")
 def job_info(token: str, request: Request):
     record = _job_for_owner(request, token)
