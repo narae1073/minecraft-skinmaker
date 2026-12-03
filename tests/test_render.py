@@ -1584,6 +1584,8 @@ def test_scarf_wraps_the_neck_on_l2_above_the_hair():
     f = R.FACE_SHADE
     assert canvas.get("head", "front", 3, 7, 1) == shade(base, 0.9 * f["front"])      # chin row, L2
     assert canvas.get("head", "left", 0, 7, 1)[3] == 255
+    for u, v in ((0, 0), (3, 7), (7, 4)):                                        # the chin, L2
+        assert canvas.get("head", "bottom", u, v, 1) == shade(base, 0.9 * f["bottom"])
     for side in ("front", "back"):
         assert canvas.get("body", side, 0, 0, 1) == shade(base, f[side])            # loop, over any hair
     assert canvas.get("body", "front", 5, 5, 1)[3] == 255                          # tail
@@ -1605,3 +1607,13 @@ def test_scarf_takes_a_measured_tie_colour_and_follows_its_mask():
     canvas = R.render(obs, attrs(neckwear="scarf"), (), "classic", mask_override={"neckwear.scarf": m})
     assert canvas.get("head", "front", 3, 7, 1)[3] == 0
     assert canvas.get("body", "back", 2, 0, 1)[3] == 255
+    # Every face of the mask is drawn, not only the four sides: a chin cell and a
+    # shoulder cell painted in the editor reach the render.
+    m = SC.default_grids()
+    m["L2"]["head.bottom"] = [[1 if (u, v) == (2, 6) else 0 for u in range(8)] for v in range(8)]
+    m["L2"]["body.top"] = [[1 if (u, v) == (1, 0) else 0 for u in range(8)] for v in range(4)]
+    canvas = R.render(obs, attrs(neckwear="scarf"), (), "classic", mask_override={"neckwear.scarf": m})
+    assert canvas.get("head", "bottom", 2, 6, 1)[3] == 255
+    assert canvas.get("head", "bottom", 3, 6, 1)[3] == 0
+    assert canvas.get("body", "top", 1, 0, 1)[3] == 255
+    assert validate_image(canvas.image, "classic") == []
