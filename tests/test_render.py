@@ -1407,3 +1407,39 @@ def test_the_palm_stays_skin_whatever_the_sleeve_does():
         got_top = canvas.get("r_arm", "top", 0, 0)[:3]
         assert got_top != garment or sleeve == "none"  # top is shaded, not raw
         assert got_top != want, "the shoulder must not be bare skin"
+
+
+def _palette_fabric(palette, complexity=20.0):
+    from PIL import Image
+    body = Image.new("RGB", (8, 12), palette[0])
+    body.putpixel((4, 6), palette[1])
+    side = Image.new("RGB", (4, 12), palette[0])
+    return TX.FabricTexture(body, side, side, complexity, (0, 0, 8, 8), palette=tuple(palette),
+                            back=body, graphic=body)
+
+
+def test_busy_floral_is_kept_when_no_single_colour_is_confident():
+    """image20: a navy floral whose top colour covered 6.7% was folded to plain
+    grey. A usable fabric sample is the evidence for a complex pattern."""
+    pal = ((40, 50, 80), (220, 60, 80), (150, 200, 230))
+    obs = dataclasses.replace(observed(), top=sample("#808080", 0.06, confident=False),
+                              top_texture=_palette_fabric(pal))
+    assert not obs.top_confident
+    a = attrs(pattern="floral", top_garment="shirt")
+    assert R.effective_pattern("floral", obs, a, ()) == "floral"
+    canvas = R.render(obs, a, (), "classic")
+    front = get_layout("classic").face("body", "front", 0)
+    cols = {canvas.image.getpixel((front.x + u, front.y + 8))[:3] for u in range(8)}
+    assert (128, 128, 128) not in cols and len(cols) >= 1
+    assert validate_image(canvas.image, "classic") == []
+
+
+def test_plaid_is_drawn_from_the_palette_not_downsampled():
+    pal = ((235, 235, 235), (190, 40, 35), (60, 140, 80))
+    obs = dataclasses.replace(observed(), top_texture=_palette_fabric(pal))
+    canvas = R.render(obs, attrs(pattern="plaid"), (), "classic")
+    back = get_layout("classic").face("body", "back", 0)
+    px = [canvas.image.getpixel((back.x + u, back.y + v))[:3] for v in range(2, 10) for u in range(8)]
+    reds = [p for p in px if p[0] > p[1] + 60]
+    assert len(reds) >= 8, "the drawn tartan should carry red bands"
+    assert validate_image(canvas.image, "classic") == []

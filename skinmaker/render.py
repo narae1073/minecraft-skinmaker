@@ -20,6 +20,7 @@ from PIL import Image
 from .attributes import Attributes
 from .canvas import Color, SkinCanvas, rgba, shade
 from .colors import MISSING, ObservedColors
+from . import texture as TX
 from .texture import COMPLEX_PATTERNS, FabricTexture
 from . import hairstencil as HS
 from . import reference_pack as RP
@@ -232,6 +233,16 @@ def effective_pattern(pattern: str, observed: ObservedColors, attrs: Attributes,
     )
     if vlm_confident:
         return pattern
+    # A busy print spreads over many colours, so no single colour is
+    # "confident" (image20's floral: the top colour covered 6.7%). That gate
+    # dropped exactly the patterns that most need drawing. A usable sample of
+    # the fabric is the evidence instead.
+    texture = observed.top_texture
+    if (pattern in COMPLEX_PATTERNS
+            and "pattern" not in attrs.coerced and "pattern" not in attrs.missing
+            and texture is not None and texture.usable
+            and not any(d in degrade for d in CONSERVATIVE_DEGRADE)):
+        return pattern
     measured = (
         observed.stripe != "plain"
         and not observed.top_alt.missing
@@ -437,6 +448,30 @@ def _pattern_color(base: Color, alt: Color | None, u: int, v: int, w: int, h: in
     return shaded
 
 
+def fabric_tile(texture: FabricTexture | None, pattern: str, size: tuple[int, int],
+                face_name: str, part: str = "body") -> Image.Image | None:
+    """The fabric tile for one face, or None for the flat/parametric path.
+
+    plaid/check are DRAWN in the garment's palette (a downsampled plaid aliases
+    into blotches); floral takes the palette-voted torso tile on the body front
+    and an all-over tile elsewhere; graphic exists on the body front only."""
+    if texture is None or pattern not in COMPLEX_PATTERNS:
+        return None
+    if pattern in ("plaid", "check") and texture.palette:
+        return TX.plaid_tile(texture.palette, size, check=pattern == "check")
+    if pattern == "graphic":
+        if part != "body" or face_name != "front":
+            return None
+        return (texture.graphic or texture.body).resize(size, Image.NEAREST)
+    if part == "body" and face_name == "front":
+        src = texture.flowers or texture.body
+    elif part == "body" and face_name == "back" and texture.back is not None:
+        src = texture.flowers or texture.back
+    else:
+        src = texture.side
+    return src.resize(size, Image.NEAREST)
+
+
 def _drape_column_visible(face_name: str, u: int, width: int, hide_back: bool) -> bool:
     """Hood-up policy: the hood covers the back of the head and upper back.
 
@@ -485,7 +520,7 @@ def render_body(
         front_only = pattern == "graphic" and face_name != "front"
         p = pattern if not front_only else "plain"
         top_mask = AM.get_mask(masks or {}, "top_garment", top_value, "L1", "body", face_name) if top_value != "none" else None
-        tile = texture.body.resize((f.w, f.h), Image.NEAREST) if use_texture and not front_only else None
+        tile = fabric_tile(texture, pattern, (f.w, f.h), face_name) if use_texture and not front_only else None
         for v in range(f.h):
             for u in range(f.w):
                 if top_mask is not None and not (v < len(top_mask) and u < len(top_mask[v]) and top_mask[v][u]):
@@ -609,7 +644,7 @@ def render_arms(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
 
             def top_bit(u: int, v: int) -> bool:
                 return top_grid is None or (v < len(top_grid) and u < len(top_grid[v]) and bool(top_grid[v][u]))
-            tile = texture.body.resize((f.w, f.h), Image.NEAREST) if use_texture else None
+            tile = fabric_tile(texture, pattern, (f.w, f.h), face_name, part) if use_texture else None
 
             def sleeve_color(u: int, v: int) -> Color:
                 if tile is not None:
@@ -1641,6 +1676,12 @@ def render(
         if sample is not None:
             colors["bottom"] = _hex_or(sample.hex, DEFAULT_BOTTOM)
     pattern = effective_pattern(attrs.get("pattern"), observed, attrs, tuple(degrade))
+    tex = observed.top_texture
+    if (pattern in COMPLEX_PATTERNS and tex is not None and tex.palette
+            and not observed.top_confident and attrs.get("top_garment") != "none"):
+        # The measured top colour is not trustworthy on a busy print (it was
+        # grey on image20's navy floral); the fabric's own base colour is.
+        colors["top"] = tuple(int(c) for c in tex.palette[0]) + (255,)
     # 측정 2색(줄무늬)이 있을 때만 실측 보조색. 없으면 합성 음영.
     alt = colors["top_alt"] if not observed.top_alt.missing and pattern in ("vertical_stripe", "horizontal_stripe") else None
     observed_stencil = observed.hair_stencil

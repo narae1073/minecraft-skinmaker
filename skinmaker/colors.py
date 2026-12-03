@@ -17,7 +17,7 @@ from PIL import Image
 from .quality import FaceBox, PhotoInput, clip_to, hair_region, is_fullbody, shirt_bands, skin_region
 from . import hairstencil as HS
 from . import parsing
-from .texture import FabricTexture, crop_fabric
+from .texture import FabricTexture, crop_fabric, top_fabric
 
 LUMA = (0.2126, 0.7152, 0.0722)
 
@@ -691,7 +691,7 @@ def extract(
             if dress_mask.any():
                 dress_sample = dominant_color(rgb[dress_mask], bins=bins)
             # 복잡 무늬 폴백 (2026-10-28): 마스크 영역에서 실제 천 패치를 뜬다.
-            top_texture = crop_fabric(photo.image, seg, (4, 7))
+            top_texture = top_fabric(photo.image, seg, (4, 7), face=photo.face)
             bottom_texture = crop_fabric(photo.image, seg, (5, 6, 7))
             cls_mask = np.isin(seg, parsing.BOTTOM_CLASSES)
             if cls_mask.any():
