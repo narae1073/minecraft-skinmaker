@@ -509,37 +509,52 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .pixelTools[hidden] { display: none !important; }
 .pixTool {
-  height: 30px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  font: 700 15px/1 "NeoDunggeunmo", system-ui, sans-serif;
-  color: #f4f0e8;
-  background: var(--mc-gui);
-  border: 2px solid #000;
-  border-radius: 3px;
+  /* White chip with a soft rounded square: the tools read as icons on the dark
+     viewer instead of another row of bevel buttons. */
+  color: #2b2018;
+  background: #ffffff;
+  border: 2px solid rgba(0, 0, 0, 0.55);
+  border-radius: 7px;
   cursor: pointer;
   text-shadow: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
-.pixTool.active { background: var(--mc-gold); color: #1b1712; }
+.pixTool svg { width: 19px; height: 19px; display: block; }
+.pixTool:hover:not(.active) { background: #f2ede4; }
+.pixTool.active {
+  color: #1b1712;
+  background: var(--mc-gold);
+  border-color: rgba(0, 0, 0, 0.7);
+}
 .pixBrush { display: flex; gap: 3px; }
 .pixBrush .pixelBrushBtn {
   flex: 1;
   padding: 3px 0;
-  font-size: 10px;
-  color: #f4f0e8;
-  background: var(--mc-gui);
-  border: 2px solid #000;
-  border-radius: 3px;
+  font: 700 10px/1 "NeoDunggeunmo", system-ui, sans-serif;
+  color: #2b2018;
+  background: #ffffff;
+  border: 2px solid rgba(0, 0, 0, 0.55);
+  border-radius: 7px;
   cursor: pointer;
   text-shadow: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
+.pixBrush .pixelBrushBtn:hover:not([aria-pressed="true"]) { background: #f2ede4; }
 .pixBrush .pixelBrushBtn[aria-pressed="true"] { background: var(--mc-gold); color: #1b1712; }
-.pixColor {
+/* Scoped to .pixelTools: the generic `input[type="color"]` rule is MORE specific
+   than a bare class, so it forced 44x30 and the dark slot background. */
+.pixelTools input[type="color"].pixColor {
   width: 100%;
-  height: 26px;
+  height: 28px;
   padding: 0;
-  border: 2px solid #000;
-  border-radius: 3px;
-  background: var(--mc-gui);
+  border: 2px solid rgba(0, 0, 0, 0.55);
+  border-radius: 7px;
+  background: #ffffff;
   cursor: pointer;
 }
 
@@ -1041,15 +1056,15 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button type="button" id="redoBtn" class="histBtn" disabled title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">↷</button>
       </div>
       <div class="pixelTools" id="pixelTools" role="group" aria-label="픽셀 직접 수정 도구" hidden>
-        <button type="button" id="pixelPaintBtn" class="pixTool active" title="칠하기 (연필)" aria-label="칠하기">✏</button>
-        <button type="button" id="pixelEraseBtn" class="pixTool" title="지우기 (지우개)" aria-label="지우기">⌫</button>
+        <button type="button" id="pixelPaintBtn" class="pixTool active" title="칠하기 (연필)" aria-label="칠하기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17 5a2.1 2.1 0 0 0-3 0L3.5 15.5V20H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 6.5 17.5 10.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" id="pixelEraseBtn" class="pixTool" title="지우기 (지우개)" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 20H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.5 20 9a1.8 1.8 0 0 1 0 2.5L12 20H7.5l-3-3a1.8 1.8 0 0 1 0-2.5l8.5-8.5a1.8 1.8 0 0 1 2.5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <span class="pixBrush" role="group" aria-label="브러시 크기">
           <button type="button" class="pixelBrushBtn" data-brush="1" aria-pressed="true">1px</button>
           <button type="button" class="pixelBrushBtn" data-brush="2" aria-pressed="false">2px</button>
           <button type="button" class="pixelBrushBtn" data-brush="3" aria-pressed="false">3px</button>
         </span>
         <input type="color" id="pixelColor" class="pixColor" value="#c0392b" title="칠할 색" aria-label="칠할 색" />
-        <button type="button" id="eyedropperBtn" class="pixTool" title="스포이드: 클릭한 픽셀의 색을 가져옵니다" aria-label="스포이드">💧</button>
+        <button type="button" id="eyedropperBtn" class="pixTool" title="스포이드: 클릭한 픽셀의 색을 가져옵니다" aria-label="스포이드"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 5 5 5M16.5 2.5a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3 1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M17 8 8 17v3H5v-3L14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       </div>
       <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
       <div class="stylePicker" id="stylePicker" hidden></div>
