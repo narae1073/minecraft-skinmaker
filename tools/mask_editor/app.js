@@ -1922,6 +1922,8 @@ function bindButtons() {
     for (let v = 0; v < box.h; v++) for (let u = 0; u < box.w; u++) setCell(box, u, v, 1);
   });
   $('#saveBtn').onclick = () => save().catch(() => {});
+  const captureBtn = $('#captureBtn');
+  if (captureBtn) captureBtn.onclick = captureViewer;
   $('#seedBtn').onclick = async () => {
     if (!hasTarget()) { state.notice = NO_TARGET_NOTICE; updateStatus(); return; }
     const r = await apiFetch(`/api/seed?key=${encodeURIComponent(state.key)}&value=${encodeURIComponent(state.value)}`);
@@ -1933,9 +1935,32 @@ function bindButtons() {
   };
 }
 
+// Export the 3D view as it looks now. Nothing is saved: the viewer already shows
+// the live draft, so an unsaved edit is captured as-is.
+function captureViewer() {
+  const url = viewer && viewer.capture ? viewer.capture() : null;
+  if (!url) {
+    // On mobile the viewer sits on another tab and has no size until shown.
+    state.notice = '3D 화면이 보이지 않아 캡처하지 못했어요 — 3D 탭을 연 뒤 다시 눌러주세요';
+    updateStatus();
+    return;
+  }
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `skin-3d-${stamp}.png`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  state.notice = '3D 캡처를 저장했어요';
+  updateStatus();
+}
+
 // Job mode: save the edit, then render the skin from it (a new file the owner gets).
 function addJobRenderButton() {
-  const bar = document.querySelector('#headerActions');
+  const bar = document.querySelector('#hgExport') || document.querySelector('#headerActions');
   if (!bar) return;
   const btn = document.createElement('button');
   btn.className = 'primary';

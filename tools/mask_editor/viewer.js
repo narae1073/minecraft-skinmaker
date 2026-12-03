@@ -324,5 +324,24 @@ export function initViewer(container) {
     renderer.domElement.remove();
   }
 
-  return { dispose, setSkin, setSkinCanvas, setModel, controls, camera, resize, pick, pickAny, pickHead, setEditableLayer, projectHead, projectPoint, meshes };
+  // PNG of exactly what the viewer shows right now (unsaved edits included: the
+  // skin texture is the live preview canvas). Rendering and reading back in the
+  // same task keeps the drawing buffer valid without preserveDrawingBuffer.
+  // Rendered at 2x the CSS size so the export is not a thumbnail.
+  function capture(scale = 2) {
+    const canvas = renderer.domElement;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return null;
+    const ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(Math.max(ratio, scale));
+    renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL('image/png');
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    return url;
+  }
+
+  return { dispose, capture, setSkin, setSkinCanvas, setModel, controls, camera, resize, pick, pickAny, pickHead, setEditableLayer, projectHead, projectPoint, meshes };
 }

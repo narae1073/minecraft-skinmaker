@@ -67,6 +67,11 @@ header {
 }
 
 .header-actions .group { margin: 0; }
+/* Header groups: buttons of one job sit together, groups are split by a rule. */
+.hgroup { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hgroup + .hgroup { padding-left: 12px; border-left: 2px solid var(--mc-edge); }
+/* A group whose only button is hidden (publish in the job editor) takes no room. */
+.hgroup:not(:has(> :not([hidden]))) { display: none; }
 .header-actions .saveState { margin-left: 0; }
 .header-help { margin-left: auto; }
 
@@ -984,11 +989,22 @@ body:not([data-job]) #valueTabs { display: none !important; }
 <body>
 <header class="editorHeader">
   <div class="header-actions" id="headerActions">
-    <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
-    <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
-    <button id="maskModeBtn2" class="modeBtn active" title="마스크 편집기">마스크 에디터</button>
-    <button id="pixelModeBtn" class="modeBtn" title="픽셀을 직접 색으로 칠하는 모드">픽셀 직접 수정</button>
-    <span id="saveState" class="hint saveState" role="status">저장됨</span>
+    <!-- Grouped by job: what you edit, keeping the edit, getting a file out, and
+         (dev editor only) shipping masks. Separators come from .hgroup. -->
+    <div class="hgroup" id="hgMode" role="group" aria-label="편집 모드">
+      <button id="maskModeBtn2" class="modeBtn active" title="마스크 편집기">마스크 에디터</button>
+      <button id="pixelModeBtn" class="modeBtn" title="픽셀을 직접 색으로 칠하는 모드">픽셀 직접 수정</button>
+    </div>
+    <div class="hgroup" id="hgSave" role="group" aria-label="저장">
+      <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
+      <span id="saveState" class="hint saveState" role="status">저장됨</span>
+    </div>
+    <div class="hgroup" id="hgExport" role="group" aria-label="내보내기">
+      <button id="captureBtn" title="지금 3D 뷰어에 보이는 모습을 PNG로 저장합니다 (저장하지 않은 수정 포함)">캡처</button>
+    </div>
+    <div class="hgroup" id="hgPublish" role="group" aria-label="배포">
+      <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
+    </div>
   </div>
   <button id="shortcutBtn" class="header-help" title="단축키 (?)" aria-label="단축키 도움말">?</button>
 </header>
