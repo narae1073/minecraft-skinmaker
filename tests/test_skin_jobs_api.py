@@ -693,3 +693,30 @@ def test_style_thumbnails_ignore_the_pixel_editor_drawing(_isolated):
     prev = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": drawn, "index": 1}).json()["skin"]
     img = Image.open(io.BytesIO(base64.b64decode(prev.split(",", 1)[1]))).convert("RGBA")
     assert img.getpixel((10, 12)) == (0, 255, 0, 255)
+
+
+def test_style_thumbnails_take_a_small_patch_of_unsaved_edits(_isolated):
+    """The editor sends only the entries edited since the last save (it used to
+    upload the whole ~560 KB mask state per thumbnail request). A patch must
+    render exactly what the full state renders, and no patch = the saved state."""
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    masks = _editor(owner, token).json()["masks"]
+    entry = {layer: {face: [row[:] for row in grid] for face, grid in faces.items()}
+             for layer, faces in masks["top_garment.tee"].items() if layer in ("L1", "L2")}
+    entry["L1"]["body.front"] = [[0] * 8 for _ in range(12)]
+    edited = dict(masks, **{"top_garment.tee": entry})
+
+    def thumbs(**body):
+        r = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "top_garment", "index": 1, **body})
+        assert r.status_code == 200, r.text
+        return [v["skin"] for v in r.json()["values"]]
+
+    full = thumbs(masks=edited)
+    patched = thumbs(masks_patch={"top_garment.tee": entry})
+    assert patched == full
+    assert thumbs() == thumbs(masks=masks) != full          # nothing unsaved = saved state
+    # A patch that puts an entry back to its baseline drops it again.
+    assert thumbs(masks_patch={"top_garment.tee": masks["top_garment.tee"]}) == thumbs(masks=masks)
+    assert owner.post(f"/api/v1/jobs/{token}/variants",
+                      json={"key": "top_garment", "index": 1, "masks_patch": {"nope": {}}}).status_code == 400

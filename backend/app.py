@@ -612,11 +612,17 @@ async def job_variants(token: str, request: Request):
         errors = JOBS.validate_masks(masks, JOBS.EDITOR_BODY_MAX_BYTES)
         if errors:
             fail(400, "bad_masks", "; ".join(errors[:5]))
+    # The editor's unsaved mask entries only (see JOBS.variant_images).
+    patch = body.get("masks_patch")
+    if patch is not None:
+        errors = JOBS.validate_masks(patch, JOBS.EDITOR_BODY_MAX_BYTES)
+        if errors:
+            fail(400, "bad_masks", "; ".join(errors[:5]))
     index = _candidate_index(body.get("index"))
     if JOBS.candidate(record, index) is None:
         fail(404, "not_found", "그 후보가 없어요.")
     model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
-    items = await asyncio.to_thread(JOBS.variant_images, record, index, key, masks, model)
+    items = await asyncio.to_thread(JOBS.variant_images, record, index, key, masks, model, patch)
     return {"key": key, "values": [{"value": it["value"], "parts": it["parts"], "rows": it.get("rows"),
                                     "skin": V.png_data_url(it["image"])} for it in items]}
 

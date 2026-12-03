@@ -529,7 +529,7 @@ def _rects(layout) -> dict:
 
 
 def variant_images(record: dict, index: int, key: str, masks: dict | None = None,
-                   model: str | None = None) -> list[dict]:
+                   model: str | None = None, patch: dict | None = None) -> list[dict]:
     """Render this candidate once per value of ``key``, nothing saved.
 
     Feeds the 3D viewer's style-switch thumbnails. Each value goes through
@@ -544,6 +544,19 @@ def variant_images(record: dict, index: int, key: str, masks: dict | None = None
     # removed from it as well (None made render_candidate use it whole).
     base_overlay = (dict(effective_overlay(record, index)) if masks is None
                     else diff_against_baseline(masks, record, index))
+    if masks is None and patch:
+        # Only the entries edited since the last save (a few KB instead of the
+        # ~560 KB full state on every thumbnail request), applied over the saved
+        # overlay exactly as a save would store them.
+        base = baseline_masks(record, index)
+        for name, entry in patch.items():
+            if name == AM.OVERLAY_KEY:
+                continue
+            norm = _normalized(entry)
+            if name in base and norm == base[name]:
+                base_overlay.pop(name, None)
+            else:
+                base_overlay[name] = norm
     # Style thumbnails show the STYLE, so the pixel editor's drawing is left out
     # (owner request, 2026-12-04): stamped last, it sat on every hair/hat
     # thumbnail and punched holes in the garment-only ones (they are diffed
