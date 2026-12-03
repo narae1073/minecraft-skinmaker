@@ -1201,3 +1201,38 @@ def test_pixel_mode_button_is_named_for_what_it_does():
     html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
     assert "픽셀 직접 수정" in html
     assert ">직접 에디터<" not in html
+
+
+def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
+    """Tool buttons are white rounded squares carrying inline SVG icons.
+
+    The glyphs (✏ / ⌫ / 💧) rendered differently per font, and the dark bevel
+    buttons were hard to read over the viewer.
+    """
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+    start = html.index('<div class="pixelTools"')
+    block = html[start: html.index("</div>", start)]
+
+    # Inline SVG, not a font glyph.
+    assert block.count("<svg viewBox") == 3, "paint/erase/eyedropper need SVG icons"
+    for glyph in ("✏", "⌫", "💧"):
+        assert glyph not in block, f"{glyph} is a font glyph, not an icon"
+
+    def rule(sel: str) -> str:
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
+        return " ".join(m.group(1).split()) if m else ""
+
+    tool = rule(".pixTool")
+    assert "background: #ffffff" in tool, "tool chips are white"
+    assert "border-radius: 7px" in tool, "rounded square, not a hard corner"
+    assert "text-shadow: none" in tool
+    # The icon must inherit the chip's dark ink rather than a fixed colour.
+    assert "stroke=\"currentColor\"" in block
+
+    # The colour input must beat the generic `input[type=color]` rule (44x30, dark).
+    color = rule('.pixelTools input[type="color"].pixColor')
+    assert "background: #ffffff" in color
+    assert "width: 100%" in color
