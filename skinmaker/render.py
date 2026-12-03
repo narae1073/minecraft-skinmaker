@@ -1476,8 +1476,11 @@ def _clear_l2_under_l1(canvas: SkinCanvas, masks: dict | None, key: str, value: 
     A cap/beanie/hood-up L1 is the solid thing on the head; any hair (or other)
     L2 left above it floats over the hat. The covering mask's own L2 cells are
     left alone: they are part of the hat and are painted by the caller.
-    ``keep`` names another mask whose L2 cells also survive: the hood-up clip
-    keeps the cap's L2 brim, which is meant to show under the hood.
+
+    ``keep`` preserves a second mask's L2, but ONLY outside the covering L1: the
+    hood-up clip keeps the cap brim that shows *around* the hood, not the cap
+    cells hidden underneath it. Keeping all of them left stray cap L2 pixels
+    floating over the hood after the cap's L2 grew (2026-12-03).
     """
     for face in canvas.layout.part("head", 0).faces:
         l1 = AM.get_mask(masks or {}, key, value, "L1", "head", face)
@@ -1485,6 +1488,11 @@ def _clear_l2_under_l1(canvas: SkinCanvas, masks: dict | None, key: str, value: 
             continue
         l2 = AM.get_mask(masks or {}, key, value, "L2", "head", face) or []
         kept = (AM.get_mask(masks or {}, keep[0], keep[1], "L2", "head", face) or []) if keep else []
+        # A kept cell may only hide the clip where the KEPT mask does not have its
+        # own L1 covering it: the cap brim that shows beside the hood survives,
+        # a cap cell hidden UNDER the hood does not. Without this, the cap's L2
+        # (grown to 8 front + 3 side cells) left pixels floating over the hood.
+        kept_l1 = (AM.get_mask(masks or {}, keep[0], keep[1], "L1", "head", face) or []) if keep else []
         f = canvas.layout.face("head", face, 1)
         for v, row in enumerate(l1[: f.h]):
             for u, bit in enumerate(row[: f.w]):
@@ -1493,7 +1501,8 @@ def _clear_l2_under_l1(canvas: SkinCanvas, masks: dict | None, key: str, value: 
                 if v < len(l2) and u < len(l2[v]) and l2[v][u]:
                     continue
                 if v < len(kept) and u < len(kept[v]) and kept[v][u]:
-                    continue
+                    if not (v < len(kept_l1) and u < len(kept_l1[v]) and kept_l1[v][u]):
+                        continue
                 canvas.put("head", face, u, v, (0, 0, 0, 0), 1)
 
 
