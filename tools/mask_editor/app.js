@@ -1567,15 +1567,8 @@ function renderPalette() {
 }
 
 // Switch between the mask editor and the full-colour pixel editor.
-const PIXEL_SWATCHES = ['#000000', '#ffffff', '#c0392b', '#e67e22', '#f1c40f', '#2ecc71',
-                        '#16a085', '#3498db', '#2c3e50', '#9b59b6', '#e84393', '#8d6e63'];
-
+// The colour lives in the viewer toolbar's square picker; there is no side panel.
 function paintSwatchUi() {
-  const sw = $('#pixelSwatch');
-  if (sw) sw.style.background = state.pixelColor;
-  for (const b of document.querySelectorAll('#pixelRing button')) {
-    b.classList.toggle('active', b.dataset.color === state.pixelColor);
-  }
   const input = $('#pixelColor');
   if (input && input.value !== state.pixelColor) input.value = state.pixelColor;
 }
@@ -1583,8 +1576,9 @@ function paintSwatchUi() {
 function setEditorMode(mode) {
   state.editorMode = mode === 'pixel' ? 'pixel' : 'mask';
   document.body.dataset.editorMode = state.editorMode;
-  const side = $('#pixelSide');
-  if (side) side.hidden = state.editorMode !== 'pixel';
+  // The pixel tools live over the viewer, so this is what the mode toggles.
+  const tools = $('#pixelTools');
+  if (tools) tools.hidden = state.editorMode !== 'pixel';
   // Two buttons side by side; the active one is filled (purple / yellow).
   const maskBtn = $('#maskModeBtn2');
   if (maskBtn) maskBtn.classList.toggle('active', state.editorMode === 'mask');
@@ -1598,16 +1592,17 @@ function setEditorMode(mode) {
 
 function bindPixelEditor() {
   document.body.dataset.editorMode = state.editorMode;
-  const initialSide = $('#pixelSide');
-  if (initialSide) initialSide.hidden = state.editorMode !== 'pixel';
+  const initialTools = $('#pixelTools');
+  if (initialTools) initialTools.hidden = state.editorMode !== 'pixel';
   const maskBtn = $('#maskModeBtn2');
   if (maskBtn) maskBtn.onclick = () => setEditorMode('mask');
   const modeBtn = $('#pixelModeBtn');
   if (modeBtn) modeBtn.onclick = () => setEditorMode('pixel');
+  // The square picker over the viewer is the only colour control.
   const color = $('#pixelColor');
   if (color) {
     color.value = state.pixelColor;
-    color.oninput = (e) => { state.pixelColor = e.target.value; };
+    color.oninput = (e) => { state.pixelColor = e.target.value; paintSwatchUi(); };
   }
   const paint = $('#pixelPaintBtn');
   const erase = $('#pixelEraseBtn');
@@ -1628,42 +1623,12 @@ function bindPixelEditor() {
       scheduleDraw();
     };
   }
-  // Two eyedropper buttons (toolbar + side panel) share one state.
   const toggleEyedropper = () => {
     state.eyedropper = !state.eyedropper;
-    // An ARRAY, not a parenthesised pair: `('#a', '#b')` is the comma operator,
-    // which yields only '#b', and for...of then walks that string character by
-    // character - `$('#')` throws a SyntaxError that aborted boot() and left the
-    // atlas and 3D view permanently blank.
-    for (const id of ['#eyedropperBtn', '#eyedropperSide']) {
-      const b = $(id); if (b) b.classList.toggle('active', state.eyedropper);
-    }
+    const b = $('#eyedropperBtn'); if (b) b.classList.toggle('active', state.eyedropper);
   };
-  for (const id of ['#eyedropperBtn', '#eyedropperSide']) {
-    const b = $(id); if (b) b.onclick = toggleEyedropper;
-  }
-  // Round swatch opens the native picker; the ring is a quick palette.
-  const swatch = $('#pixelSwatch');
-  const hidden = $('#pixelColorHidden');
-  if (swatch && hidden) {
-    swatch.onclick = () => { hidden.value = state.pixelColor; hidden.click(); };
-    hidden.oninput = (e) => { state.pixelColor = e.target.value; paintSwatchUi(); };
-  }
-  const ring = $('#pixelRing');
-  if (ring) {
-    ring.textContent = '';
-    for (const color of PIXEL_SWATCHES) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.color = color;
-      b.style.background = color;
-      b.title = color;
-      b.onclick = () => { state.pixelColor = color; paintSwatchUi(); };
-      ring.append(b);
-    }
-  }
-  const clearSide = $('#pixelClearSide');
-  if (clearSide) clearSide.onclick = () => { const c = $('#pixelClearBtn'); if (c) c.click(); };
+  const dropBtn = $('#eyedropperBtn');
+  if (dropBtn) dropBtn.onclick = toggleEyedropper;
   const clear = $('#pixelClearBtn');
   if (clear) {
     clear.onclick = () => {

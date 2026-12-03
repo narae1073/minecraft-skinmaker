@@ -223,7 +223,6 @@ body[data-editor-mode="pixel"] #comboPanel {
   display: none !important;
 }
 /* The right-hand panel becomes the colour side in pixel mode. */
-body[data-editor-mode="mask"] #pixelSide { display: none !important; }
 body[data-editor-mode="mask"] #pixelTools { display: none !important; }
 /* Two side-by-side mode buttons: the active one is filled. The pixel editor is
    purple, the mask editor yellow. */
@@ -244,46 +243,6 @@ body[data-editor-mode="mask"] #pixelTools { display: none !important; }
 }
 #pixelModeBtn:not(.active) { background: none; border-color: #7c4dff; color: #b39dff; font-weight: 400; }
 /* Round colour picker shown instead of the attributes panel in pixel mode. */
-.pixelSide {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 8px;
-}
-.pixelSide .swatch {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  border: 3px solid var(--mc-edge);
-  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-  background: #c0392b;
-}
-.pixelSide .ring {
-  display: grid;
-  grid-template-columns: repeat(6, 26px);
-  gap: 4px;
-}
-.pixelSide .ring button {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--mc-edge);
-  padding: 0;
-  cursor: pointer;
-}
-.pixelSide .ring button.active { outline: 2px solid var(--mc-gold); outline-offset: 1px; }
-.pixelSide .sideLabel { font-size: 12px; color: var(--mc-ink-dim); }
-#pixelColor {
-  width: 34px;
-  height: 24px;
-  padding: 0;
-  border: 2px solid var(--mc-edge);
-  background: none;
-  cursor: pointer;
-  vertical-align: middle;
-}
 .palette { display: inline-flex; gap: 3px; align-items: center; }
 .palette button {
   width: 20px;
@@ -533,6 +492,57 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-color: #ffc894;
   color: #1b1712;
 }
+/* Pixel-direct tools: under the undo/redo cluster, top-right of the viewer. */
+.pixelTools {
+  position: absolute;
+  top: 52px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 5px;
+  background: rgba(23, 19, 15, 0.9);
+  border: 2px solid var(--mc-edge);
+  border-radius: 4px;
+}
+.pixelTools[hidden] { display: none !important; }
+.pixTool {
+  height: 30px;
+  padding: 0;
+  font: 700 15px/1 "NeoDunggeunmo", system-ui, sans-serif;
+  color: #f4f0e8;
+  background: var(--mc-gui);
+  border: 2px solid #000;
+  border-radius: 3px;
+  cursor: pointer;
+  text-shadow: none;
+}
+.pixTool.active { background: var(--mc-gold); color: #1b1712; }
+.pixBrush { display: flex; gap: 3px; }
+.pixBrush .pixelBrushBtn {
+  flex: 1;
+  padding: 3px 0;
+  font-size: 10px;
+  color: #f4f0e8;
+  background: var(--mc-gui);
+  border: 2px solid #000;
+  border-radius: 3px;
+  cursor: pointer;
+  text-shadow: none;
+}
+.pixBrush .pixelBrushBtn[aria-pressed="true"] { background: var(--mc-gold); color: #1b1712; }
+.pixColor {
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 2px solid #000;
+  border-radius: 3px;
+  background: var(--mc-gui);
+  cursor: pointer;
+}
+
 /* Undo/redo live over the viewer now: curved-arrow icons, top-right. */
 .viewerHistory {
   position: absolute;
@@ -949,7 +959,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
     <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
     <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
     <button id="maskModeBtn2" class="modeBtn active" title="마스크 편집기">마스크 에디터</button>
-    <button id="pixelModeBtn" class="modeBtn" title="직접 픽셀(색) 에디터">직접 에디터</button>
+    <button id="pixelModeBtn" class="modeBtn" title="픽셀을 직접 색으로 칠하는 모드">픽셀 직접 수정</button>
     <span id="saveState" class="hint saveState" role="status">저장됨</span>
   </div>
   <button id="shortcutBtn" class="header-help" title="단축키 (?)" aria-label="단축키 도움말">?</button>
@@ -993,19 +1003,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
         </span>
         <label><input type="checkbox" id="mirror" /> 좌우 미러</label>
       </div>
-      <div class="group" id="pixelTools" hidden>
-        <span class="gtitle">직접 픽셀</span>
-        <button id="pixelPaintBtn" class="active">칠하기</button>
-        <button id="pixelEraseBtn">지우개</button>
-        <span class="brushSizes" role="group" aria-label="직접 픽셀 브러시">
-          <button class="pixelBrushBtn" data-brush="1" aria-pressed="true">1px</button>
-          <button class="pixelBrushBtn" data-brush="2" aria-pressed="false">2px</button>
-          <button class="pixelBrushBtn" data-brush="3" aria-pressed="false">3px</button>
-        </span>
-        <label title="칠할 색"><input type="color" id="pixelColor" value="#c0392b" /> 색</label>
-        <button id="eyedropperBtn" title="스포이드: 클릭한 픽셀의 색을 가져옵니다">스포이드</button>
-        <button id="pixelClearBtn" title="직접 그린 픽셀을 모두 지웁니다">전체 지우기</button>
-      </div>
       <div class="group">
         <span class="gtitle">직접 그리기</span>
         <label title="마스크 모양 위에 실제 색을 칠합니다. 저장하면 이 그림이 그 마스크의 기본 그림이 됩니다.">
@@ -1043,6 +1040,17 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button type="button" id="undoBtn" class="histBtn" disabled title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
         <button type="button" id="redoBtn" class="histBtn" disabled title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">↷</button>
       </div>
+      <div class="pixelTools" id="pixelTools" role="group" aria-label="픽셀 직접 수정 도구" hidden>
+        <button type="button" id="pixelPaintBtn" class="pixTool active" title="칠하기 (연필)" aria-label="칠하기">✏</button>
+        <button type="button" id="pixelEraseBtn" class="pixTool" title="지우기 (지우개)" aria-label="지우기">⌫</button>
+        <span class="pixBrush" role="group" aria-label="브러시 크기">
+          <button type="button" class="pixelBrushBtn" data-brush="1" aria-pressed="true">1px</button>
+          <button type="button" class="pixelBrushBtn" data-brush="2" aria-pressed="false">2px</button>
+          <button type="button" class="pixelBrushBtn" data-brush="3" aria-pressed="false">3px</button>
+        </span>
+        <input type="color" id="pixelColor" class="pixColor" value="#c0392b" title="칠할 색" aria-label="칠할 색" />
+        <button type="button" id="eyedropperBtn" class="pixTool" title="스포이드: 클릭한 픽셀의 색을 가져옵니다" aria-label="스포이드">💧</button>
+      </div>
       <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
       <div class="stylePicker" id="stylePicker" hidden></div>
     </div>
@@ -1053,16 +1061,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
     </div>
   </section>
   <aside class="panel controls">
-    <div class="pixelSide" id="pixelSide" hidden>
-      <span class="sideLabel">색</span>
-      <button type="button" id="pixelSwatch" class="swatch" title="클릭해서 색 고르기"></button>
-      <input type="color" id="pixelColorHidden" hidden />
-      <span class="sideLabel">빠른 색</span>
-      <div class="ring" id="pixelRing"></div>
-      <span class="sideLabel">스포이드</span>
-      <button type="button" id="eyedropperSide" title="스킨에서 색을 가져옵니다">스포이드</button>
-      <button type="button" id="pixelClearSide" title="직접 그린 픽셀을 모두 지웁니다">전체 지우기</button>
-    </div>
     <div class="sectionTitle" id="comboTitle">조합 미리보기 (16 keys)</div>
     <div id="comboPanel">
       <div class="row">
