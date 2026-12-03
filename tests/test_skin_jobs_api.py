@@ -661,3 +661,35 @@ def test_pixel_editor_drawing_previews_saves_and_reloads(_isolated):
     # An empty drawing is not stored as a change.
     blank = dict(masks, overlay={"grid": [[None] * 64 for _ in range(64)]})
     assert owner.put(f"/api/v1/jobs/{token}/overlay", json={"masks": blank, "index": 1}).json()["changed"] == []
+
+
+def test_style_thumbnails_ignore_the_pixel_editor_drawing(_isolated):
+    """Thumbnails show the style, not the drawing (owner request, 2026-12-04).
+
+    The overlay is stamped last, so it sat on every hair/hat thumbnail and
+    punched holes in the garment-only ones. Mask edits still count."""
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    masks = _editor(owner, token).json()["masks"]
+    grid = [[None] * 64 for _ in range(64)]
+    for x, y in ((10, 12), (11, 12), (21, 26), (22, 27)):     # head front, body front
+        grid[y][x] = [0, 255, 0, 255]
+    drawn = dict(masks, overlay={"grid": grid})
+    for key in ("hair_style", "top_garment"):
+        plain = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": key, "masks": masks, "index": 1})
+        with_drawing = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": key, "masks": drawn, "index": 1})
+        assert plain.status_code == 200 and with_drawing.status_code == 200, with_drawing.text
+        assert [v["skin"] for v in plain.json()["values"]] == [v["skin"] for v in with_drawing.json()["values"]], key
+
+    # A SAVED drawing is left out too (no masks in the request).
+    assert owner.put(f"/api/v1/jobs/{token}/overlay", json={"masks": drawn, "index": 1}).status_code == 200
+    saved = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "hair_style", "index": 1})
+    plain = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "hair_style", "masks": masks, "index": 1})
+    assert [v["skin"] for v in saved.json()["values"]] == [v["skin"] for v in plain.json()["values"]]
+
+    # The editor's actual preview still shows the drawing.
+    import base64, io
+    from PIL import Image
+    prev = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": drawn, "index": 1}).json()["skin"]
+    img = Image.open(io.BytesIO(base64.b64decode(prev.split(",", 1)[1]))).convert("RGBA")
+    assert img.getpixel((10, 12)) == (0, 255, 0, 255)

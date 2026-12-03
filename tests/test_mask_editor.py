@@ -1369,3 +1369,15 @@ def test_draft_backups_keep_only_the_newest(tmp_path, monkeypatch):
     # The newest backup is the draft before the last save (n = 4).
     import json
     assert json.loads(kept[-1].read_text(encoding="utf-8"))["masks"]["overlay"]["n"] == 4
+
+
+def test_dev_style_thumbnails_ignore_the_pixel_editor_drawing():
+    """Same rule as the job editor: thumbnails show the style, not the drawing."""
+    c = TestClient(mod.app)
+    masks = c.get("/api/defaults").json()["masks"]
+    grid = [[None] * 64 for _ in range(64)]
+    grid[12][10] = [0, 255, 0, 255]
+    drawn = dict(masks, overlay={"grid": grid})
+    a = c.post("/api/variants", json={"key": "hair_style", "masks": masks}).json()
+    b = c.post("/api/variants", json={"key": "hair_style", "masks": drawn}).json()
+    assert [v["skin"] for v in a["values"]] == [v["skin"] for v in b["values"]]
