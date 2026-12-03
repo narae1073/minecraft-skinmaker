@@ -120,7 +120,7 @@ main {
   color: #f4f0e8;
   background: #1d4ed8;
 }
-.maskTargetBar .mtLayer[data-layer="L2"] { background: #c2410c; }
+.maskTargetBar .mtLayer[data-layer="L2"] { background: #f0a060; color: #1b1712; }
 .maskTargetBar .mtLayer[hidden] { display: none; }
 .maskTargetBar.mtNone {
   background: repeating-linear-gradient(135deg, rgba(220, 60, 60, 0.22) 0 10px, rgba(220, 60, 60, 0.10) 10px 20px), var(--mc-panel-3, #332c25);
@@ -518,28 +518,60 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-radius: 4px;
   cursor: pointer;
 }
+/* Matches the atlas L2 label colour, so "L2" means the same orange everywhere. */
 .layer3dBtn[data-layer="L2"] {
-  background: rgba(58, 36, 20, 0.92);
-  border-color: #c2410c;
+  background: #f0a060;
+  border-color: #ffc894;
+  color: #1b1712;
 }
-.viewerTarget {
+/* Undo/redo live over the viewer now: curved-arrow icons, top-right. */
+.viewerHistory {
   position: absolute;
   top: 10px;
   right: 10px;
-  left: 70px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+}
+.histBtn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font: 700 19px/1 "NeoDunggeunmo", system-ui, sans-serif;
+  color: #f4f0e8;
+  background: rgba(29, 42, 68, 0.94);
+  border: 2px solid #4a6ba8;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.histBtn:hover:not(:disabled) { background: rgba(45, 66, 105, 0.98); border-color: #7fb0ff; }
+.histBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* The edit-target band sits immediately right of the L1/L2 button, so the two
+   read as one group at the top-left of the viewer. */
+.viewerTarget {
+  position: absolute;
+  top: 10px;
+  left: 64px;
+  right: auto;
   z-index: 5;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: 6px;
   pointer-events: none;
   font: 700 13px "NeoDunggeunmo", system-ui, sans-serif;
   color: #1b1712;
-  text-align: right;
+  text-align: left;
+  max-width: calc(100% - 120px);
 }
-.viewerTarget span { padding: 4px 8px; background: rgba(232, 180, 60, 0.95); border: 2px solid #1b1712; }
-.viewerTarget b { padding: 4px 8px; color: #f4f0e8; background: #1d4ed8; border: 2px solid #1b1712; }
-.viewerTarget b[data-layer="L2"] { background: #c2410c; }
+.viewerTarget span {
+  padding: 4px 8px;
+  background: rgba(232, 180, 60, 0.95);
+  border: 2px solid #1b1712;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .viewerTarget.none span { color: #fff; background: rgba(220, 60, 60, 0.95); }
 .styleCats {
   position: absolute;
@@ -984,8 +1016,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
       </div>
       <div class="group">
         <span class="gtitle">기록</span>
-        <button id="undoBtn" disabled title="Ctrl+Z">Undo</button>
-        <button id="redoBtn" disabled title="Ctrl+Y / Ctrl+Shift+Z">Redo</button>
         <button id="resetBtn" title="모든 마스크를 절차적 seed(초기 상태)로 — 조합 설정은 유지">초기 상태로</button>
       </div>
     </div>
@@ -1000,6 +1030,10 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <button type="button" id="layer3dBtn" class="layer3dBtn" data-layer="L2"
               title="3D에서 칠할 레이어 — 눌러서 전환">L2</button>
       <div class="viewerTarget" id="viewerTarget" aria-live="polite"></div>
+      <div class="viewerHistory" role="group" aria-label="실행 취소 / 다시 실행">
+        <button type="button" id="undoBtn" class="histBtn" disabled title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
+        <button type="button" id="redoBtn" class="histBtn" disabled title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">↷</button>
+      </div>
       <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
       <div class="stylePicker" id="stylePicker" hidden></div>
     </div>
