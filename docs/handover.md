@@ -71,6 +71,33 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+## Top garment styling: `skinmaker/garments.py` (2026-12-03)
+
+Every top used to be one flat block with the generic structure tags (one
+zipper/button line/collar/pocket pair, same place on every garment), and
+vest/overalls/apron were drawn as full shirts. `garments.dress_top` now styles
+each top after the arms, inside its own mask, skipping hair cells, and places
+the tags where that garment has them:
+
+- tee/sweater/dress: crew or V neckline with ribbing; sweater ribbed hem/cuffs;
+  dress waist seam and a knee-length skirt (`dress_top_legs`, after the legs).
+- shirt: collar points (a crew/V tag gets a neckline), placket on u4, one chest
+  pocket. jacket: lapels when open, a suit V when worn over a shirt/tie, stand
+  collar otherwise; hem band, cuffs, flap pockets.
+- vest/uniform: V with the shirt and tie (tie from row 1, the approved layout);
+  vest armholes/pointed hem, blazer buttons, pockets and back vent.
+- overalls/apron: the inner top shows round the bib/apron (skin when there is no
+  inner top and no sleeves); straps cross on the back; the apron ties with a bow
+  and runs down the thighs. `SLEEVELESS_OVER` tops take their sleeves from the
+  inner top.
+- **hoodie is the owner's**: it keeps `structure.apply_structure` unchanged.
+- Cuffs: only an inner shirt/knit shows a cuff at the wrist (a tee does not).
+- The dress mask's leg faces were a seeding artefact (only the hem row); they
+  now cover rows 0-5 in the asset and the local draft.
+
+All 28,160 top x sleeve x closure x collar x pocket x inner x tie x model
+renders pass `validate_image` with the mirror check. Sheets: `out/tops_*.png`.
+
 ## Classification crop (2026-12-03)
 
 The VLM sees `classify.prepare`'s crop, not the photo. Full-body crops now reach

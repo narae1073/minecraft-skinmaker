@@ -27,6 +27,7 @@ from . import reference_pack as RP
 from . import attribute_masks as AM
 from .hood_masks import apply_hood_masks, load_hood_masks
 from .structure import apply_structure
+from . import garments as GS
 from .format import HEAD_ACCESSORY_LAYER, TEXTURE_SIZE  # noqa: F401  (규칙 문서화용: ACC.는 손대지 않는다)
 
 FACE_SHADE = {
@@ -576,7 +577,8 @@ def render_body(
                     except ValueError:
                         continue
 
-    apply_structure(canvas, attrs, colors, masks=masks)
+    # Structure tags (collar/closure/pockets) are placed per garment by
+    # garments.dress_top, after the arms; it skips the hair-drape cells.
 
     # 관측된 긴 머리만 몸통으로 연장한다. 뒷면/옆면은 턱 아래 마스크 길이,
     # 앞면은 셔츠 중앙을 가리지 않도록 양쪽 바깥 2열에 어깨 가닥만 그린다.
@@ -633,6 +635,12 @@ def render_arms(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
     shirt_base = colors["top"] if top_garment != "none" else None
     use_texture = texture is not None and pattern in COMPLEX_PATTERNS
     pattern_on_sleeve = "plain" if pattern == "graphic" else pattern
+    if top_garment in GS.SLEEVELESS_OVER:
+        # A vest, overalls or apron has no sleeves: the ones you see belong to
+        # the top underneath (they were drawn in the vest's colour).
+        shirt_base = colors.get("inner") or shirt_base
+        use_texture = False
+        pattern_on_sleeve = "plain"
     sleeve_value = attrs.get("sleeve_len") or sleeve
     top_value = attrs.get("top_garment")
 
@@ -694,7 +702,9 @@ def render_arms(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
 
 def _render_cuffs(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes, sleeve: str, masks: dict | None = None) -> None:
     """겹쳐 입은 상의: 긴/3-4 소매 끝행에 안쪽 옷(셔츠 커프스)이 보인다 (2026-10-21)."""
-    if attrs.get("inner_top") == "none" or sleeve not in ("long", "three_quarter"):
+    # Only a long-sleeved inner top shows at the wrist: a tee under a jacket
+    # has no cuff (it used to draw a white band there).
+    if attrs.get("inner_top") not in ("shirt", "knit") or sleeve not in ("long", "three_quarter"):
         return
     row = SLEEVE_ROWS.get(sleeve, -1)
     if row < 0:
@@ -1733,8 +1743,11 @@ def render(
                 drape=drape, drape_tones=drape_tones, hide_back_drape=hide_back_drape,
                 hide_body_back_hair=hide_body_back_hair, masks=masks,
                 texture=observed.top_texture)
-    render_arms(canvas, colors, attrs, pattern, resolve_sleeve(attrs, observed),
+    sleeve = resolve_sleeve(attrs, observed)
+    render_arms(canvas, colors, attrs, pattern, sleeve,
                 alt=alt, texture=observed.top_texture, thickness=thickness, masks=masks)
+    GS.dress_top(canvas, attrs, colors, masks, skip=body_cells or frozenset(),
+                 face_shade=FACE_SHADE, sleeve_end=SLEEVE_ROWS.get(sleeve, 3))
     render_legs(
         canvas, colors, attrs, resolved_bottom, shoe_two_tone=shoe_two_tone,
         skirt_rows=observed.skirt_hem_rows, pattern=pattern, alt=alt,
@@ -1742,6 +1755,7 @@ def render(
     )
     apply_bottom_masks(canvas, colors, attrs, masks)
     apply_top_leg_masks(canvas, colors, attrs, masks)
+    GS.dress_top_legs(canvas, attrs, colors, masks, face_shade=FACE_SHADE)
     if observed.hair_overlay:
         render_hair_overlay(canvas, colors, hair_stencil, attrs.get("hair_length"), style,
                             pack=pack, seed=seed, drape=drape, drape_tones=drape_tones,

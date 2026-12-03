@@ -55,11 +55,13 @@ from skinmaker import hairstencil as HS
 # 재기록 — 2026-11-01 chin-row flip + reference body drape (이전: reference L1 shape/tones/L2). 이전: 2026-10-21 L2 부피 셸 도입. 이후 rule 경로가 조용히 변하면 잡는다.
 # 2026-12-01: the arm `bottom` cap (the palm) is skin for every sleeve length; it
 # used to take the shirt colour, so every hash moved.
+# Re-pinned 2026-12-03: the tee gained a crew neckline and hem (garments.py);
+# only body L1 pixels changed, hair/head/legs are identical.
 NOISE_OFF_GOLDEN = {
-    "short": "ba8e1ca369574c00",
-    "medium": "e77a9b611945a9f9",
-    "long": "c96658d77d7e16cc",
-    "very_long": "f66c7048ad3de7c8",
+    "short": "50c7b2efd70db224",
+    "medium": "60b866cf62541be4",
+    "long": "7e784216e238c111",
+    "very_long": "2a487be3593b0d7b",
 }
 
 
@@ -144,12 +146,18 @@ def test_layered_top_renders_collar_tie_and_cuffs():
 
 
 def test_single_top_keeps_skin_neck():
-    """단일 상의(기본 inner_top=none)는 기존 목 = 피부 그대로 (회귀 방지)."""
+    """단일 상의(기본 inner_top=none)는 목 = 피부 (회귀 방지).
+
+    2026-12-03: the tee neck is a crew neckline - a 2px skin opening on the top
+    row with ribbing under and beside it (it was a bare 2x2 skin square)."""
     base = observed()
     canvas = R.render(base, attrs(), ())
     skin = shade(rgba(base.skin.hex), 0.86)[:3]
-    assert canvas.get("body", "front", 3, 0)[:3] == skin
-    assert canvas.get("body", "front", 4, 1)[:3] == skin
+    top = shade(rgba(base.top.hex), R.FACE_SHADE["front"])[:3]
+    for u in (3, 4):
+        assert canvas.get("body", "front", u, 0)[:3] == skin
+        rib = canvas.get("body", "front", u, 1)[:3]
+        assert rib != skin and sum(rib) < sum(top), rib
 
 
 def test_tie_only_when_color_measured():
@@ -414,7 +422,7 @@ def test_mask_stencil_renders_body_back_sides_and_front_shoulder_strands(model):
     for u in (0, 1, 6, 7):
         assert _hairish(canvas.getpixel((front.x + u, front.y + 1)), base.hair.hex, "front")
     assert canvas.getpixel((front.x + 3, front.y + 0))[:3] == shade(rgba(base.skin.hex), 0.86)[:3]
-    assert canvas.getpixel((front.x + 4, front.y + 1))[:3] == shade(rgba(base.skin.hex), 0.86)[:3]
+    assert canvas.getpixel((front.x + 4, front.y + 0))[:3] == shade(rgba(base.skin.hex), 0.86)[:3]
     assert canvas.getpixel((front.x + 3, front.y + 2))[:3] == shade(rgba(base.top.hex), R.FACE_SHADE["front"])[:3]
     assert validate_image(canvas, model) == []
 
@@ -488,7 +496,9 @@ def test_graphic_has_no_placeholder_square():
     canvas = R.render(obs, attrs(pattern="graphic"), (), "classic")
     front = get_layout("classic").face("body", "front", 0)
     base = shade(rgba(obs.top.hex), R.FACE_SHADE["front"])[:3]
-    neck = {(3, 0), (4, 0), (3, 1), (4, 1)}  # inner_top=none → 맨목
+    # inner_top=none: the crew neckline (skin opening + ribbing) and the hem
+    # row are the tee's own details, not a placeholder.
+    neck = {(3, 0), (4, 0), (3, 1), (4, 1), (2, 0), (5, 0)} | {(u, 11) for u in range(8)}
     for v in range(12):
         for u in range(8):
             got = canvas.image.getpixel((front.x + u, front.y + v))[:3]
@@ -1443,3 +1453,61 @@ def test_plaid_is_drawn_from_the_palette_not_downsampled():
     reds = [p for p in px if p[0] > p[1] + 60]
     assert len(reds) >= 8, "the drawn tartan should carry red bands"
     assert validate_image(canvas.image, "classic") == []
+
+
+# --- garment styling (garments.py, 2026-12-03) -----------------------------
+
+def _inner_obs():
+    return dataclasses.replace(observed(), inner=C.ColorSample("#e9eef3", 0.5, True, (233, 238, 243), 80))
+
+
+def test_sleeveless_tops_take_their_sleeves_from_the_inner_top():
+    """A vest/overalls/apron has no sleeves: the sleeves seen are the shirt's."""
+    for top in ("vest", "overalls", "apron"):
+        canvas = R.render(_inner_obs(), attrs(top_garment=top, inner_top="shirt", sleeve_len="long"), ())
+        assert canvas.get("r_arm", "front", 1, 5)[:3] == rgba("#e9eef3")[:3], top
+        assert canvas.get("l_arm", "front", 1, 5)[:3] == rgba("#e9eef3")[:3], top
+
+
+def test_overalls_show_the_inner_top_round_the_bib_and_straps():
+    canvas = R.render(_inner_obs(), attrs(top_garment="overalls", inner_top="tee", sleeve_len="short"), ())
+    inner = rgba("#e9eef3")[:3]
+    top = shade(rgba(observed().top.hex), R.FACE_SHADE["front"])[:3]
+    assert canvas.get("body", "front", 0, 6)[:3] == inner          # beside the bib
+    assert canvas.get("body", "front", 2, 1)[:3] == inner          # chest above it
+    assert canvas.get("body", "front", 1, 1)[:3] == top            # strap
+    assert canvas.get("body", "front", 2, 10)[:3] == top           # bib
+    back = shade(rgba(observed().top.hex), R.FACE_SHADE["back"])[:3]
+    assert canvas.get("body", "back", 1, 0)[:3] == back            # crossing straps
+    assert canvas.get("body", "back", 0, 3)[:3] != back
+
+
+def test_a_bare_vest_shows_skin_not_a_shirt():
+    canvas = R.render(observed(), attrs(top_garment="vest", inner_top="none", sleeve_len="none"), ())
+    skin = shade(rgba(observed().skin.hex), R.FACE_SHADE["front"])[:3]
+    assert canvas.get("body", "front", 3, 2)[:3] == skin           # inside the V
+
+
+def test_a_tee_underneath_shows_no_wrist_cuff():
+    canvas = R.render(_inner_obs(), attrs(top_garment="jacket", inner_top="tee", sleeve_len="long",
+                                          closure_type="open"), ())
+    assert canvas.get("r_arm", "front", 1, 9)[:3] != rgba("#e9eef3")[:3]
+
+
+def test_the_hoodie_keeps_the_generic_structure():
+    """The hoodie is the owner's hand-edited garment: garments.py leaves it on
+    structure.apply_structure, exactly as before."""
+    from skinmaker import garments as GS
+    assert "hoodie" not in GS.RECIPES
+
+
+def test_published_dress_covers_the_thighs():
+    """The dress leg faces were a seeding artefact (only the hem row), so a
+    dress rendered as bare legs with a line at the knee."""
+    from conftest import use_real_attribute_masks
+    use_real_attribute_masks()
+    canvas = R.render(observed(), attrs(top_garment="dress", bottom_garment="dress", sleeve_len="short"), ())
+    top = shade(rgba(observed().top.hex), R.FACE_SHADE["front"])[:3]
+    skin = shade(rgba(observed().skin.hex), R.FACE_SHADE["front"])[:3]
+    assert canvas.get("r_leg", "front", 1, 1)[:3] == top
+    assert canvas.get("r_leg", "front", 1, 7)[:3] == skin
