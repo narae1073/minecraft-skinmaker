@@ -1186,6 +1186,8 @@ def test_pixel_tools_live_over_the_viewer():
     tools = rule(".viewerTools")
     assert "display: flex" in tools
     assert "position: absolute" not in tools, "the bar positions it, not the tools"
+    # The tool buttons stack downward; the brush sizes stay a row.
+    assert "flex-direction: column" in tools, "tools are a vertical column"
 
     # The removed side-panel controls are gone from the markup...
     for dead in ("pixelSwatch", "pixelRing", "pixelColorHidden", "eyedropperSide",
@@ -1227,7 +1229,10 @@ def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
         m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
         return " ".join(m.group(1).split()) if m else ""
 
-    tool = rule(".pixTool")
+    # Match the rule that DEFINES the chip, not the layout override.
+    import re as _re
+    m = _re.search(r"(?m)^\.pixTool\s*\{([^}]*)\}", html)
+    tool = " ".join(m.group(1).split()) if m else ""
     assert "background: #ffffff" in tool, "tool chips are white"
     assert "border-radius: 7px" in tool, "rounded square, not a hard corner"
     assert "text-shadow: none" in tool

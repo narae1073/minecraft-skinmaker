@@ -500,18 +500,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   right: 10px;
   z-index: 6;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
 }
+/* The drawing tools stack vertically down the right edge; the brush sizes stay a
+   row so three tiny buttons do not become a tall ladder. */
 .viewerTools {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 4px;
   padding: 4px 5px;
   background: rgba(23, 19, 15, 0.9);
   border: 2px solid var(--mc-edge);
   border-radius: 9px;
 }
+.viewerTools .pixTool { align-self: center; }
 .viewerTools[hidden] { display: none !important; }
 .pixTool {
   display: grid;
