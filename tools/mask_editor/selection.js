@@ -175,10 +175,11 @@ export function migratePaint(entry) {
   return entry;
 }
 
-// Keys whose `paint` the renderer actually reads. Paint on any other key (hair,
-// garments) showed in the atlas but never rendered, and hair normalisation drops
-// it on save, so the editor refuses it instead of storing invisible artwork.
-export const PAINT_RENDERED_KEYS = ['headwear'];
+// Keys whose `paint` the renderer actually reads: hats, and since 2026-12-04
+// the top and bottom garments (render.apply_garment_paint). Paint on any other
+// key (hair) would show in the atlas but never render, and hair normalisation
+// drops it on save, so the editor refuses it instead of storing invisible art.
+export const PAINT_RENDERED_KEYS = ['headwear', 'top_garment', 'bottom_garment'];
 
 export function paintIsRendered(key) {
   return PAINT_RENDERED_KEYS.includes(key);

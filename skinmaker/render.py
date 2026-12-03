@@ -1560,6 +1560,56 @@ def _clear_l2_under_l1(canvas: SkinCanvas, masks: dict | None, key: str, value: 
                 canvas.put("head", face, u, v, (0, 0, 0, 0), 1)
 
 
+# Garments that render their hand-drawn shading (owner request 2026-12-04; it
+# was hats only). key -> the parts the garment's paint may cover.
+PAINT_GARMENTS = (
+    ("top_garment", ("body", "r_arm", "l_arm", "r_leg", "l_leg"), "top"),
+    ("bottom_garment", ("r_leg", "l_leg"), "bottom"),
+)
+
+
+def apply_garment_paint(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
+                        masks: dict | None, layer_name: str) -> dict:
+    """Draw the owner's shading (`entry.paint`) of the top and bottom garments.
+
+    Same rule as the hats: the paint stores BRIGHTNESS only and the hue is the
+    photo's garment colour, so one drawing fits every photo. A cell is drawn
+    only where the garment's mask is on. Grids are in stored atlas columns
+    (mirror=False, like every limb mask); a 4 px grid on a 3 px slim LEFT limb
+    keeps its last columns so a mirrored pair stays mirrored.
+
+    Returns {(x, y): colour} of the pixels drawn, so the noise pass can leave
+    them alone (a drawn shade is deliberate, like the hat's).
+    """
+    drawn: dict = {}
+    layer = 0 if layer_name == "L1" else 1
+    for key, parts, colour_key in PAINT_GARMENTS:
+        value = attrs.get(key)
+        base = colors.get(colour_key)
+        if value in (None, "none") or base is None or not AM.has_paint(masks or {}, key, value):
+            continue
+        for part in parts:
+            for face in canvas.layout.part(part, layer).faces:
+                paint = AM.get_paint(masks or {}, key, value, part, face, layer_name)
+                if not paint:
+                    continue
+                grid = AM.get_mask(masks or {}, key, value, layer_name, part, face)
+                f = canvas.layout.face(part, face, layer)
+                for v in range(min(len(paint), f.h)):
+                    row = paint[v] or []
+                    off = max(0, len(row) - f.w) if part.startswith("l_") else 0
+                    for u in range(f.w):
+                        su = u + off
+                        if su >= len(row) or not row[su]:
+                            continue
+                        if grid is not None and not (v < len(grid) and su < len(grid[v]) and grid[v][su]):
+                            continue
+                        c = shade(base, (row[su] / 100.0) * FACE_SHADE.get(face, 1.0))
+                        canvas.put(part, face, u, v, c, layer, mirror=False)
+                        drawn[(f.x + u, f.y + v)] = c
+    return drawn
+
+
 def _paint_hat(canvas: SkinCanvas, attrs: Attributes, masks: dict | None,
                hat_color: str | None = None, colors: dict | None = None) -> None:
     """Paint the headwear mask cells last, over hair and skin.
@@ -1756,6 +1806,8 @@ def render(
     apply_bottom_masks(canvas, colors, attrs, masks)
     apply_top_leg_masks(canvas, colors, attrs, masks)
     GS.dress_top_legs(canvas, attrs, colors, masks, face_shade=FACE_SHADE)
+    # The owner's garment shading, L1 before the hair so strands stay on top.
+    garment_paint = apply_garment_paint(canvas, colors, attrs, masks, "L1")
     if observed.hair_overlay:
         render_hair_overlay(canvas, colors, hair_stencil, attrs.get("hair_length"), style,
                             pack=pack, seed=seed, drape=drape, drape_tones=drape_tones,
@@ -1771,10 +1823,18 @@ def render(
     # Garment L2 after the hair: the hair masks clear body L2 cells they do not
     # own, which erased any top overlay painted earlier.
     apply_top_l2_masks(canvas, colors, attrs, masks)
+    garment_paint.update(apply_garment_paint(canvas, colors, attrs, masks, "L2"))
     if noise_seed is not None:
         # Reference-shaded hair keeps its strands: block noise would stamp
         # 2-3px squares over them (refs have no such texture on hair).
         keep = _hair_pixels(canvas, hair_cells, body_cells) if (hair_cells or body_cells) else {}
+        # Hand-drawn garment shading is deliberate too (hats are painted after
+        # the noise for the same reason). Only cells still showing it: hair
+        # drawn over a shaded cell wins.
+        px0 = canvas.image.load()
+        for xy, c in garment_paint.items():
+            if px0[xy] == c:
+                keep.setdefault(xy, c)
         _apply_noise(canvas, noise_seed, noise_level)
         px = canvas.image.load()
         for xy, c in keep.items():

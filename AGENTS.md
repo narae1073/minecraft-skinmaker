@@ -189,8 +189,11 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   the L2 cell at the same spot (the cap's L2 brim took the L1 art) and an L2 edit
   show up on L1. The legacy flat form is still read (`AM.paint_layers` /
   `paintLayersOf` split it onto the layer whose mask holds each cell, L1 first)
-  but is never written. Only `headwear.*` paint is rendered; the editor refuses
-  pixel paint on other keys instead of storing invisible art.
+  but is never written. `headwear.*`, `top_garment.*` and `bottom_garment.*` paint
+  is rendered (garments since 2026-12-04, `render.apply_garment_paint`: L1 before
+  the hair, L2 after the garment L2, kept out of the noise); the editor refuses
+  paint on other keys instead of storing invisible art. Garment limb paint must
+  MIRROR like the masks: `MP.asymmetric_faces` reports `paint:L1/r_arm.front`.
 - **A hat or hood-up L1 clears the head L2 above it** (`_clear_l2_under_l1`), so
   hair L2 never floats over the hat; cells the hat does not cover keep their L2.
   The hat's own L2 cells are exempt (they are part of the hat).
