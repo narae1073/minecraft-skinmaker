@@ -1621,11 +1621,15 @@ function bindPixelEditor() {
   // Two eyedropper buttons (toolbar + side panel) share one state.
   const toggleEyedropper = () => {
     state.eyedropper = !state.eyedropper;
-    for (const id of ('#eyedropperBtn', '#eyedropperSide')) {
+    // An ARRAY, not a parenthesised pair: `('#a', '#b')` is the comma operator,
+    // which yields only '#b', and for...of then walks that string character by
+    // character - `$('#')` throws a SyntaxError that aborted boot() and left the
+    // atlas and 3D view permanently blank.
+    for (const id of ['#eyedropperBtn', '#eyedropperSide']) {
       const b = $(id); if (b) b.classList.toggle('active', state.eyedropper);
     }
   };
-  for (const id of ('#eyedropperBtn', '#eyedropperSide')) {
+  for (const id of ['#eyedropperBtn', '#eyedropperSide']) {
     const b = $(id); if (b) b.onclick = toggleEyedropper;
   }
   // Round swatch opens the native picker; the ring is a quick palette.

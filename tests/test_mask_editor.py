@@ -985,3 +985,24 @@ def test_editor_fetches_always_send_the_auth_cookie():
     assert "setWithCredentials" in viewer_js, (
         "the 3D texture loader must send the auth cookie"
     )
+
+
+def test_editor_scripts_have_no_parenthesised_for_of_lists():
+    """`for (const x of ('#a', '#b'))` is the comma operator, not an array.
+
+    It yields only '#b', and for...of then walks that STRING character by
+    character, so `$('#')` throws a SyntaxError. That exception aborted boot()
+    inside bindButtons(), leaving the atlas and the 3D view permanently blank -
+    the "skin never loads" report (2026-12-03). Every list in a for...of must be
+    a real array literal.
+    """
+    import re
+    from pathlib import Path
+
+    # A quoted string literal at the start of the parenthesised list is what makes
+    # it a comma expression; `(state.models || [])` is a harmless array expression.
+    pat = re.compile(r"for\s*\(\s*(?:const|let|var)\s+\w+\s+of\s*\(\s*['\"]")
+    for path in sorted(Path("tools/mask_editor").glob("*.js")):
+        text = path.read_text(encoding="utf-8")
+        hits = [m.group(0) for m in pat.finditer(text)]
+        assert not hits, f"{path.name}: parenthesised for...of list: {hits}"
