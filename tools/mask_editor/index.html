@@ -494,28 +494,31 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 /* One horizontal strip at the top right of the viewer: undo/redo, then the
    pixel tools on the same line. */
+/* One column at the top right: undo/redo first, the drawing tools under it. */
 .viewerBar {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 6;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
 }
 /* The drawing tools stack vertically down the right edge; the brush sizes stay a
    row so three tiny buttons do not become a tall ladder. */
+/* No framing box: the chips sit straight on the viewer, like undo/redo above.
+   Width matches the undo/redo pair so both rows share the same left and right
+   edge; the contents are centred inside it. */
 .viewerTools {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 4px;
-  padding: 4px 5px;
-  background: rgba(23, 19, 15, 0.9);
-  border: 2px solid var(--mc-edge);
-  border-radius: 9px;
+  width: 72px;
+  box-sizing: border-box;
 }
-.viewerTools .pixTool { align-self: center; }
+.viewerTools .pixBrush { width: 100%; }
 .viewerTools[hidden] { display: none !important; }
 .pixTool {
   display: grid;
@@ -555,12 +558,15 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .pixBrush .pixelBrushBtn:hover:not([aria-pressed="true"]) { background: #f2ede4; }
 .pixBrush .pixelBrushBtn[aria-pressed="true"] { background: var(--mc-gold); color: #1b1712; }
-/* Scoped to .pixelTools: the generic `input[type="color"]` rule is MORE specific
-   than a bare class, so it forced 44x30 and the dark slot background. */
-.pixelTools input[type="color"].pixColor {
-  width: 100%;
-  height: 28px;
+/* Scoped to the tool group by ID: the generic `input[type="color"]` rule is MORE
+   specific than a bare class, so it forced 44x30 and the dark slot background. */
+#pixelTools input[type="color"].pixColor {
+  /* Same footprint as a tool chip, so the column reads as one stack. */
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   padding: 0;
+  box-sizing: border-box;
   border: 2px solid rgba(0, 0, 0, 0.55);
   border-radius: 7px;
   background: #ffffff;
