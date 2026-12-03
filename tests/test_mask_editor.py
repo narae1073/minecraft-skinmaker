@@ -1188,6 +1188,14 @@ def test_pixel_tools_live_over_the_viewer():
     assert "position: absolute" not in tools, "the bar positions it, not the tools"
     # The tool buttons stack downward; the brush sizes stay a row.
     assert "flex-direction: column" in tools, "tools are a vertical column"
+    # ...and the whole cluster sits UNDER undo/redo, not beside it. Use the LAST
+    # declaration: a later `flex-direction` wins in the browser.
+    bar_dir = re.findall(r"flex-direction:\s*(\w+)", rule(".viewerBar"))
+    assert bar_dir and bar_dir[-1] == "column", f"viewer bar stacks vertically: {bar_dir}"
+    # No framing box around the tools: they sit straight on the viewer.
+    # `box-sizing: border-box` contains the word too, so match the property.
+    assert not re.search(r"(^|;)\s*border\s*:", tools), f"no frame on the tool box: {tools}"
+    assert not re.search(r"(^|;)\s*background\s*:", tools), "no panel fill either"
 
     # The removed side-panel controls are gone from the markup...
     for dead in ("pixelSwatch", "pixelRing", "pixelColorHidden", "eyedropperSide",
@@ -1240,9 +1248,10 @@ def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
     assert "stroke=\"currentColor\"" in block
 
     # The colour input must beat the generic `input[type=color]` rule (44x30, dark).
-    color = rule('.pixelTools input[type="color"].pixColor')
+    color = rule('#pixelTools input[type="color"].pixColor')
     assert "background: #ffffff" in color
-    assert "width: 100%" in color
+    # Square, the same footprint as a tool chip, so the column lines up.
+    assert "width: 34px" in color and "height: 34px" in color
 
 
 def test_pixel_tools_share_the_redo_row_and_are_exclusive():
