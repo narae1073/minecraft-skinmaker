@@ -358,16 +358,27 @@ function paintOverlay(x, y, value) {
   return true;
 }
 
-// Pick the colour under the cursor from the last render (what the user sees).
+// Pick the colour the user can SEE at this atlas cell.
+//
+// The drawing sits on top of the rendered skin, so a painted cell must win; below
+// it is the server render, which is what makes sampling the original skin work at
+// all (the overlay alone only knew about painted cells).
 function pickOverlayColor(x, y) {
-  if (!state.baseImg || x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
-  const c = document.createElement('canvas');
-  c.width = c.height = OVERLAY_SIZE;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(state.baseImg, 0, 0, OVERLAY_SIZE, OVERLAY_SIZE);
-  const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
-  if (!a) return false;
-  state.pixelColor = rgbToHex([r, g, b]);
+  if (x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
+  let rgb = null;
+  const drawn = overlayAt(x, y);
+  if (drawn && drawn[3]) {
+    rgb = [drawn[0], drawn[1], drawn[2]];
+  } else if (state.baseImg) {
+    const c = document.createElement('canvas');
+    c.width = c.height = OVERLAY_SIZE;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(state.baseImg, 0, 0, OVERLAY_SIZE, OVERLAY_SIZE);
+    const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
+    if (a) rgb = [r, g, b];
+  }
+  if (!rgb) return false;
+  state.pixelColor = rgbToHex(rgb);
   const input = $('#pixelColor');
   if (input) input.value = state.pixelColor;
   return true;
@@ -773,7 +784,7 @@ function paintTexel(U, V, value) {
   // is a full-colour drawing layer that the renderer applies last.
   if (state.editorMode === 'pixel') {
     if (state.eyedropper) {
-      if (pickOverlayColor(U, V)) { state.eyedropper = false; const b = $('#eyedropperBtn'); if (b) b.classList.remove('active'); }
+      if (pickOverlayColor(U, V)) setPixelTool('paint');
       return false;
     }
     const v = state.pixelTool === 'erase' ? 0 : value;
@@ -827,10 +838,7 @@ function paintFaceCell(face, layer, u, v, value) {
   if (state.editorMode === 'pixel') {
     if (state.eyedropper) {
       const at = overlayFromFace(box, u, v);
-      if (at && pickOverlayColor(at[0], at[1])) {
-        state.eyedropper = false;
-        const b = $('#eyedropperBtn'); if (b) b.classList.remove('active');
-      }
+      if (at && pickOverlayColor(at[0], at[1])) setPixelTool('paint');
       return false;
     }
     const at = overlayFromFace(box, u, v);
@@ -1566,6 +1574,20 @@ function renderPalette() {
   }
 }
 
+// The pixel editor has exactly one active tool: paint / erase / eyedropper.
+// They used to be two pieces of state (pixelTool plus an independent `eyedropper`
+// flag), so the pencil and the eyedropper could both look selected.
+function setPixelTool(tool) {
+  state.pixelTool = tool;
+  state.eyedropper = tool === 'eyedropper';
+  const map = { paint: '#pixelPaintBtn', erase: '#pixelEraseBtn', eyedropper: '#eyedropperBtn' };
+  for (const [name, sel] of Object.entries(map)) {
+    const b = $(sel);
+    if (b) b.classList.toggle('active', name === tool);
+  }
+  scheduleDraw();
+}
+
 // Switch between the mask editor and the full-colour pixel editor.
 // The colour lives in the viewer toolbar's square picker; there is no side panel.
 function paintSwatchUi() {
@@ -1606,13 +1628,10 @@ function bindPixelEditor() {
   }
   const paint = $('#pixelPaintBtn');
   const erase = $('#pixelEraseBtn');
-  const setTool = (tool) => {
-    state.pixelTool = tool;
-    if (paint) paint.classList.toggle('active', tool === 'paint');
-    if (erase) erase.classList.toggle('active', tool === 'erase');
-  };
-  if (paint) paint.onclick = () => setTool('paint');
-  if (erase) erase.onclick = () => setTool('erase');
+  const dropBtn = $('#eyedropperBtn');
+  if (paint) paint.onclick = () => setPixelTool('paint');
+  if (erase) erase.onclick = () => setPixelTool('erase');
+  if (dropBtn) dropBtn.onclick = () => setPixelTool(state.pixelTool === 'eyedropper' ? 'paint' : 'eyedropper');
   for (const b of document.querySelectorAll('.pixelBrushBtn')) {
     b.setAttribute('aria-pressed', String(Number(b.dataset.brush) === state.brush));
     b.onclick = () => {
@@ -1623,12 +1642,6 @@ function bindPixelEditor() {
       scheduleDraw();
     };
   }
-  const toggleEyedropper = () => {
-    state.eyedropper = !state.eyedropper;
-    const b = $('#eyedropperBtn'); if (b) b.classList.toggle('active', state.eyedropper);
-  };
-  const dropBtn = $('#eyedropperBtn');
-  if (dropBtn) dropBtn.onclick = toggleEyedropper;
   const clear = $('#pixelClearBtn');
   if (clear) {
     clear.onclick = () => {
