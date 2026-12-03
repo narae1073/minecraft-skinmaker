@@ -897,11 +897,14 @@ def test_variants_render_every_value_of_a_category_with_its_parts():
     c = TestClient(mod.app)
     d = c.get("/api/defaults").json()
 
+    from skinmaker import variants as V
+
     def get(key):
         r = c.post("/api/variants", json={"key": key, "combo": d["combo"], "masks": d["masks"]})
         assert r.status_code == 200, r.text
         values = r.json()["values"]
-        assert [v["value"] for v in values] == list(d["enums"][key])
+        assert [v["value"] for v in values] == list(V.values_for(key))
+        assert set(V.values_for(key)) <= set(d["enums"][key])
         return {v["value"]: v for v in values}
 
     def image(v):
@@ -926,6 +929,14 @@ def test_variants_render_every_value_of_a_category_with_its_parts():
     # Shorts cover only the top rows of the legs: the frame follows those rows.
     lo, hi = bottoms["shorts"]["rows"]["legs"]
     assert lo == 0 and hi < 11
+    # 넥웨어 (2026-12-04): none and the scarf, no tie; the scarf alone, from the
+    # chin down the chest.
+    neck = get("neckwear")
+    assert list(neck) == ["none", "scarf"]
+    assert neck["none"]["parts"] == [] and image(neck["none"]).getbbox() is None
+    assert neck["scarf"]["parts"] == ["head", "body"]
+    chin = lay.face("head", "bottom", 1)
+    assert image(neck["scarf"]).crop((chin.x, chin.y, chin.x + chin.w, chin.y + chin.h)).getbbox()
     assert c.post("/api/variants", json={"key": "beard"}).status_code == 400
 
 

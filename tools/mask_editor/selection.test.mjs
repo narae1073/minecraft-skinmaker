@@ -175,10 +175,10 @@ test('thumbnail parts map to whole meshes; an empty list draws nothing', () => {
   assert.deepEqual(thumbMeshes([]).meshes, []);
 });
 
-test('style categories cover hair, hat (with the hood), top and bottom', async () => {
+test('style categories cover hair, hat (with the hood), top, bottom and neckwear', async () => {
   const { styleCatKeys } = await import('./selection.js');
   assert.deepEqual(STYLE_CATEGORIES.map((c) => c.key),
-    ['hair_style', 'headwear', 'top_garment', 'bottom_garment']);
+    ['hair_style', 'headwear', 'top_garment', 'bottom_garment', 'neckwear']);
   // No separate 후드 button: hood up/down/none sit in the 모자 menu (2026-12-03).
   assert.deepEqual(styleCatKeys(STYLE_CATEGORIES[1]), ['headwear', 'hood']);
   assert.deepEqual(styleCatKeys(STYLE_CATEGORIES[0]), ['hair_style']);

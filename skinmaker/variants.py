@@ -1,12 +1,13 @@
 """Style-switch thumbnails: which value renders show, and which body parts.
 
 The editor's 3D viewer lists every value of a category (hair, hat, hood, top,
-bottom) as a small 3D preview of *this* skin with that value applied. The server
+bottom, neckwear) as a small 3D preview of *this* skin with that value applied. The server
 renders the skins; this module decides what each thumbnail shows:
 
 * hair / hat / hood -> the whole head (the client frames the L2 shell, so hair
                        sticking out of the head is never cropped),
-* top / bottom      -> ONLY THE GARMENT'S OWN PIXELS. Showing the torso box made
+* top / bottom /
+  neckwear          -> ONLY THE GARMENT'S OWN PIXELS. Showing the torso box made
                        the thumbnail look like a cut-off body (and the hands had
                        to be cropped). Instead every value is compared with the
                        same skin rendered with ``none``: pixels that are equal
@@ -20,10 +21,15 @@ from __future__ import annotations
 
 from .attributes import ENUMS
 
-VARIANT_KEYS = ("hair_style", "headwear", "hood", "top_garment", "bottom_garment")
+VARIANT_KEYS = ("hair_style", "headwear", "hood", "top_garment", "bottom_garment", "neckwear")
 HEAD_KEYS = ("hair_style", "headwear", "hood")
 # Garment categories are shown as "this value minus the same skin without it".
-GARMENT_KEYS = ("top_garment", "bottom_garment")
+# The scarf too: it spans the chin, the neck loop and a tail down the chest, so a
+# head-only frame would cut it (2026-12-04).
+GARMENT_KEYS = ("top_garment", "bottom_garment", "neckwear")
+# Values the editor does not offer (tools/mask_editor/panel.js ATTR_HIDDEN_VALUES):
+# no thumbnail is rendered for them.
+HIDDEN_VALUES = {"neckwear": ("tie",)}
 NONE_VALUE = "none"
 PART_GROUPS = {
     "head": ("head",),
@@ -36,7 +42,8 @@ PART_GROUPS = {
 def values_for(key: str) -> tuple[str, ...]:
     if key not in VARIANT_KEYS:
         raise ValueError(key)
-    return tuple(ENUMS[key])
+    hidden = HIDDEN_VALUES.get(key, ())
+    return tuple(v for v in ENUMS[key] if v not in hidden)
 
 
 # Faces that close the box: the shoulders (body/arm `top`) and the waist/hem

@@ -42,13 +42,25 @@ export const ATTR_TEXT = {
   beard: { none: '없음', stubble: '수염자국', full: '풀수염' },
 };
 
+// beard and hood_fit are hidden from the panel (owner request 2026-12-04). They
+// are still photo-estimated and rendered; a change only sends the fields shown,
+// and the server merges it over the stored ones, so hiding drops nothing.
 export const ATTR_GROUPS = [
-  { title: '상의', fields: ['top_garment', 'inner_top', 'sleeve_len', 'closure_type', 'collar_type', 'pocket_type', 'hood', 'hood_fit'] },
+  { title: '상의', fields: ['top_garment', 'inner_top', 'sleeve_len', 'closure_type', 'collar_type', 'pocket_type', 'hood'] },
   { title: '하의', fields: ['bottom_garment'] },
   { title: '머리', fields: ['hair_style', 'hair_length'] },
   { title: '액세서리', fields: ['headwear', 'neckwear'] },
-  { title: '얼굴', fields: ['beard'] },
 ];
+
+// Values not offered in the panel or the 3D style menu (owner request
+// 2026-12-04: no 타이). A skin whose photo estimate IS one of them still shows
+// it as the current value, so the select never holds a value it cannot display.
+export const ATTR_HIDDEN_VALUES = { neckwear: ['tie'] };
+
+export function visibleValues(key, values, keep = null) {
+  const hidden = ATTR_HIDDEN_VALUES[key] || [];
+  return (values || []).filter((v) => !hidden.includes(v) || v === keep);
+}
 
 export const ATTR_FIELDS = ATTR_GROUPS.flatMap((g) => g.fields);
 export const HAT_DEFAULT = { cap: '#e9eef3', beanie: '#1f1f1f' };
@@ -101,18 +113,32 @@ export function buildAttributesPanel(opts) {
   const rows = {};
   const groups = [];
 
+  const makeOption = (key, v) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = attrText(key, v);
+    return o;
+  };
+
   const makeSelect = (key) => {
     const sel = document.createElement('select');
     sel.dataset.attr = key;
     const enums = (opts.enums && opts.enums[key]) || [];
-    for (const v of enums) {
-      const o = document.createElement('option');
-      o.value = v;
-      o.textContent = attrText(key, v);
-      sel.append(o);
-    }
-    sel.value = (opts.combo && opts.combo[key]) || enums[0] || 'none';
+    const current = (opts.combo && opts.combo[key]) || enums[0] || 'none';
+    for (const v of visibleValues(key, enums, current)) sel.append(makeOption(key, v));
+    sel.value = current;
     return sel;
+  };
+
+  // A hidden value can come back from the server (a reset to the photo
+  // estimate): give it its option so the select shows what the skin uses.
+  const ensureOption = (key, value) => {
+    const sel = selects[key];
+    if (!sel || [...sel.options].some((o) => o.value === value)) return;
+    const enums = (opts.enums && opts.enums[key]) || [];
+    if (!enums.includes(value)) return;
+    const next = [...sel.options].find((o) => enums.indexOf(o.value) > enums.indexOf(value));
+    sel.insertBefore(makeOption(key, value), next || null);
   };
 
   const makeRow = (key) => {
@@ -247,6 +273,7 @@ export function buildAttributesPanel(opts) {
   const syncFrom = (attrs) => {
     if (!attrs) return;
     for (const key of ATTR_FIELDS) {
+      if (attrs[key]) ensureOption(key, attrs[key]);
       if (attrs[key] && selects[key] && [...selects[key].options].some((o) => o.value === attrs[key])) {
         selects[key].value = attrs[key];
       }

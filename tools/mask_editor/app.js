@@ -15,7 +15,7 @@ import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFa
          strokeAllowed } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
-  ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,
+  ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning, visibleValues,
   buildAttributesPanel,
 } from './panel.js';
 
@@ -1259,7 +1259,7 @@ function openStylePicker(key) {
   document.querySelector('.editor')?.classList.add('pickerOpen');
   const keys = openCatKeys();
   for (const k of keys) {
-    for (const value of (state.enums && state.enums[k]) || []) {
+    for (const value of visibleValues(k, (state.enums && state.enums[k]) || [])) {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'styleItem';
@@ -1431,6 +1431,19 @@ function buildStyleCats() {
     b.textContent = cat.label;
     b.onclick = () => openStylePicker(cat.key);
     host.append(b);
+  }
+  // The thumbnail column starts right of the buttons. It sat at a fixed 74px,
+  // and the English "Neckwear" made the buttons wider than that, so the column
+  // covered the label. Follow the real width (the translation lands after this
+  // runs, and the language can be switched live).
+  if (!host.dataset.sized && typeof ResizeObserver === 'function') {
+    host.dataset.sized = '1';
+    const place = () => {
+      const picker = $('#stylePicker');
+      if (picker && host.offsetWidth) picker.style.left = `${host.offsetLeft + host.offsetWidth + 8}px`;
+    };
+    new ResizeObserver(place).observe(host);
+    place();
   }
 }
 
