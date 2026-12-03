@@ -286,6 +286,19 @@ h1 {
 }
 
 /* 파일 선택: dark green (owner request 2026-12-04). */
+/* 한국어 / English switch in the header. */
+.lang-toggle {
+  align-self: flex-start;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: var(--mc-ink);
+  background: var(--mc-gui);
+  border: 2px solid #000;
+  box-shadow: var(--mc-bevel);
+  cursor: pointer;
+}
+.lang-toggle:hover { color: var(--mc-gold); background: var(--mc-gui-hover); }
+
 .file-picker-btn {
   flex-shrink: 0;
   padding: 6px 10px;
