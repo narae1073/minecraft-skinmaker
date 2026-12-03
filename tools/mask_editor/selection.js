@@ -57,6 +57,24 @@ export function readHairFace(entry, length, layer, face) {
   return (entry && entry[layer] && entry[layer][face]) || null;
 }
 
+// The per-length grid a write lands in, created on first touch. "이 길이만" moves a
+// shared silhouette face into one length, and the renderer then reads ONLY that
+// per-length grid for the face (AM.get_hair_mask). It used to start blank, so the
+// first click on head.right left one cell and the whole face went bald
+// (2026-12-04). It now starts as a copy of the shared grid the atlas was showing;
+// a face with no shared grid (the nape, the drape) still starts blank.
+export function forkHairFace(entry, length, layer, face, blankGrid) {
+  if (!entry.lengths) entry.lengths = {};
+  if (!entry.lengths[length]) entry.lengths[length] = { L1: {}, L2: {} };
+  const per = entry.lengths[length];
+  if (!per[layer]) per[layer] = {};
+  if (!per[layer][face]) {
+    const shared = entry[layer] && entry[layer][face];
+    per[layer][face] = Array.isArray(shared) ? shared.map((row) => row.slice()) : blankGrid();
+  }
+  return per[layer][face];
+}
+
 // Which container a write should target. Faces that already exist somewhere keep
 // living there; a brand-new face follows the renderer's rule: length-varying
 // faces (the nape, the body drape) go per-length, the silhouette stays shared.

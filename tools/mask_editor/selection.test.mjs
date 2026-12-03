@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope, forkHairFace,
          paintLayersOf, migratePaint, paintIsLayered, paintIsRendered } from './selection.js';
 
 const HAIR_STYLE = ['short', 'pixie', 'bob', 'long_straight', 'long_wavy', 'curly', 'ponytail', 'bun'];
@@ -75,6 +75,28 @@ test('writes go where the face already lives', () => {
   const entry = { L1: { 'head.left': [[1]] }, lengths: { short: { L1: { 'head.bottom': [[1]] } } } };
   assert.equal(writeHairScope(entry, 'short', 'L1', 'head.left'), 'shared');
   assert.equal(writeHairScope(entry, 'short', 'L1', 'head.bottom'), 'per-length');
+});
+
+test('"이 길이만" on a shared head face starts from a copy of it, not a blank grid', () => {
+  // Regression 2026-12-04: one click on head.right created an all-zero per-length
+  // grid; the renderer reads only that grid, so the whole face went bald.
+  const shared = [[1, 1], [0, 1]];
+  const entry = { L1: { 'head.right': shared }, lengths: { long: { L1: {} } } };
+  const blank = () => [[0, 0], [0, 0]];
+  const grid = forkHairFace(entry, 'long', 'L1', 'head.right', blank);
+  assert.deepEqual(grid, [[1, 1], [0, 1]]);
+  assert.equal(entry.lengths.long.L1['head.right'], grid);
+  // A copy: the edit stays with this length and leaves the shared grid alone.
+  grid[1][0] = 1;
+  assert.deepEqual(shared, [[1, 1], [0, 1]]);
+  assert.deepEqual(readHairFace(entry, 'long', 'L1', 'head.right'), [[1, 1], [1, 1]]);
+  assert.deepEqual(readHairFace(entry, 'short', 'L1', 'head.right'), [[1, 1], [0, 1]]);
+  // An existing per-length grid is returned as is.
+  assert.equal(forkHairFace(entry, 'long', 'L1', 'head.right', blank), grid);
+  // No shared grid (the nape, the drape) and no lengths yet: blank, created on demand.
+  const bare = { L1: {} };
+  assert.deepEqual(forkHairFace(bare, 'medium', 'L1', 'head.bottom', blank), [[0, 0], [0, 0]]);
+  assert.ok(bare.lengths.medium.L1['head.bottom']);
 });
 
 test('a brand-new face follows the renderer rule', () => {
