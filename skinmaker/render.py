@@ -1303,8 +1303,14 @@ def apply_top_l2_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attr
             for v in range(min(len(top_l2), f2.h)):
                 for u in range(min(len(top_l2[v]), f2.w)):
                     if top_l2[v][u]:
+                        # Mask grids are authored in stored columns, so the left
+                        # limb must not be flipped again. Without this, only
+                        # l_arm (or only r_arm) matched its twin and the mirror
+                        # invariant failed, which made the whole render "invalid"
+                        # and the site reported 렌더 실패.
                         canvas.put(part, face_name, u, v,
-                                   shade(base, FACE_SHADE.get(face_name, 1.0) * L2_LIFT), 1)
+                                   shade(base, FACE_SHADE.get(face_name, 1.0) * L2_LIFT), 1,
+                                   mirror=False)
 
 
 def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, hair_length: str = "short",

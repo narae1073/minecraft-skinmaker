@@ -2448,6 +2448,9 @@ function publishDialog(payload) {
   // below the fold (the list used to be plain alphabetical).
   const hairLengths = payload.hair_lengths || {};
   const shapes = payload.shapes || {};
+  // Key -> ['L2/r_arm.left', ...]: publishing one of these makes every render of
+  // that value fail the mirror check, so the site reports 렌더 실패.
+  const asymmetric = payload.asymmetric || {};
   const candidates = [...new Set([...changed, ...added, ...stubs])].sort();
   const rank = (key) => (stubs.has(key) ? 2 : changed.includes(key) ? 0 : 1);
   candidates.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -2470,7 +2473,12 @@ function publishDialog(payload) {
   const notice = document.createElement('p');
   notice.className = 'publishNotice';
   notice.textContent = '변경된 키만 기본 선택됩니다. 새 키는 직접 선택해야 하며, 반영 후 커밋/PR/배포가 필요합니다.'
-    + (stubs.size ? ' "시드 없음" 키는 에디터가 한 번도 시드하지 않은 빈 마스크예요 — 그대로 반영하면 기존 마스크가 지워집니다.' : '');
+    + (stubs.size ? ' "시드 없음" 키는 에디터가 한 번도 시드하지 않은 빈 마스크예요 — 그대로 반영하면 기존 마스크가 지워집니다.' : '')
+    // Publishing a one-sided arm/leg grid makes every render of that value fail
+    // the mirror invariant, and the site then answers 렌더 실패 for the photo.
+    + (Object.keys(asymmetric).length
+      ? ` ⚠ 좌우가 다른 마스크: ${Object.entries(asymmetric).map(([k, f]) => `${k} (${f.join(', ')})`).join(' · ')} — 이대로 반영하면 그 스타일은 렌더 실패합니다.`
+      : '');
   const list = document.createElement('div');
   list.className = 'publishList';
 

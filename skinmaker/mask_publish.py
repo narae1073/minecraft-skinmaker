@@ -404,3 +404,52 @@ def merge_masks(asset_path: str | Path, approval_path: str | Path,
         "artifact": artifact,
         "approval": str(approval_path),
     }
+
+
+# Paired parts whose faces the renderer draws from one grid. `canvas.put` flips
+# `u` for the left part, so the two faces print the same picture only when the
+# RIGHT grid is the horizontal mirror of the left one.
+MIRROR_PARTS = {"r_arm": "l_arm", "r_leg": "l_leg"}
+MIRROR_LAYERS = ("L1", "L2")
+
+
+def asymmetric_faces(entry) -> list[str]:
+    """Faces of a mask entry whose left/right grids would not mirror.
+
+    A one-sided edit is legal in the asset but makes every render of that value
+    fail `validate_image` (the mirror invariant), and the site then reports
+    렌더 실패 for the whole photo. Publishing one is almost always a mistake: the
+    editor paints the twin only when 좌우 미러 is on. Returns ``["L2/r_arm.left"]``
+    style labels so the message points at a face.
+    """
+    if not isinstance(entry, dict):
+        return []
+    out: list[str] = []
+    for layer in MIRROR_LAYERS:
+        grids = entry.get(layer)
+        if not isinstance(grids, dict):
+            continue
+        for right, left in MIRROR_PARTS.items():
+            # Both sides count: a face present only on the left has no right
+            # counterpart at all, which is the most lopsided case of all.
+            sides = {k.split(".", 1)[1] for k in grids
+                     if k.startswith(f"{right}.") or k.startswith(f"{left}.")}
+            for face in sorted(sides):
+                r_grid = grids.get(f"{right}.{face}")
+                l_grid = grids.get(f"{left}.{face}")
+                if r_grid is None and l_grid is None:
+                    continue
+                r_grid = r_grid or []
+                l_grid = l_grid or []
+                want_rows = max(len(r_grid), len(l_grid))
+                differs = False
+                for v in range(want_rows):
+                    r_row = r_grid[v] if v < len(r_grid) else []
+                    l_row = l_grid[v] if v < len(l_grid) else []
+                    want = list(reversed(l_row))
+                    if list(r_row) != want:
+                        differs = True
+                        break
+                if differs:
+                    out.append(f"{layer}/{right}.{face}")
+    return out

@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 893 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 898 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -212,6 +212,13 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   LAST, so a hand-drawn pixel beats any mask. `_defaults` must copy `overlay`
   through: the MASKABLE loop never sees it, and dropping it lost the drawing on
   the next open. The editor switches with `body[data-editor-mode]`.
+- **A left/right pair must MIRROR, not match.** `canvas.put` flips `u` for the
+  left part, so `r_arm.left` has to be the horizontal reverse of `l_arm.left`.
+  A one-sided edit makes every render of that value fail `validate_image` and the
+  site answers **렌더 실패** for the photo (2026-12-03: 8 cells on `l_arm.left`,
+  none on `r_arm.left`, which broke every sweater render). `MP.asymmetric_faces`
+  reports these; the publish dialog warns before shipping, and a test guards the
+  asset.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).
@@ -300,7 +307,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 893 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 898 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
