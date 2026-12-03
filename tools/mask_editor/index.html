@@ -669,7 +669,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-radius: 4px;
   cursor: pointer;
 }
-.styleCats button.active { color: #1b1712; background: var(--mc-gold); border-color: #1b1712; }
+.styleCats button.active { color: #1b1712; background: var(--mc-gold); border-color: #1b1712;
+  /* The global button shadow is dark: on gold it smeared the dark label. */
+  text-shadow: none; }
 .stylePicker {
   position: absolute;
   top: 50px;
