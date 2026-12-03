@@ -173,9 +173,13 @@ test('thumbnail parts map to whole meshes; an empty list draws nothing', () => {
   assert.deepEqual(thumbMeshes([]).meshes, []);
 });
 
-test('style categories cover hair, hat, hood, top and bottom', () => {
+test('style categories cover hair, hat (with the hood), top and bottom', async () => {
+  const { styleCatKeys } = await import('./selection.js');
   assert.deepEqual(STYLE_CATEGORIES.map((c) => c.key),
-    ['hair_style', 'headwear', 'hood', 'top_garment', 'bottom_garment']);
+    ['hair_style', 'headwear', 'top_garment', 'bottom_garment']);
+  // No separate 후드 button: hood up/down/none sit in the 모자 menu (2026-12-03).
+  assert.deepEqual(styleCatKeys(STYLE_CATEGORIES[1]), ['headwear', 'hood']);
+  assert.deepEqual(styleCatKeys(STYLE_CATEGORIES[0]), ['hair_style']);
 });
 
 test('the pixel editor stores full colour, and the eraser clears', async () => {
