@@ -4,7 +4,12 @@ import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCel
          paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton,
-         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES } from './selection.js';
+         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES,
+         // The pixel editor's helpers. They went missing from this list once and
+         // the mode threw ReferenceError on every stroke, so the brush looked
+         // dead while the mask editor kept working.
+         OVERLAY_SIZE, emptyOverlayGrid, hexToRgb, rgbToHex, overlayCellFor, sameOverlayCell,
+         strokeAllowed } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning,

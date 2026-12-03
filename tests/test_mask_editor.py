@@ -1006,3 +1006,36 @@ def test_editor_scripts_have_no_parenthesised_for_of_lists():
         text = path.read_text(encoding="utf-8")
         hits = [m.group(0) for m in pat.finditer(text)]
         assert not hits, f"{path.name}: parenthesised for...of list: {hits}"
+
+
+def test_app_imports_every_selection_helper_it_uses():
+    """A helper used but not imported throws ReferenceError at the call site.
+
+    The pixel editor's helpers (OVERLAY_SIZE, strokeAllowed, emptyOverlayGrid,
+    hexToRgb, rgbToHex, overlayCellFor, sameOverlayCell) once fell out of app.js's
+    import list. The mask editor kept working, so the page looked healthy, but
+    every pixel-mode stroke threw and the brush appeared dead.
+    """
+    import re
+    from pathlib import Path
+
+    app_js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    sel_js = Path("tools/mask_editor/selection.js").read_text(encoding="utf-8")
+
+    exported = set(re.findall(r"export\s+(?:const|function|class)\s+([A-Za-z0-9_]+)", sel_js))
+    m = re.search(r"import\s*\{([^}]+)\}\s*from\s*'\./selection\.js'", app_js)
+    assert m, "app.js must import from selection.js"
+    # Strip line comments before splitting so prose inside the braces is ignored.
+    body = re.sub(r"//[^\n]*", "", m.group(1))
+    imported = {n.split(" as ")[0].strip() for n in body.split(",") if n.strip()}
+
+    missing = imported - exported
+    assert not missing, f"app.js imports names selection.js does not export: {sorted(missing)}"
+
+    # And the reverse: every selection export the code calls must be imported.
+    code = re.sub(r"^import[^;]*;", "", app_js, flags=re.S | re.M)
+    called = set(re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", code))
+    used_but_not_imported = (called & exported) - imported
+    assert not used_but_not_imported, (
+        f"app.js calls selection helpers it never imported: {sorted(used_but_not_imported)}"
+    )
