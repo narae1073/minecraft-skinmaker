@@ -7,6 +7,8 @@
 #
 # The editor writes drafts to out/mask_editor/ and never touches the production
 # asset unless the publish button is used (and even then only the checkout).
+# Every 저장 first copies the previous draft to out/mask_editor/draft_backup/
+# (newest 30 kept), so an accidental save can be rolled back.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -159,6 +159,12 @@ Never deploy from a dev checkout. The DSH checkout
 button **only writes the local `assets/attribute_masks.json`**. It is not a
 deploy — commit and merge it like any other change.
 
+**저장 keeps the previous draft.** Each save of the dev editor copies the draft
+it is about to overwrite to `out/mask_editor/draft_backup/attribute_masks.<UTC>.json`
+(newest 30 kept; a save that changes nothing adds none). To roll back an
+accidental save, copy one over `out/mask_editor/attribute_masks.json` and reload
+the editor tab *before* saving again (an open tab still holds its own state).
+
 Rules, each learned from an incident (details in `docs/attribute-masks.md`):
 
 - **A draft entry is a placeholder until it differs from production.** The editor
