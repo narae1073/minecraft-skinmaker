@@ -203,6 +203,14 @@ the page (the server default `hair_overlay=on` applies).
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### "이 길이만" on a head face forks a COPY (2026-12-04)
+
+`lengthOnly` is on by default, so the first stroke on a shared head face
+(`head.right` ...) creates that length's own grid, and the renderer then reads
+only that grid. It used to start all-zero: one click left one cell and the whole
+face went bald (62 -> 0 cells on long_wavy/medium). `selection.forkHairFace` now
+seeds it from the shared grid; the nape/drape (no shared grid) still start blank.
+
 ### Panel trims and the 넥웨어 menu (2026-12-04)
 
 - The attribute panel (both editors) no longer shows 수염 / 후드 핏, and the

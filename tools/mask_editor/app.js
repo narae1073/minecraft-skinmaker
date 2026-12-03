@@ -5,7 +5,7 @@ import { SERVER_DICT, SERVER_PATTERNS } from './i18n_server_en.js';
 import { renderThumb } from './thumbs.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
          paintLuma, paintColor } from './atlas.js';
-import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
+import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope, forkHairFace,
          nextLayer3d, layer3dMeshes, strokeValueForButton, baseTone,
          PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES, styleCatKeys,
          // The pixel editor's helpers. They went missing from this list once and
@@ -641,11 +641,7 @@ function applyCommand(cmd, forward) {
         if (!entry[c.layer]) entry[c.layer] = {};
         grid = entry[c.layer][c.face] || (entry[c.layer][c.face] = blank(c.face));
       } else {
-        if (!entry.lengths) entry.lengths = {};
-        if (!entry.lengths[c.hairLength]) entry.lengths[c.hairLength] = { L1: {}, L2: {} };
-        const per = entry.lengths[c.hairLength];
-        if (!per[c.layer]) per[c.layer] = {};
-        grid = per[c.layer][c.face] || (per[c.layer][c.face] = blank(c.face));
+        grid = forkHairFace(entry, c.hairLength, c.layer, c.face, () => blank(c.face));
       }
     } else {
       grid = ensureGrid(c.name, c.layer, c.face, c.sub, { w: c.w, h: c.h });
@@ -730,12 +726,7 @@ function ensureGrid(name, layer, face, sub = null, box = null) {
       if (!entry[layer][face]) entry[layer][face] = blank(face);
       return entry[layer][face];
     }
-    if (!entry.lengths) entry.lengths = {};
-    if (!entry.lengths[state.hairLength]) entry.lengths[state.hairLength] = { L1: {}, L2: {} };
-    const per = entry.lengths[state.hairLength];
-    if (!per[layer]) per[layer] = {};
-    if (!per[layer][face]) per[layer][face] = blank(face);
-    return per[layer][face];
+    return forkHairFace(entry, state.hairLength, layer, face, () => blank(face));
   }
   if (!entry[layer]) entry[layer] = {};
   if (!entry[layer][face]) entry[layer][face] = blank(face);
