@@ -172,7 +172,7 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   beside the layers (`entry.paint`, int percentages, 0 = unpainted) so a mask
   stays a pure 0/1 grid; the hue always comes from the photo's garment sample at
   render time, which is why one drawing works for every photo. Painting a cell
-  also switches its mask bit on; clearing the pixel leaves the mask alone.
+  also switches its mask bit on; erasing the pixel switches it off (2026-12-03).
   `_normalize_key` must keep `paint` or the drawing dies on the first save.
 - **Paint is per layer: `paint: {L1: {face: grid}, L2: {face: grid}}`**
   (2026-12-01). One grid per face shared by both layers made painting L1 shade
