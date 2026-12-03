@@ -586,7 +586,7 @@ function pushCommand(cmd) {
   state.history.undo.push(cmd);
   if (state.history.undo.length > HISTORY_MAX) state.history.undo.shift();
   state.history.redo = [];
-  markDirty();
+  markDirty(cmd);
   historyChanged();
 }
 
@@ -645,7 +645,7 @@ function undo() {
   if (!cmd) return;
   applyCommand(cmd, false);
   state.history.redo.push(cmd);
-  markDirty();
+  markDirty(cmd);
   historyChanged();
 }
 
@@ -654,7 +654,7 @@ function redo() {
   if (!cmd) return;
   applyCommand(cmd, true);
   state.history.undo.push(cmd);
-  markDirty();
+  markDirty(cmd);
   historyChanged();
 }
 
@@ -1144,7 +1144,7 @@ async function restoreValueSeed() {
 // THIS skin with that value applied, rendered by the server and drawn in 3D at a
 // 45-degree view. Picking one goes through the attribute panel's own select, so
 // it saves (job) or updates the combo (developer) exactly like the panel does.
-const stylePick = { open: null, seq: 0, epoch: 0, cache: {} };
+const stylePick = { open: null, seq: 0, epoch: 0, cache: new Map() };
 
 function attrPanel() {
   return JOB ? jobAttrPanel : (window.maskEditor && window.maskEditor.standalonePanel);
@@ -1194,10 +1194,33 @@ function closeStylePicker() {
   for (const b of document.querySelectorAll('#styleCats button')) b.classList.remove('active');
 }
 
+// Mask entries edited since the last save. '*' = a whole-mask change (seed,
+// reset): send everything. Thumbnails ignore the pixel editor's drawing, so
+// drawing never lands here.
+const unsavedMaskNames = new Set();
+
+function masksWithoutDrawing(masks) {
+  const out = {};
+  for (const [k, v] of Object.entries(masks || {})) if (k !== 'overlay') out[k] = v;
+  return out;
+}
+
 async function fetchVariants(key) {
-  const body = JOB
-    ? { key, index: JOB_INDEX, model: state.model, masks: state.masks }
-    : { key, combo: state.combo, model: state.model, masks: state.masks, source: state.source };
+  // The job editor used to upload its WHOLE mask state (~560 KB) with every
+  // thumbnail request - seconds on a phone, twice for the 모자 menu. Send only
+  // the entries edited since the last save; the server applies them over the
+  // saved overlay.
+  let body;
+  if (JOB) {
+    body = { key, index: JOB_INDEX, model: state.model };
+    if (unsavedMaskNames.has('*')) body.masks = masksWithoutDrawing(state.masks);
+    else if (unsavedMaskNames.size) {
+      body.masks_patch = {};
+      for (const name of unsavedMaskNames) if (state.masks[name]) body.masks_patch[name] = state.masks[name];
+    }
+  } else {
+    body = { key, combo: state.combo, model: state.model, masks: masksWithoutDrawing(state.masks), source: state.source };
+  }
   const r = await apiFetch(JOB ? `${JOB_API}/variants` : '/api/variants', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
@@ -1242,46 +1265,99 @@ function openStylePicker(key) {
 // (Re)render the open category's thumbnails from the CURRENT skin. Existing
 // images stay up until their replacements are ready, so a refresh after an
 // attribute change does not flash the list empty.
+// One cache entry per category, valid while nothing that shapes the thumbnails
+// changes (stylePick.epoch: attributes, mask edits, body type). It used to hold
+// ONE category, so 헤어 -> 모자 -> 헤어 loaded 헤어 again, and every brush
+// stroke (drawing included) threw it away.
+function thumbEntry(catKey) {
+  const ck = `${catKey}|${state.model}|${stylePick.epoch}`;
+  for (const k of [...stylePick.cache.keys()]) {
+    if (!k.endsWith(`|${stylePick.epoch}`)) stylePick.cache.delete(k);   // stale epochs
+  }
+  let entry = stylePick.cache.get(ck);
+  if (!entry) {
+    entry = { thumbs: {}, done: false, pending: null, listeners: new Set() };
+    stylePick.cache.set(ck, entry);
+  }
+  return entry;
+}
+
+// Render every thumbnail of a category into its cache entry (once). `onThumb`
+// sees the ones already cached at once, then each new one as it lands; a
+// second caller joins the request in flight (an open during a prefetch).
+async function ensureThumbs(catKey, onThumb = null) {
+  const entry = thumbEntry(catKey);
+  for (const [id, url] of Object.entries(entry.thumbs)) onThumb?.(id, url);
+  if (entry.done) return entry;
+  if (onThumb) entry.listeners.add(onThumb);
+  if (!entry.pending) {
+    const cat = STYLE_CATEGORIES.find((c) => c.key === catKey);
+    entry.pending = (async () => {
+      try {
+        for (const k of styleCatKeys(cat)) {
+          for (const v of await fetchVariants(k)) {
+            const id = `${k}|${v.value}`;
+            if (id in entry.thumbs) continue;
+            let url;
+            try {
+              url = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
+            } catch (e) {
+              console.error(e);
+              continue;
+            }
+            entry.thumbs[id] = url;
+            for (const fn of entry.listeners) fn(id, url);
+          }
+        }
+        entry.done = true;
+      } finally {
+        entry.pending = null;
+        entry.listeners.clear();
+      }
+    })();
+  }
+  await entry.pending;
+  return entry;
+}
+
 async function loadStyleThumbs(key) {
   const seq = ++stylePick.seq;
   const picker = $('#stylePicker');
   if (!picker) return;
-  const cacheKey = `${key}|${state.model}|${stylePick.epoch}`;
-  const cached = stylePick.cache[cacheKey];
   const items = {};
   for (const item of picker.querySelectorAll('.styleItem')) items[`${item.dataset.key}|${item.dataset.value}`] = item;
   picker.querySelector('.pickerMsg')?.remove();
-  if (cached) {
-    for (const [id, url] of Object.entries(cached)) showThumb(items[id], url);
-    return;
-  }
-  let variants = [];
   try {
-    for (const k of openCatKeys()) {
-      for (const v of await fetchVariants(k)) variants.push({ ...v, key: k });
-    }
+    await ensureThumbs(key, (id, url) => { if (seq === stylePick.seq) showThumb(items[id], url); });
   } catch (e) {
     if (seq !== stylePick.seq) return;
     const msg = document.createElement('div');
     msg.className = 'pickerMsg';
     msg.textContent = '미리보기 실패: ' + e.message;
     picker.prepend(msg);
-    return;
   }
-  const thumbs = {};
-  for (const v of variants) {
-    if (seq !== stylePick.seq) return;   // a newer refresh (or close) took over
-    const id = `${v.key}|${v.value}`;
-    try {
-      thumbs[id] = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
-    } catch (e) {
-      console.error(e);
-      continue;
+}
+
+// Warm every category ONCE, shortly after the editor opens, so the first open
+// of the menu is instant. Sequential, one request per attribute, and it stops
+// at the first failure. Not repeated after edits: thumbnails share the
+// server's per-minute render budget with the real preview, so later changes
+// refetch only the category that is opened.
+let thumbPrefetchTimer = null;
+function scheduleThumbPrefetch(delay = 2500) {
+  clearTimeout(thumbPrefetchTimer);
+  thumbPrefetchTimer = setTimeout(async () => {
+    thumbPrefetchTimer = null;
+    for (const cat of STYLE_CATEGORIES) {
+      if (!state.enums || !state.enums[cat.key]) continue;
+      if (state.painting || state.painting3d) { scheduleThumbPrefetch(delay); return; }
+      try {
+        await ensureThumbs(cat.key);
+      } catch {
+        return;
+      }
     }
-    if (seq !== stylePick.seq) return;
-    showThumb(items[id], thumbs[id]);
-  }
-  stylePick.cache = { [cacheKey]: thumbs };
+  }, delay);
 }
 
 // Refresh the open category after an attribute change. Debounced: one panel
@@ -1304,7 +1380,11 @@ function refreshStylePicker() {
 // already shows its own value.
 function onAttributesApplied(meta = {}) {
   if (meta.kind === 'attributes' && meta.key && openCatKeys().includes(meta.key)) {
+    // The open category's own thumbnails do not change (each shows its own
+    // value): carry them over; the other categories are re-warmed when idle.
+    const old = stylePick.cache.get(`${stylePick.open}|${state.model}|${stylePick.epoch}`);
     stylePick.epoch++;
+    if (old && old.done) stylePick.cache.set(`${stylePick.open}|${state.model}|${stylePick.epoch}`, old);
     markStyleCurrent();
     return;
   }
@@ -1991,8 +2071,23 @@ function scheduleAutosave() {
 }
 
 // Any mask change arms the 4 s autosave and the leave warning.
-function markDirty() {
-  stylePick.epoch++;   // style thumbnails were rendered from the old masks
+// Record which mask entries a command touched. True when it touched a mask
+// (the pixel editor's drawing does not count: thumbnails leave it out).
+function noteMaskEdit(cmd) {
+  if (!cmd || cmd.type === 'snapshot') { unsavedMaskNames.add('*'); return true; }
+  let any = false;
+  for (const c of cmd.changes || []) {
+    if (c.overlay) continue;
+    if (c.name) unsavedMaskNames.add(c.name);
+    any = true;
+  }
+  return any;
+}
+
+function markDirty(cmd = null) {
+  if (noteMaskEdit(cmd)) {
+    stylePick.epoch++;   // style thumbnails were rendered from the old masks
+  }
   state.dirty = true;
   saveBadge();
   scheduleAutosave();
@@ -2006,6 +2101,8 @@ async function save(opts = {}) {
   state.saving = true;
   $('#status').textContent = auto ? '자동 저장 중…' : '저장 중…';
   saveBadge(auto ? '자동 저장 중…' : '저장 중…');
+  // What this save carries; edits made while it is in flight stay unsaved.
+  const savingNames = new Set(unsavedMaskNames);
   state.savePromise = (async () => {
     try {
       const r = await apiFetch('/api/save', {
@@ -2014,6 +2111,7 @@ async function save(opts = {}) {
       });
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.message || j.error || r.status);
+      for (const n of savingNames) unsavedMaskNames.delete(n);
       state.dirty = false;
       state.savedRevision = j.revision ?? null;
       updateJobMeta(j);
@@ -2997,6 +3095,7 @@ async function boot() {
     viewer = initViewer($('#viewer'));
     window.maskEditor.viewer = viewer;
     setPixelTool(state.pixelTool);   // the hand: orbit on a plain drag
+    scheduleThumbPrefetch(3000);      // style menu thumbnails, warmed while idle
     viewer.setModel(state.model);
     applyLayer3d();
     bind3d(viewer);
