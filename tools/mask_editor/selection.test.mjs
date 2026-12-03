@@ -211,3 +211,23 @@ test('a pixel-mode stroke is not rejected by the mask-box hit test', async () =>
   assert.equal(strokeAllowed('pixel', false), true, 'pixel mode paints anywhere');
   assert.equal(strokeAllowed('pixel', true), true);
 });
+
+test('eyedropper snaps a noisy texel to the face colour', async () => {
+  const { baseTone, isNoiseVariant } = await import('./selection.js');
+  // Measured on a production render: one cheek patch of head.front.
+  const patch = [
+    [205, 166, 145], [205, 166, 145], [205, 166, 145], [205, 166, 145], [205, 166, 145],
+    [205, 166, 145], [205, 166, 145], [205, 166, 145], [205, 166, 145],
+    [201, 158, 135], [201, 158, 135], [201, 158, 135], [193, 152, 130], [193, 152, 130],
+    [72, 60, 57], [87, 76, 73], [242, 242, 242], [243, 243, 243],
+  ];
+  // Clicking a darker noise cell still picks the skin colour itself.
+  assert.deepEqual(baseTone([193, 152, 130], patch), [205, 166, 145]);
+  assert.deepEqual(baseTone([201, 158, 135], patch), [205, 166, 145]);
+  // Other materials on the face are not skin variants and keep their colour.
+  assert.deepEqual(baseTone([72, 60, 57], patch), [72, 60, 57]);
+  assert.deepEqual(baseTone([242, 242, 242], patch), [242, 242, 242]);
+  // An 8% noise step is the same family; a different hue is not.
+  assert.ok(isNoiseVariant([205, 166, 145], [189, 153, 133]));
+  assert.ok(!isNoiseVariant([205, 166, 145], [145, 166, 205]));
+});

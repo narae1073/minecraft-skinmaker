@@ -1288,7 +1288,23 @@ def test_eyedropper_samples_the_skin_not_only_the_drawing():
     from pathlib import Path
 
     js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
-    block = js[js.index("function pickOverlayColor"):]
+    block = js[js.index("function sampleColor"):]
     block = block[: block.index("\n}\n")]
     assert "overlayAt(x, y)" in block, "a painted cell wins"
-    assert "state.baseImg" in block, "the rendered skin must be sampled too"
+    assert "baseImageData()" in block, "the rendered skin must be sampled too"
+    assert "baseTone(" in block, "a render texel snaps to the face's main tone"
+    assert "sampleColor(" in js[js.index("function pickOverlayColor"):][:200]
+
+
+def test_3d_eyedropper_falls_through_transparent_l2():
+    """On bare skin the L2 shell is transparent; the pick must reach L1.
+
+    It used to read only the layer the 3D button paints (L2 by default), so after
+    a reload only hand-drawn pixels could be picked (2026-12-03)."""
+    from pathlib import Path
+
+    js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    block = js[js.index("function eyedrop3d"):]
+    block = block[: block.index("\n}\n")]
+    assert "['L2', 'L1']" in block
+    assert "pickOverlayColor(" in block

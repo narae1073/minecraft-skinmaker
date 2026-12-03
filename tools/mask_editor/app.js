@@ -3,7 +3,7 @@ import { renderThumb } from './thumbs.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
          paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
-         nextLayer3d, layer3dMeshes, strokeValueForButton,
+         nextLayer3d, layer3dMeshes, strokeValueForButton, baseTone,
          PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES,
          // The pixel editor's helpers. They went missing from this list once and
          // the mode threw ReferenceError on every stroke, so the brush looked
@@ -91,8 +91,11 @@ const state = {
   paintShade: 100,
   // 'mask' = the mask editor, 'pixel' = the full-colour drawing editor. One page,
   // two tool sets; the mode only changes what a stroke writes and which groups
-  // are visible.
-  editorMode: 'mask',
+  // are visible. The per-skin editor opens on the pixel editor (owner request,
+  // 2026-12-03); the developer mask editor keeps opening on masks.
+  editorMode: JOB ? 'pixel' : 'mask',
+  // Shift held on the eyedropper click: take that one texel, not the face tone.
+  pickExact: false,
   pixelColor: '#c0392b',
   pixelTool: 'paint',
   eyedropper: false,
@@ -365,20 +368,48 @@ function paintOverlay(x, y, value) {
 // The drawing sits on top of the rendered skin, so a painted cell must win; below
 // it is the server render, which is what makes sampling the original skin work at
 // all (the overlay alone only knew about painted cells).
-function pickOverlayColor(x, y) {
-  if (x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
-  let rgb = null;
-  const drawn = overlayAt(x, y);
-  if (drawn && drawn[3]) {
-    rgb = [drawn[0], drawn[1], drawn[2]];
-  } else if (state.baseImg) {
+// RGBA of the last server render, read once per image.
+let basePixels = null;
+let basePixelsOf = null;
+function baseImageData() {
+  if (!state.baseImg) return null;
+  if (basePixelsOf !== state.baseImg) {
     const c = document.createElement('canvas');
     c.width = c.height = OVERLAY_SIZE;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(state.baseImg, 0, 0, OVERLAY_SIZE, OVERLAY_SIZE);
-    const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
-    if (a) rgb = [r, g, b];
+    basePixels = ctx.getImageData(0, 0, OVERLAY_SIZE, OVERLAY_SIZE).data;
+    basePixelsOf = state.baseImg;
   }
+  return basePixels;
+}
+
+// Colour of the skin at an atlas texel: a hand-drawn pixel as drawn, otherwise
+// the render's main tone of that colour on the same face (see baseTone), or the
+// exact texel with Shift. Returns null on a transparent texel.
+function sampleColor(x, y, exact = state.pickExact) {
+  if (x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return null;
+  const drawn = overlayAt(x, y);
+  if (drawn && drawn[3]) return [drawn[0], drawn[1], drawn[2]];
+  const data = baseImageData();
+  if (!data) return null;
+  const at = (px, py) => { const i = (py * OVERLAY_SIZE + px) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
+  const [r, g, b, a] = at(x, y);
+  if (!a) return null;
+  const box = exact ? null : boxAt(state.boxes, x, y);
+  if (!box) return [r, g, b];
+  const face = [];
+  for (let v = 0; v < box.h; v++) {
+    for (let u = 0; u < box.w; u++) {
+      const p = at(box.x + u, box.y + v);
+      if (p[3] && !(overlayAt(box.x + u, box.y + v) || [])[3]) face.push(p);
+    }
+  }
+  return baseTone([r, g, b], face);
+}
+
+function pickOverlayColor(x, y) {
+  const rgb = sampleColor(x, y);
   if (!rgb) return false;
   state.pixelColor = rgbToHex(rgb);
   const input = $('#pixelColor');
@@ -1642,6 +1673,9 @@ function bindPixelEditor() {
   if (maskBtn) maskBtn.onclick = () => setEditorMode('mask');
   const modeBtn = $('#pixelModeBtn');
   if (modeBtn) modeBtn.onclick = () => setEditorMode('pixel');
+  // The page markup marks the mask button active; follow the real start mode.
+  if (maskBtn) maskBtn.classList.toggle('active', state.editorMode === 'mask');
+  if (modeBtn) modeBtn.classList.toggle('active', state.editorMode === 'pixel');
   // The square picker over the viewer is the only colour control.
   const color = $('#pixelColor');
   if (color) {
@@ -1716,6 +1750,7 @@ function bind2d() {
     const t = texel(e);
     if (!t) return;
     e.preventDefault();
+    state.pickExact = e.shiftKey;
     const erase = e.button === 2 || e.shiftKey || state.mode === 'erase';
     if (!beginStroke(t.u, t.v, erase)) return;
     atlasCanvas.setPointerCapture(e.pointerId);
@@ -1752,6 +1787,21 @@ function bind2d() {
   const zoomFit = $('#zoomFit'); if (zoomFit) zoomFit.onclick = fitZoom;
 }
 
+// The 3D eyedropper takes the colour the user is looking at. It used to read
+// only the layer the 3D button paints (L2 by default), so on bare skin - where
+// L2 is transparent - it found nothing and only hand-drawn pixels could be
+// picked (2026-12-03). Try the visible L2 shell first, then the L1 under it.
+function eyedrop3d(v, e) {
+  const layers = state.layer3d === 'L2' ? ['L2', 'L1'] : ['L1'];
+  for (const layer of layers) {
+    const hit = v.pickAny(layer, e.clientX, e.clientY);
+    if (!hit) continue;
+    const box = state.boxes.find((b) => b.face === hit.face && b.layer === layer);
+    if (box && pickOverlayColor(box.x + hit.u, box.y + hit.v)) return true;
+  }
+  return false;
+}
+
 function bind3d(v) {
   const canvas = document.querySelector('#viewer canvas');
   if (!canvas) return;
@@ -1762,6 +1812,12 @@ function bind3d(v) {
     if (e.button !== 0 && e.button !== 2) return;
     // A left click anywhere in the viewer clears the mask tint, hit or not.
     if (e.button === 0 && state.editorMode === 'mask') dismissTint();
+    if (e.button === 0 && state.editorMode === 'pixel' && state.eyedropper) {
+      e.preventDefault();
+      state.pickExact = e.shiftKey;
+      if (eyedrop3d(v, e)) setPixelTool('paint');
+      return;
+    }
     const hit = hitAt(e);
     if (!hit) return;
     state.painting3d = true;

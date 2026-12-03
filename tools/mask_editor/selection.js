@@ -246,3 +246,50 @@ export function strokeAllowed(mode, hasBox) {
   if (mode === 'pixel') return true;
   return Boolean(hasBox);
 }
+
+// A rendered face is not one flat colour: the renderer shades parts of it and
+// multiplies every cell by a noise step (render.py NOISE_CELL_WEIGHTS: 1.00 on
+// ~55% of cells, else 0.96 / 0.92 / 1.08). One measured cheek held 205,166,145
+// (9 texels) beside 201,158,135 and 193,152,130. The eyedropper copied the one
+// texel clicked, so the picked skin was often a little lighter or darker than
+// the skin itself (2026-12-03). `baseTone` returns the face's main tone of the
+// clicked colour: among the face's texels in the same colour family (each
+// channel within ~-15%..+18%, channels moving together), the most frequent
+// (ties: the closest to the clicked texel). Eyes, hair and outlines are other
+// families and keep their own colour.
+const NOISE_RATIO_MIN = 0.85;
+const NOISE_RATIO_MAX = 1.18;
+const NOISE_RATIO_SPREAD = 0.12;
+
+export function isNoiseVariant(a, b) {
+  const ratios = [];
+  for (let i = 0; i < 3; i++) {
+    if (a[i] < 16 || b[i] < 16) {
+      // Dark channels: rounding dominates the ratio, compare absolutely.
+      if (Math.abs(a[i] - b[i]) > 3) return false;
+      continue;
+    }
+    const r = b[i] / a[i];
+    if (r < NOISE_RATIO_MIN || r > NOISE_RATIO_MAX) return false;
+    ratios.push(r);
+  }
+  return ratios.length === 0 || Math.max(...ratios) - Math.min(...ratios) <= NOISE_RATIO_SPREAD;
+}
+
+export function baseTone(target, pixels) {
+  const counts = new Map();
+  for (const p of pixels) {
+    if (!isNoiseVariant(target, p)) continue;
+    const k = `${p[0]},${p[1]},${p[2]}`;
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  let best = [target[0], target[1], target[2]];
+  let bestCount = 0;
+  let bestDist = Infinity;
+  for (const [k, n] of counts) {
+    const c = k.split(',').map(Number);
+    const d = Math.abs(c[0] - target[0]) + Math.abs(c[1] - target[1]) + Math.abs(c[2] - target[2]);
+    if (n > bestCount || (n === bestCount && d < bestDist)) { best = c; bestCount = n; bestDist = d; }
+  }
+  return best;
+}
