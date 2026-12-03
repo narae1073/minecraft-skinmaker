@@ -105,6 +105,15 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### 3D picks use format.py's face names (2026-12-03)
+
+`format.py` names the ±x sides per part: head/body (`_cuboid_faces`) call the
+rect at `x` "right", limbs (`_limb_faces`) call the `x+d+w` rect "right".
+`viewer.js` used one table for every part, so a 3D click on the head's left side
+painted `head.right` (body sides too). `PART_FACE_NAME` is now per part, and
+`tests/test_mask_editor_viewer_faces.py` checks every viewer rect against the
+format rect of the same name.
+
 ### Two blank-editor traps (both 2026-12-03, both cost a session)
 
 Both looked identical from the outside - the atlas and the 3D view empty, no

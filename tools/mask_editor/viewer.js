@@ -32,7 +32,16 @@ const LEG = { px: [8, 20, 4, 12], nx: [0, 20, 4, 12], py: [4, 16, 4, 4], ny: [8,
 const LARM = { px: [40, 52, 4, 12], nx: [32, 52, 4, 12], py: [36, 48, 4, 4], ny: [40, 48, 4, 4], pz: [36, 52, 4, 12], nz: [44, 52, 4, 12] };
 const LLEG = { px: [24, 52, 4, 12], nx: [16, 52, 4, 12], py: [20, 48, 4, 4], ny: [24, 48, 4, 4], pz: [20, 52, 4, 12], nz: [28, 52, 4, 12] };
 export const PART_UV = { head: HEAD, body: BODY, r_arm: ARM, l_arm: LARM, r_leg: LEG, l_leg: LLEG };
-const FACE_NAME = { px: 'right', nx: 'left', py: 'top', ny: 'bottom', pz: 'front', nz: 'back' };
+// Face names must match skinmaker/format.py, which names the ±x sides
+// differently per part: head/body use _cuboid_faces ("right" is the rect at x,
+// i.e. the -x side), limbs use _limb_faces ("right" is the +x side). One shared
+// table made a 3D click on the head's left paint head.right (2026-12-03).
+const LIMB_FACE_NAME = { px: 'right', nx: 'left', py: 'top', ny: 'bottom', pz: 'front', nz: 'back' };
+const CUBOID_FACE_NAME = { ...LIMB_FACE_NAME, px: 'left', nx: 'right' };
+export const PART_FACE_NAME = {
+  head: CUBOID_FACE_NAME, body: CUBOID_FACE_NAME,
+  r_arm: LIMB_FACE_NAME, l_arm: LIMB_FACE_NAME, r_leg: LIMB_FACE_NAME, l_leg: LIMB_FACE_NAME,
+};
 const HEAD2 = shiftFaces(HEAD, 32, 0);
 const BODY2 = shiftFaces(BODY, 0, 16);
 const ARM2 = shiftFaces(ARM, 0, 16);
@@ -219,10 +228,6 @@ export function initViewer(container) {
   }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const MASK_FACE = {
-    px: 'head.right', nx: 'head.left', py: 'head.top',
-    pz: 'head.front', nz: 'head.back', ny: 'head.bottom',
-  };
 
   const PART_MESH = {
     head: ['head', 'head2'], body: ['body', 'body2'],
@@ -265,7 +270,7 @@ export function initViewer(container) {
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
     const key = ax >= ay && ax >= az ? (n.x > 0 ? 'px' : 'nx')
       : ay >= az ? (n.y > 0 ? 'py' : 'ny') : (n.z > 0 ? 'pz' : 'nz');
-    const faceName = FACE_NAME[key];
+    const faceName = PART_FACE_NAME[part][key];
     const faceRect = (layer === 'L1' ? activeUV : activeUV2)[part][key];
     const px = Math.floor(hit.uv.x * S);
     const py = Math.floor((1 - hit.uv.y) * S);
