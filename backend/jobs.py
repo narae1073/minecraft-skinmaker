@@ -540,19 +540,25 @@ def variant_images(record: dict, index: int, key: str, masks: dict | None = None
     from skinmaker import variants as V
     from skinmaker.format import get_layout
 
-    base_overlay = None if masks is None else diff_against_baseline(masks, record, index)
+    # No editor state: start from the saved overlay, so the drawing can be
+    # removed from it as well (None made render_candidate use it whole).
+    base_overlay = (dict(effective_overlay(record, index)) if masks is None
+                    else diff_against_baseline(masks, record, index))
+    # Style thumbnails show the STYLE, so the pixel editor's drawing is left out
+    # (owner request, 2026-12-04): stamped last, it sat on every hair/hat
+    # thumbnail and punched holes in the garment-only ones (they are diffed
+    # against a bare render that carries the same pixels). Mask edits stay.
+    base_overlay.pop(AM.OVERLAY_KEY, None)
 
     def one(value):
         rec = copy.deepcopy(record)
         set_attributes(rec, {key: value})
-        overlay = None
-        if base_overlay is not None:
-            overlay = dict(base_overlay)
-            hat = f"headwear.{value}" if key == "headwear" else None
-            if hat and hat not in overlay:
-                entry = effective_overlay(rec, index).get(hat)
-                if entry is not None:
-                    overlay[hat] = entry
+        overlay = dict(base_overlay)
+        hat = f"headwear.{value}" if key == "headwear" else None
+        if hat and hat not in overlay:
+            entry = effective_overlay(rec, index).get(hat)
+            if entry is not None:
+                overlay[hat] = entry
         image, _flat, _problems = render_candidate(rec, index, overlay, include_flat=False, model=model)
         return image
 

@@ -618,6 +618,10 @@ async def variants(req: Request):
         if name not in COMBO_ENUMS or val not in COMBO_ENUMS[name]:
             return JSONResponse({"error": f"bad combo {name}={val}"}, status_code=400)
     masks = None if source == "production" else body.get("masks", {})
+    if masks:
+        # Thumbnails show the style, not the pixel editor's drawing (see
+        # backend/jobs.variant_images).
+        masks = {k: v for k, v in masks.items() if k != AM.OVERLAY_KEY}
     observed = _observed()
 
     def one(value):
