@@ -105,6 +105,17 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### Pixel editor eyedropper (2026-12-03)
+
+- `/edit/{id}` opens in the pixel editor (`editorMode: JOB ? 'pixel' : 'mask'`);
+  the dev editor still opens on masks.
+- A face is several tones (shading + per-cell noise), so a single texel was
+  often a little lighter/darker than the skin. The eyedropper now returns the
+  face's most frequent tone in the clicked colour's family (`baseTone`);
+  **Shift+click** takes the exact texel. Hand-drawn pixels are taken as drawn.
+- The 3D eyedropper tries the L2 shell, then the L1 under it. It used to read
+  only the 3D paint layer (L2 by default), which is transparent on bare skin.
+
 ### 3D picks use format.py's face names (2026-12-03)
 
 `format.py` names the ±x sides per part: head/body (`_cuboid_faces`) call the
