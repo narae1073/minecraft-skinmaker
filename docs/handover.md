@@ -217,7 +217,7 @@ guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
 
 ## Tests
 
-- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 901 tests. Never pipe
+- `.venv/bin/python -m pytest -q` — full suite, ~3.5 min, 902 tests. Never pipe
   to `tail` when judging a result.
 - `tests/test_attribute_masks.py` (16 tests, ~6s) is the **only** suite that
   inspects mask contents, and it includes the production-asset invariants.

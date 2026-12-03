@@ -1095,3 +1095,59 @@ def test_both_l2_buttons_use_the_atlas_label_orange():
     assert label in m.group(1), f"atlas L2 button must use {label}"
     m = re.search(r'\.layer3dBtn\[data-layer="L2"\]\s*\{([^}]*)\}', html)
     assert label in m.group(1), f"3D L2 button must use {label}"
+
+
+def test_editor_button_labels_are_readable():
+    """Light-filled buttons must not inherit the dark drop shadow, and must pass AA.
+
+    The global `button` rule sets `text-shadow: 2px 2px 0 rgba(0,0,0,.75)`. On the
+    three mode/layer buttons (light yellow, purple, orange) that shadow lands on
+    the glyphs and the labels became hard to read (2026-12-03).
+    """
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+
+    def rule(sel: str) -> str:
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
+        return m.group(1) if m else ""
+
+    for sel in ("#maskModeBtn2", "#pixelModeBtn", ".layer3dBtn"):
+        body = rule(sel)
+        assert body, f"{sel} rule missing"
+        assert "text-shadow: none" in body, f"{sel} still inherits the dark drop shadow"
+
+    def lum(hex_colour: str) -> float:
+        h = hex_colour.lstrip("#")
+        parts = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    def ratio(a: str, b: str) -> float:
+        la, lb = lum(a), lum(b)
+        hi, lo = max(la, lb), min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def colours(sel: str) -> tuple[str, str]:
+        body = rule(sel)
+        # Anchor on the property name so `border-color` is not mistaken for `color`.
+        bg = re.search(r"(?:^|;|\s)background:\s*(#[0-9a-fA-F]{6})", body)
+        fg = re.search(r"(?:^|;|\s)color:\s*(#[0-9a-fA-F]{6})", body)
+        assert bg and fg, f"{sel} needs explicit background and color"
+        return bg.group(1), fg.group(1)
+
+    # WCAG AA for normal text.
+    for sel in ("#maskModeBtn2", "#pixelModeBtn"):
+        bg, fg = colours(sel)
+        assert ratio(bg, fg) >= 4.5, f"{sel}: {ratio(bg, fg):.2f}:1 is below AA"
+
+    # The 3D layer button's two states both need to be readable. Its L1 fill is an
+    # rgba() over the dark viewer, so the effective colour is checked directly.
+    l1 = rule(".layer3dBtn")
+    l1_fg = re.search(r"(?:^|;|\s)color:\s*(#[0-9a-fA-F]{6})", l1).group(1)
+    assert ratio("1d2a44", l1_fg) >= 4.5, f"L1 button: {ratio('1d2a44', l1_fg):.2f}:1"
+    l2 = rule('.layer3dBtn[data-layer="L2"]')
+    l2_bg = re.search(r"(?:^|;|\s)background:\s*(#[0-9a-fA-F]{6})", l2).group(1)
+    l2_fg = re.search(r"(?:^|;|\s)color:\s*(#[0-9a-fA-F]{6})", l2).group(1)
+    assert ratio(l2_bg, l2_fg) >= 4.5, f"L2 button: {ratio(l2_bg, l2_fg):.2f}:1"
