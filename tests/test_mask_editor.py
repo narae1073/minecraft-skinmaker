@@ -1039,3 +1039,59 @@ def test_app_imports_every_selection_helper_it_uses():
     assert not used_but_not_imported, (
         f"app.js calls selection helpers it never imported: {sorted(used_but_not_imported)}"
     )
+
+
+def test_viewer_overlays_are_arranged_as_asked():
+    """One L1/L2 button, its target band beside it, undo/redo top-right.
+
+    The viewer used to carry a second L1/L2 chip at the top right and repeat the
+    layer there, and undo/redo sat in the 기록 tool group away from the canvas.
+    """
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+
+    def rule(sel: str) -> str:
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
+        return m.group(1) if m else ""
+
+    # The edit-target band is anchored to the LEFT, next to the layer button.
+    target = rule(".viewerTarget")
+    assert "left: 64px" in target, "the target band must sit right of the layer button"
+    assert "right: auto" in target, "it must not be pinned to the right edge"
+
+    # Only one layer control exists: the button, not also a chip in the band.
+    target_js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    block = target_js[target_js.index("function renderViewerTarget"):]
+    block = block[: block.index("\n}\n")]
+    # Ignore comments: the doc comment still explains what was removed.
+    code = "\n".join(line.split("//")[0] for line in block.splitlines())
+    assert "createElement('b')" not in code, "no second layer chip in the band"
+    assert "state.layer3d" not in code, "the layer is shown by the button alone"
+
+    # Undo/redo live over the viewer, top right.
+    hist = rule(".viewerHistory")
+    assert "right: 10px" in hist and "top: 10px" in hist
+    assert 'id="undoBtn"' in html and 'id="redoBtn"' in html
+    viewer_start = html.index('<div id="viewer">')
+    viewer_end = html.index("</section>", viewer_start)
+    assert 'id="undoBtn"' in html[viewer_start:viewer_end], "undo must be inside the viewer"
+    # ...and no longer in the 기록 tool group.
+    tools_start = html.index('<aside class="panel controls">')
+    assert 'id="undoBtn"' not in html[tools_start:]
+
+
+def test_both_l2_buttons_use_the_atlas_label_orange():
+    """L2 means the same orange everywhere; it used to be a darker red-brown."""
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+    atlas = Path("tools/mask_editor/atlas.js").read_text(encoding="utf-8")
+    label = re.search(r"L2:.*?label: '(#[0-9a-f]{6})'", atlas, re.S).group(1)
+
+    m = re.search(r'\.maskTargetBar \.mtLayer\[data-layer="L2"\]\s*\{([^}]*)\}', html)
+    assert label in m.group(1), f"atlas L2 button must use {label}"
+    m = re.search(r'\.layer3dBtn\[data-layer="L2"\]\s*\{([^}]*)\}', html)
+    assert label in m.group(1), f"3D L2 button must use {label}"

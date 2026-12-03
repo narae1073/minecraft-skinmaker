@@ -597,8 +597,14 @@ function historyChanged() {
   const redoBtn = $('#redoBtn');
   undoBtn.disabled = !state.history.undo.length;
   redoBtn.disabled = !state.history.redo.length;
-  undoBtn.textContent = state.history.undo.length ? `Undo (${state.history.undo.length})` : 'Undo';
-  redoBtn.textContent = state.history.redo.length ? `Redo (${state.history.redo.length})` : 'Redo';
+  // Icon buttons over the viewer: the glyph stays, the depth goes in the tooltip
+  // (text would replace the curved arrow and undo the compact look).
+  undoBtn.textContent = '↶';
+  redoBtn.textContent = '↷';
+  undoBtn.title = state.history.undo.length
+    ? `실행 취소 (${state.history.undo.length}) — Ctrl+Z` : '실행 취소 — Ctrl+Z';
+  redoBtn.title = state.history.redo.length
+    ? `다시 실행 (${state.history.redo.length}) — Ctrl+Y` : '다시 실행 — Ctrl+Y';
   scheduleDraw(); overlayPreview(); schedulePreview(0); updateStatus();
 }
 
@@ -1247,13 +1253,12 @@ function renderViewerTarget() {
   }
   el.classList.remove('none');
   el.textContent = '';
+  // The layer is shown by the L1/L2 button on the left, so this band carries only
+  // the edit target (it used to repeat the layer in a second chip on the right).
   const label = document.createElement('span');
   label.textContent = `수정 중 · ${JOB_ATTR_LABELS[state.key] || state.key} › ${attrText(state.key, state.value)}`
     + (state.hairLength ? ` · ${attrText('hair_length', state.hairLength)}` : '');
-  const chip = document.createElement('b');
-  chip.textContent = state.layer3d;
-  chip.dataset.layer = state.layer3d;
-  el.append(label, chip);
+  el.append(label);
 }
 
 function renderMaskTarget() {
