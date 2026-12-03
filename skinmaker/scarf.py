@@ -6,6 +6,8 @@ under it). Only the pixel editor's free drawing goes on top of it.
 
 Shape, in stored atlas columns (head and body are not mirror-checked):
   * head L2, bottom row of the four sides: wrapped up to the chin, a muffler;
+  * head L2 bottom (the chin, seen from below): the whole face, closing the
+    muffler ring under the head (2026-12-04; it used to stay skin/hair);
   * body L2, rows 0-1 of the four sides: the loop round the neck/shoulders;
   * body L2 front: a tail hanging from the wearer's left (viewer's right),
     knit rows, with a lighter fringe at the end.
@@ -20,6 +22,9 @@ from .canvas import Color, SkinCanvas, rgba, shade
 
 SCARF_DEFAULT = "#9c2f3a"     # wine red when no scarf/tie colour was measured
 SIDES = ("front", "back", "left", "right")
+# Every face the renderer reads from a mask: a mask edit on the chin (head.bottom)
+# or the shoulders (body.top) used to be dropped because only SIDES were drawn.
+FACES = SIDES + ("top", "bottom")
 TAIL_COLS = (5, 6)
 TAIL_ROWS = range(2, 8)
 FRINGE_ROW = 8
@@ -28,6 +33,9 @@ FRINGE_ROW = 8
 def default_grids() -> dict:
     """{layer: {"part.face": grid}} of the default scarf."""
     head = {f"head.{side}": [[1 if v == 7 else 0 for _ in range(8)] for v in range(8)] for side in SIDES}
+    # The chin. head.bottom is stored in texture rows (render.bottom_row: row 7
+    # touches the front), so a full face needs no flip.
+    head["head.bottom"] = [[1] * 8 for _ in range(8)]
     body = {}
     for side in SIDES:
         w = 8 if side in ("front", "back") else 4
@@ -63,7 +71,7 @@ def draw_scarf(canvas: SkinCanvas, attrs, colors: dict[str, Color], masks: dict 
     base = scarf_color(colors, tie_measured)
     default = default_grids()["L2"]
     for part in ("head", "body"):
-        for side in SIDES:
+        for side in FACES:
             name = f"{part}.{side}"
             grid = AM.get_mask(masks or {}, "neckwear", "scarf", "L2", part, side)
             if grid is None:
