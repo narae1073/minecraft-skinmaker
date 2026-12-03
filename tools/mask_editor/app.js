@@ -96,7 +96,7 @@ const state = {
   editorMode: JOB ? 'pixel' : 'mask',
   // Shift held on the eyedropper click: take that one texel, not the face tone.
   pickExact: false,
-  pixelColor: '#c0392b',
+  pixelColor: '#2ec27e',
   pixelTool: 'paint',
   eyedropper: false,
   // Preview the drawing with the photo's garment colour instead of greyscale.
