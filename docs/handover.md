@@ -203,6 +203,18 @@ the page (the server default `hair_overlay=on` applies).
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### Panel trims and the 넥웨어 menu (2026-12-04)
+
+- The attribute panel (both editors) no longer shows 수염 / 후드 핏, and the
+  넥웨어 select hides 타이 (`panel.js` `ATTR_HIDDEN_VALUES`; a skin that already
+  wears a tie still shows it). Hidden fields are still estimated and rendered; a
+  change sends only the shown fields and `set_attributes` merges them.
+- The 3D style menu has a 넥웨어 category: 없음 / 목도리, rendered like a garment
+  (scarf pixels only, head + body). `variants.HIDDEN_VALUES` keeps the tie out
+  of the server's thumbnail renders.
+- `#stylePicker` follows the width of `#styleCats` (a `ResizeObserver`): the
+  English "Neckwear" made the buttons wider than the old fixed `left: 74px`.
+
 ### Pixel editor drawings in the job API (2026-12-03)
 
 The drawing travels as the top-level `overlay` key (`{grid: 64x64 [r,g,b,a]|null}`),

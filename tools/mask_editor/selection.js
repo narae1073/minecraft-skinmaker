@@ -194,6 +194,8 @@ export const STYLE_CATEGORIES = [
   { key: 'headwear', label: '모자', keys: ['headwear', 'hood'] },
   { key: 'top_garment', label: '상의' },
   { key: 'bottom_garment', label: '하의' },
+  // 넥웨어 -> 목도리 (owner request 2026-12-04); the hidden 타이 is not listed.
+  { key: 'neckwear', label: '넥웨어' },
 ];
 
 export function styleCatKeys(cat) {
