@@ -1381,3 +1381,21 @@ def test_dev_style_thumbnails_ignore_the_pixel_editor_drawing():
     a = c.post("/api/variants", json={"key": "hair_style", "masks": masks}).json()
     b = c.post("/api/variants", json={"key": "hair_style", "masks": drawn}).json()
     assert [v["skin"] for v in a["values"]] == [v["skin"] for v in b["values"]]
+
+
+def test_english_locale_copies_match_and_the_job_route_serves_them():
+    """The engine and the server-message dictionary are used verbatim by the web
+    page and the editors (separate builds); the job route serves an allowlist,
+    and a module missing from it leaves /edit/{id} blank."""
+    from pathlib import Path
+    import backend.app as A
+    root = Path(__file__).resolve().parent.parent
+    pairs = [("tools/mask_editor/i18n.js", "frontend/src/i18n/engine.js"),
+             ("tools/mask_editor/i18n_server_en.js", "frontend/src/i18n/server_en.js")]
+    for a, b in pairs:
+        assert (root / a).read_text(encoding="utf-8") == (root / b).read_text(encoding="utf-8"), (a, b)
+    for name in ("i18n.js", "i18n_en.js", "i18n_server_en.js"):
+        assert name in A.EDITOR_LIB_FILES, name
+    js = (root / "tools/mask_editor/app.js").read_text(encoding="utf-8")
+    for name in ("./i18n.js", "./i18n_en.js", "./i18n_server_en.js"):
+        assert f"from '{name}'" in js, name

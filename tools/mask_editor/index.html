@@ -74,6 +74,7 @@ header {
 .hgroup:not(:has(> :not([hidden]))) { display: none; }
 .header-actions .saveState { margin-left: 0; }
 .header-help { margin-left: auto; }
+.langBtn + .header-help { margin-left: 6px; }
 
 header .hint { color: var(--mc-ink-dim); font-size: 16px; }
 
@@ -1055,6 +1056,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
     </div>
   </div>
+  <button id="langBtn" class="header-help langBtn" type="button">English</button>
   <button id="shortcutBtn" class="header-help" title="단축키 (?)" aria-label="단축키 도움말">?</button>
 </header>
 <main>

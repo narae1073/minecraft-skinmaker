@@ -34,3 +34,13 @@ def test_panel_helpers_pass_node_unit_tests():
         capture_output=True, text=True, timeout=120,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_english_locale_passes_node_unit_tests():
+    """Every Korean string in the editor's HTML translates (i18n.test.mjs)."""
+    r = subprocess.run(
+        [NODE, "--test", str(ROOT / "tools" / "mask_editor" / "i18n.test.mjs")],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert r.returncode == 0, r.stdout + r.stderr

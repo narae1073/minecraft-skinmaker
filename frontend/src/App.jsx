@@ -9,6 +9,7 @@ import CropModal from './components/CropModal';
 import useDialog from './useDialog';
 import { loadSkinHistory, saveSkinHistory } from './skinHistory';
 import { historyMeta } from './historyView';
+import LangToggle from './components/LangToggle';
 import './App.css';
 
 // three.js 는 첫 화면에 필요 없으므로 결과 카드/편집기가 열릴 때 받는다.
@@ -371,7 +372,7 @@ function App() {
           </div>
           {confirmClearHistory && (
             <div className="confirm-clear" role="alertdialog" aria-label="스킨 기록 전체 삭제 확인">
-              <p>저장된 스킨 {skinHistory.length}개를 모두 지울까요?</p>
+              <p>{`저장된 스킨 ${skinHistory.length}개를 모두 지울까요?`}</p>
               <div className="confirm-clear-actions">
                 <button className="delete-btn" onClick={handleClearHistory}>삭제</button>
                 <button onClick={() => setConfirmClearHistory(false)}>취소</button>
@@ -459,6 +460,7 @@ function App() {
         </p>
         <div className="site-header">
           <h1>마인크래프트 스킨 메이커</h1>
+          <LangToggle />
           <a className="mobile-site-qr" href={mobileSiteUrl} aria-label="모바일로 사이트 열기">
             <QRCodeSVG value={mobileSiteUrl} size={104} marginSize={4} level="M" title="모바일 접속 QR코드" />
             <span>모바일로 열기</span>

@@ -1,4 +1,7 @@
 import { initViewer } from './viewer.js';
+import { createI18n, bindToggle } from './i18n.js';
+import { EDITOR_DICT, EDITOR_PATTERNS } from './i18n_en.js';
+import { SERVER_DICT, SERVER_PATTERNS } from './i18n_server_en.js';
 import { renderThumb } from './thumbs.js';
 import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCells, texelAt, drawAtlas,
          paintLuma, paintColor } from './atlas.js';
@@ -23,6 +26,14 @@ const $ = (s) => document.querySelector(s);
 // Job mode: this page is the per-skin editor on the website. The developer
 // endpoints map onto the owner's job API; there is no token or photo step.
 const JOB = window.MASK_EDITOR_JOB || null;
+// English locale (2026-12-04): the page is translated where it is shown; see
+// i18n.js. Started before boot so the first paint is already in the language.
+const I18N = createI18n({
+  dict: { ...SERVER_DICT, ...EDITOR_DICT },
+  patterns: [...SERVER_PATTERNS, ...EDITOR_PATTERNS],
+});
+I18N.start();
+window.maskEditorI18n = I18N;
 // Declared up here: a const read before its line throws (TDZ) and would
 // abort boot() - the blank-editor trap.
 // Mouse or touch wording (owner request, 2026-12-03): phones have no click,
@@ -59,7 +70,7 @@ async function apiFetch(url, opts = {}) {
     state.notice = '로그인이 필요합니다 — 토큰을 입력하거나 새로고침 해주세요.';
     updateStatus();
   }
-  const token = window.prompt('편집기 접근 토큰 (서버의 out/mask_editor/access_token 값)');
+  const token = window.prompt(I18N.t('편집기 접근 토큰 (서버의 out/mask_editor/access_token 값)'));
   if (!token) return r;
   const auth = await fetch('/api/auth', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
@@ -2173,6 +2184,7 @@ function bindButtons() {
   }
   setBrush(state.brush);
   $('#shortcutBtn').onclick = () => setShortcuts(true);
+  bindToggle($('#langBtn'), I18N);
   $('#shortcutClose').onclick = () => setShortcuts(false);
   $('#shortcutOverlay').onclick = (e) => {
     if (e.target === e.currentTarget) setShortcuts(false);
@@ -2678,7 +2690,7 @@ function addJobPanels() {
   hBtn.onclick = async () => {
     const revision = Number(hSelect.value);
     if (!revision) return;
-    if (!window.confirm(`rev ${revision} 상태로 되돌릴까요? 지금 편집은 새 리비전으로 남습니다.`)) return;
+    if (!window.confirm(I18N.t(`rev ${revision} 상태로 되돌릴까요? 지금 편집은 새 리비전으로 남습니다.`))) return;
     hBtn.disabled = true;
     try {
       const r = await apiFetch(`${JOB_API}/restore`, {

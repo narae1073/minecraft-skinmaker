@@ -135,6 +135,29 @@ Before/after on `out/people_photos_original/test_images/` (image17 plaid,
 image600/image20 floral, image101 graphic) is in the PR. Jobs saved before this
 have no `palette`; their plaid falls back to the stored tile.
 
+## English locale (2026-12-04)
+
+Both UIs are written in Korean and translated **where they are shown**: one
+engine (`tools/mask_editor/i18n.js`, copied verbatim to
+`frontend/src/i18n/engine.js`) walks text nodes and title / aria-label /
+placeholder / alt, with a MutationObserver for everything added later (React
+re-renders, editor notices, server errors). Lookup: exact dictionary →
+patterns (numbers / names, recursive) → phrase substitution. Each node keeps
+its Korean original, so the toggle switches live. Language: `skinmaker.lang`
+in localStorage, else the browser (Korean → 한국어, anything else → English).
+
+- Dictionaries: `frontend/src/i18n/en.js` (page), `tools/mask_editor/i18n_en.js`
+  (editors), `i18n_server_en.js` (server messages; copied verbatim to the
+  frontend). A test keeps the copies equal and `EDITOR_LIB_FILES` lists the three
+  editor modules (a missing one blanks `/edit/{id}`).
+- **Adding UI text:** write it in Korean as before, then add the English. The
+  node test fails on any Korean text/tooltip in the editor HTML without one;
+  dynamic strings show up in `window.maskEditorI18n.missing` /
+  `window.skinmakerI18n.missing` in English mode.
+- JSX that mixes words and values splits into several text nodes; build such a
+  sentence as one template string so a pattern can translate it.
+- `confirm()` / `prompt()` are not in the DOM: wrap their text in `I18N.t()`.
+
 ## Web page: '스킨 에디터' entry (2026-12-04)
 
 The yellow button under 스킨 변환하기 opens the browser's newest skin that the
