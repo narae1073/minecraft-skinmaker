@@ -30,7 +30,7 @@ jobs:
       - name: Fetch YuNet (tests only need face detection)
         run: bash scripts/fetch_assets.sh --yunet-only
       - name: Tests
-        run: python -m pytest -q
+        run: python -m pytest -q -n auto
 
   test-windows:
     runs-on: windows-latest
@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: bash scripts/fetch_assets.sh --yunet-only
       - name: Tests
-        run: python -m pytest -q
+        run: python -m pytest -q -n auto
 
   web:
     runs-on: ubuntu-latest

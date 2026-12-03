@@ -110,16 +110,19 @@ Deployment is **automatic on merge to `master`**: the self-hosted runner
 
 | commits since the last deploy | path | time |
 |---|---|---|
-| `assets/` only (plus `deploy.sh`) | `--masks-only`: no pip, no build, no pytest | ~30 s |
-| anything else, including docs | full deploy | ~4 min |
+| static only: `assets/`, `tools/mask_editor/`, `docs/`, `tests/`, `*.md` (plus `deploy.sh`) | `--masks-only`: no pip, no build, no pytest | ~20 s |
+| anything else | full deploy: pip, frontend build, **smoke** tests | ~40 s |
 
 `--masks-only` refuses if the frontend moved since the recorded build
 (`.frontend-build-commit`, gitignored) or if `frontend/dist` is missing; `--auto`
 then falls back to a full deploy instead of failing.
 
-**A full deploy is dominated by `pytest` (~230 s).** Measured: `npm ci` 3.0 s,
-`lint` 2.2 s, `build` 0.9 s, `pip` 0.5 s, restart 0.15 s. `--skip-tests` still
-takes 3-4 minutes; there is no one-minute full deploy. CI is ~2 minutes.
+**A deploy does not re-run the whole suite (2026-12-03).** CI already ran it on
+the PR, and repeating it on the host was 240 s of a 260 s deploy. A full deploy
+runs only `tests/test_attribute_masks.py` (the asset invariants, ~5 s) plus the
+health check; `./scripts/deploy.sh --full-tests` runs everything. Measured
+otherwise: `npm ci` 3.0 s, `lint` 2.2 s, `build` 0.9 s, `pip` 0.5 s, restart
+0.15 s. CI is ~2-3 minutes and is now the long pole of a ship.
 
 **Bootstrap gotcha — read before changing the deploy script.** The runner
 executes `deploy.sh` *before* it pulls, so the version that runs is the one
@@ -131,8 +134,9 @@ Manual fallback on the host only:
 
 ```bash
 cd /home/achi/Programming/skinmaker-release
-./scripts/deploy.sh                 # full: pull, install, build, test, restart
-./scripts/deploy.sh --masks-only    # assets/ only: pull, restart, health (~30 s)
+./scripts/deploy.sh                 # full: pull, install, build, smoke tests, restart
+./scripts/deploy.sh --full-tests    # same, with the whole pytest suite (~4 min)
+./scripts/deploy.sh --masks-only    # static files only: pull, restart, health (~20 s)
 ./scripts/deploy.sh --skip-tests    # emergency hotfix (frontend still builds)
 ```
 

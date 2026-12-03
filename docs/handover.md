@@ -193,16 +193,17 @@ Automatic on merge to `master`: the self-hosted runner `skinmaker-home` runs
 
 | commits since last deploy | path | time |
 |---|---|---|
-| `assets/` only | `--masks-only` (no pip, no build, no pytest) | ~30s |
-| anything else | full deploy | ~4 min |
+| static only: `assets/`, `tools/mask_editor/`, `docs/`, `tests/`, `*.md` | `--masks-only` (no pip, no build, no pytest) | ~20s |
+| anything else | full deploy (pip, frontend build, smoke tests) | ~40s |
 
 The `--masks-only` guard falls back to a full deploy rather than failing, and it
 refuses if the frontend moved since the recorded build
 (`.frontend-build-commit`, gitignored).
 
-**Measured cost of a full deploy:** `pytest` **230s** dominates; `npm ci` 3.0s,
-`lint` 2.2s, `build` 0.9s, `pip` 0.5s, restart 0.15s. So `--skip-tests` still
-takes 3-4 minutes — there is no one-minute full deploy.
+**Deploys run smoke tests, not the suite (2026-12-03).** The full `pytest` on the
+host was 240s of a 260s deploy and repeated what CI had just passed; a deploy now
+runs `tests/test_attribute_masks.py` (~5s) and the health check.
+`--full-tests` restores the whole suite. CI (~2-3 min) is now the long pole.
 
 **Bootstrap gotcha.** The runner executes `deploy.sh` *before* pulling, so a
 change to that script (or to the flags the workflow passes) needs **one manual
@@ -213,8 +214,9 @@ Manual fallback, host only:
 
 ```bash
 cd /home/achi/Programming/skinmaker-release
-./scripts/deploy.sh              # full
-./scripts/deploy.sh --masks-only # assets only
+./scripts/deploy.sh              # full (smoke tests)
+./scripts/deploy.sh --full-tests # full, whole pytest suite
+./scripts/deploy.sh --masks-only # static files only
 ```
 
 If the deploy is `cancelled` with no failing step, the runner is probably offline
@@ -222,7 +224,7 @@ If the deploy is `cancelled` with no failing step, the runner is probably offlin
 and restart `actions.runner.narae1073-minecraft-skinmaker.skinmaker-home.service`.
 
 **Wait with `gh pr checks <n> --watch` / `gh run watch <id> --exit-status`, not a
-guessed `sleep`.** CI is ~2 minutes; a full deploy ~3.5-4.
+guessed `sleep`.** CI is ~2-3 minutes; a deploy well under a minute.
 
 ## Tests
 
