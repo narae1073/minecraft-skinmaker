@@ -105,6 +105,28 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### Two blank-editor traps (both 2026-12-03, both cost a session)
+
+Both looked identical from the outside - the atlas and the 3D view empty, no
+visible error - and both were in `app.js`'s front matter, not in the server:
+
+1. **A comma operator in a `for...of`.** `for (const id of ('#a', '#b'))`
+   evaluates to the single string `'#b'`; the loop then walks it character by
+   character and `$('#')` throws `SyntaxError`. Thrown inside `bindButtons()`, it
+   aborted `boot()` before the first draw, so *everything* after it never ran.
+   Use an array literal. A test greps the string-literal form.
+2. **A helper used but not imported.** Seven `selection.js` names went missing
+   from `app.js`'s import list; every pixel-editor stroke threw `ReferenceError`
+   while the mask editor kept working. A test cross-checks both directions
+   (imported names exist; every export called is imported).
+
+The lesson that matters more than either bug: **HTTP 200 on every endpoint does
+not mean the page works.** Both times the API was healthy and the boot had died
+client-side. Diagnose with a real page - generate a job, open `/edit/<token>`
+with the owner cookie, and read `Runtime.exceptionThrown`. The dev editor at
+`127.0.0.1:8765` freezes this environment's headless renderer; the job editor
+does not, so use that one.
+
 ## Editor: classic / slim switch
 
 Both editors can switch body type (`classic` 4px arm / `slim` 3px arm). The job
