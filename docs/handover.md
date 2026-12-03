@@ -105,6 +105,17 @@ Read `docs/attribute-masks.md` for the full policy and the A/B method
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### Pixel editor drawings in the job API (2026-12-03)
+
+The drawing travels as the top-level `overlay` key (`{grid: 64x64 [r,g,b,a]|null}`),
+which is not a `kind.value` mask key. Three job paths treated it as one, so a
+drawn pixel could never be previewed or saved in `/edit/{id}`:
+`validate_masks` rejected it (400 `unknown mask key: 'overlay'`), and
+`diff_against_baseline` / `effective_masks` would have normalised it into an
+empty `{L1, L2}`. All three now pass it through;
+`test_pixel_editor_drawing_previews_saves_and_reloads` covers the round trip.
+Undo/redo replays overlay entries too (`applyCommand` had no branch for them).
+
 ### Pixel editor eyedropper (2026-12-03)
 
 - `/edit/{id}` opens in the pixel editor (`editorMode: JOB ? 'pixel' : 'mask'`);

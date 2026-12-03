@@ -604,7 +604,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .viewerTarget {
   position: absolute;
   top: 10px;
-  left: 64px;
+  /* Clears the "레이어 1/2" button (was 64px for the old "L1/L2" label). */
+  left: 104px;
   right: auto;
   z-index: 5;
   display: flex;
@@ -614,7 +615,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font: 700 13px "NeoDunggeunmo", system-ui, sans-serif;
   color: #1b1712;
   text-align: left;
-  max-width: calc(100% - 120px);
+  max-width: calc(100% - 160px);
 }
 .viewerTarget span {
   padding: 4px 8px;
@@ -1078,7 +1079,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
   <section class="panel editor">
     <div id="viewer">
       <button type="button" id="layer3dBtn" class="layer3dBtn" data-layer="L2"
-              title="3D에서 칠할 레이어 — 눌러서 전환">L2</button>
+              title="3D에서 칠할 레이어 — 눌러서 전환">레이어 2</button>
       <div class="viewerTarget" id="viewerTarget" aria-live="polite"></div>
       <div class="viewerBar" role="group" aria-label="뷰어 도구">
         <div class="viewerHistory" role="group" aria-label="실행 취소 / 다시 실행">
