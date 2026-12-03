@@ -74,6 +74,48 @@ function App() {
       setEditorItem(skin);
     }
   };
+  // '스킨 에디터' (owner request, 2026-12-04): open this browser's newest skin
+  // that the server can still edit; without one, a fresh copy of the default
+  // model skin (POST /api/v1/jobs/demo - no conversion runs).
+  const [editorOpening, setEditorOpening] = useState(false);
+  const [editorEntryError, setEditorEntryError] = useState('');
+  const openEditorEntry = async () => {
+    setEditorEntryError('');
+    setEditorOpening(true);
+    // Opened now, inside the click: a window opened after an await is blocked.
+    const win = window.open('', '_blank');
+    try {
+      let target = null;
+      const mine = skinHistory
+        .filter((s) => s.jobId)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+      if (mine) {
+        const r = await fetch(`/api/v1/jobs/${encodeURIComponent(mine.jobId)}`, { credentials: 'same-origin' });
+        if (r.ok) {
+          const m = /_c(\d+)\.png/.exec(mine.url || '');
+          target = { id: mine.jobId, index: m ? Number(m[1]) : 1 };
+        }
+      }
+      if (!target) {
+        const r = await fetch('/api/v1/jobs/demo', { method: 'POST', credentials: 'same-origin' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.job?.id) throw new Error(j.detail?.message || String(r.status));
+        target = { id: j.job.id, index: 1 };
+      }
+      const url = `/edit/${encodeURIComponent(target.id)}?index=${target.index}`;
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+    } catch (e) {
+      win?.close();
+      setEditorEntryError(`스킨 에디터를 열지 못했어요${e?.message ? ` (${e.message})` : ''}. 잠시 후 다시 시도해주세요.`);
+    } finally {
+      setEditorOpening(false);
+    }
+  };
   const downloadPreview = async (index) => {
     setCaptureError('');
     const blob = await previewRefs.current[index]?.capture?.();
@@ -94,7 +136,6 @@ function App() {
   const [noiseLevel, setNoiseLevel] = useState(50); // 노이즈 세기 % (기본 50 — 사용자 결정 2026-10-13)
   const [skinModel, setSkinModel] = useState('classic'); // 체형: classic(4px 팔) | slim(3px 팔)
   const [showSteps, setShowSteps] = useState(false); // 처리 과정 표시 (기본 해제 — 사용자 결정)
-  const [hairOverlay, setHairOverlay] = useState('on'); // L2 오버레이 헤어 (기본 켜기 — 사용자 결정 2026-10-21)
   const [hairColorOn, setHairColorOn] = useState(false); // 수동 hair colour override (source-limited notes)
   const [hairColor, setHairColor] = useState('#d4af37');
   const [catInfo, setCatInfo] = useState(null); // 분류 카테고리 {attributes, candidates, noiseLevel} (설계 §11)
@@ -182,7 +223,6 @@ function App() {
       formData.append('file', file);
       formData.append('noise_level', String(noiseLevel / 100));
       formData.append('steps', showSteps ? '1' : '0');
-      formData.append('hair_overlay', hairOverlay);
       formData.append('skin_model', skinModel);
       if (hairColorOn) formData.append('hair_color', hairColor);
       if (cropBox) formData.append('crop', JSON.stringify(cropBox));
@@ -456,7 +496,7 @@ function App() {
           <details className="config-section">
             <summary className="config-summary">설정</summary>
             <div className="config-row">
-              <label htmlFor="noise-level">픽셀 질감</label>
+              <label htmlFor="noise-level">노이즈 강도</label>
               <input
                 id="noise-level"
                 aria-describedby="noise-help"
@@ -469,7 +509,7 @@ function App() {
               />
               <span className="noise-readout">{noiseLevel}%</span>
             </div>
-            <p id="noise-help" className="config-help">높일수록 픽셀마다 밝기 차이를 더해 질감을 표현해요. 0%는 이 효과를 끕니다.</p>
+            <p id="noise-help" className="config-help">픽셀마다 밝기를 조금씩 달리해 옷감과 머리카락의 질감을 살려요. 높을수록 얼룩덜룩해지고, 0%면 노이즈 없이 매끈한 단색으로 칠해요.</p>
             <div className="config-row">
               <label htmlFor="hair-color-on">
                 <input
@@ -502,19 +542,6 @@ function App() {
                 처리 과정 표시 <small>(끄면 단계 이미지를 만들지 않아요)</small>
               </label>
             </div>
-            <div className="config-row">
-              <label htmlFor="hair-overlay">머리카락 볼륨</label>
-              <select
-                id="hair-overlay"
-                aria-describedby="hair-overlay-help"
-                value={hairOverlay}
-                onChange={(e) => setHairOverlay(e.target.value)}
-              >
-                <option value="on">볼륨 더하기</option>
-                <option value="off">기본 두께</option>
-              </select>
-            </div>
-            <p id="hair-overlay-help" className="config-help">머리카락을 바깥쪽에 한 겹 더 그려 입체감을 줘요. 앞머리와 긴 머리도 더 도드라져 보여요.</p>
           </details>
 
           {fileError && <p role="alert" className="inline-notice">이미지 파일(JPEG/PNG)만 첨부할 수 있어요.</p>}
@@ -540,6 +567,16 @@ function App() {
               {isLoading ? '생성 중...' : '스킨 변환하기'}
             </button>
             {!file && !isLoading && <p id="convert-hint" className="upload-hint">먼저 사진을 선택해 주세요.</p>}
+            <button
+              type="button"
+              onClick={openEditorEntry}
+              disabled={editorOpening}
+              className="generate-btn editor-entry-btn"
+              title="변환한 스킨이 있으면 그 스킨을, 없으면 기본 모델 스킨을 스킨 에디터에서 열어요"
+            >
+              {editorOpening ? '여는 중...' : '스킨 에디터'}
+            </button>
+            {editorEntryError && <p role="alert" className="inline-notice">{editorEntryError}</p>}
           </div>
         </div>
 

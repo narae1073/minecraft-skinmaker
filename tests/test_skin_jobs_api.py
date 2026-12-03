@@ -720,3 +720,44 @@ def test_style_thumbnails_take_a_small_patch_of_unsaved_edits(_isolated):
     assert thumbs(masks_patch={"top_garment.tee": masks["top_garment.tee"]}) == thumbs(masks=masks)
     assert owner.post(f"/api/v1/jobs/{token}/variants",
                       json={"key": "top_garment", "index": 1, "masks_patch": {"nope": {}}}).status_code == 400
+
+
+def test_demo_job_opens_the_default_model_in_the_editor(_isolated, monkeypatch):
+    """The web page's '스킨 에디터' button: without a skin of its own a browser
+    gets a copy of assets/demo_job.json - an editable job, no pipeline run."""
+    def no_pipeline(*a, **k):
+        raise AssertionError("the demo must not run the conversion pipeline")
+    monkeypatch.setattr(A, "classify", no_pipeline)
+    monkeypatch.setattr(A, "extract", no_pipeline)
+
+    visitor = TestClient(A.app)
+    r = visitor.post("/api/v1/jobs/demo")
+    assert r.status_code == 200, r.text
+    token = r.json()["job"]["id"]
+    assert "skinmaker_owner" in r.headers.get("set-cookie", "")
+    # The editor opens, renders and saves like any job of this browser.
+    assert visitor.get(f"/edit/{token}").status_code == 200
+    editor = _editor(visitor, token)
+    assert editor.status_code == 200 and editor.json()["masks"]
+    prev = visitor.post(f"/api/v1/jobs/{token}/preview", json={"masks": editor.json()["masks"], "index": 1})
+    assert prev.status_code == 200, prev.text
+    # Same browser, second demo: reuses the cookie and gets a separate job.
+    again = visitor.post("/api/v1/jobs/demo")
+    assert again.json()["job"]["id"] != token
+    assert "skinmaker_owner" not in again.headers.get("set-cookie", "")
+    # Another browser cannot open it.
+    assert TestClient(A.app).get(f"/api/v1/jobs/{token}").status_code == 403
+
+
+def test_demo_template_is_a_photo_free_job_record():
+    """assets/demo_job.json is a job record minus id/owner: derived data only."""
+    import json
+    data = json.loads((Path(A.REPO_ROOT) / "assets" / "demo_job.json").read_text(encoding="utf-8"))
+    assert "id" not in data and "owner_hash" not in data
+    assert data["candidates"] and data["observed"] and data["model"] in ("classic", "slim")
+    assert not {"photo", "image", "upload"} & set(data)
+
+
+def test_demo_job_is_off_with_the_editor(_isolated, monkeypatch):
+    monkeypatch.setenv("SKINMAKER_JOB_EDITOR", "0")
+    assert TestClient(A.app).post("/api/v1/jobs/demo").status_code == 404

@@ -135,6 +135,17 @@ Before/after on `out/people_photos_original/test_images/` (image17 plaid,
 image600/image20 floral, image101 graphic) is in the PR. Jobs saved before this
 have no `palette`; their plaid falls back to the stored tile.
 
+## Web page: '스킨 에디터' entry (2026-12-04)
+
+The yellow button under 스킨 변환하기 opens the browser's newest skin that the
+server can still edit (checked with `GET /api/v1/jobs/{id}`); without one it
+calls `POST /api/v1/jobs/demo`, which copies `assets/demo_job.json` into a new
+job owned by this browser (same per-IP limit as a conversion, 404 when the job
+editor is off). No pipeline runs. The template is a job record minus id/owner,
+built once with `scripts/make_demo_job.py out/people_photos_original/2/image138.jpeg`
+(one VLM call); regenerate it the same way. The hair-volume option is gone from
+the page (the server default `hair_overlay=on` applies).
+
 ## Editor: pixel paint and hats (2026-12-01)
 
 - `entry.paint` is **per layer** (`{L1: {face: grid}, L2: {...}}`). The asset was
