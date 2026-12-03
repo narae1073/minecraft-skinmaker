@@ -408,6 +408,10 @@ def publish_diff():
         # What each added key actually paints. A new key cannot show as "changed",
         # so without this an L2 edit on a never-shipped top looks like nothing.
         "shapes": {k: MP.entry_shape(draft_masks.get(k)) for k in diff["added"]},
+        # A one-sided arm/leg edit makes every render of that value fail the
+        # mirror invariant, and the site then answers 렌더 실패 (2026-12-03).
+        "asymmetric": {k: faces for k, faces in
+                       ((k, MP.asymmetric_faces(v)) for k, v in draft_masks.items()) if faces},
     }, headers={"Cache-Control": "no-store"})
 
 
