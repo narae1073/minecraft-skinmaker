@@ -71,6 +71,33 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+## Complex patterns: floral / plaid / graphic (2026-12-03)
+
+`texture.top_fabric` replaced the old central-square BOX downsample for the top
+(`crop_fabric` still serves the bottom/skirt). What it does and why:
+
+- **Samples the whole torso, aligned to the 8x12 body front** (centred under the
+  face, `TORSO_FACE_WIDTHS` wide). The old central square hit the white tee under
+  an open plaid shirt, and the plain gap between a sparse floral's flowers.
+- **Palette first, then one colour per cell by vote** (`_vote_tile`, accent colours
+  boosted). Clustering is in Lab with chroma weighted 2x, and blend clusters are
+  dropped. In RGB a blurry plaid's red never got its own cluster.
+- **plaid/check are drawn, not sampled** (`plaid_tile` from `plaid_colors`):
+  an 8 px downsample of a real plaid aliases into blotches ("blood stains").
+- **Sparse florals** keep big blobs and give them a contrasting centre; 2-4 cell
+  blobs become a plus-shaped pixel flower (`flower_tile`). Dense prints are left
+  as voted.
+- **Graphics** get their own ink palette (pixels far from the fabric) with a
+  lower vote threshold and boosted contrast, on the body front only.
+- `effective_pattern` keeps a complex VLM pattern when the fabric sample is
+  usable, even if no single colour is "confident": a busy print never has one
+  (image20 was folded to plain grey). On those, `colors["top"]` is the fabric's
+  base colour.
+
+Before/after on `out/people_photos_original/test_images/` (image17 plaid,
+image600/image20 floral, image101 graphic) is in the PR. Jobs saved before this
+have no `palette`; their plaid falls back to the stored tile.
+
 ## Editor: pixel paint and hats (2026-12-01)
 
 - `entry.paint` is **per layer** (`{L1: {face: grid}, L2: {...}}`). The asset was
