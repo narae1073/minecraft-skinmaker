@@ -43,15 +43,17 @@ def front(canvas):
 
 
 def test_buttons_are_one_pixel_and_vertically_aligned():
+    """A shirt's buttons sit 1px wide on one placket column (u=4), evenly spaced
+    (2026-12-03: garment-aware placket; it was a dark u=3 line + u=4 dots)."""
     canvas = R.render(observed(), attrs(closure_type="buttons", collar_type="none"), (), "classic")
     f = front(canvas)
     base = shade(rgba(observed().top.hex), 1.0)[:3]
-    for v in (1, 4, 7, 10):
-        assert canvas.image.getpixel((f.x + 4, f.y + v))[:3] != base, v
-    for v in (2, 3, 5, 6, 8, 9, 11):
-        assert canvas.image.getpixel((f.x + 4, f.y + v))[:3] == base, v
-    # placket is the only 1px column at u=3
-    assert canvas.image.getpixel((f.x + 3, f.y + 6))[:3] != base
+    col = [canvas.image.getpixel((f.x + 4, f.y + v))[:3] for v in range(12)]
+    buttons = [v for v in range(2, 11) if col[v] != col[2] and col[v] != base]   # row 11 = hem
+    assert buttons == [3, 6, 9], (buttons, col)
+    assert all(col[v] != base for v in range(1, 12))              # placket line
+    for v in range(2, 11):                                        # one column only
+        assert canvas.image.getpixel((f.x + 3, f.y + v))[:3] == base, v
 
 
 def test_zipper_is_one_pixel_center_line():
@@ -72,23 +74,29 @@ def test_collar_is_symmetric():
             assert canvas.image.getpixel((f.x + u, f.y + v)) == canvas.image.getpixel((f.x + 7 - u, f.y + v))
 
 
-def test_patch_pockets_are_two_rectangles():
-    canvas = R.render(observed(), attrs(pocket_type="patch", closure_type="none", collar_type="none"), (), "classic")
-    f = front(canvas)
+def test_pockets_follow_the_garment():
+    """A shirt has one chest pocket (wearer's left); a jacket has two low flap
+    pockets (2026-12-03; every garment used to get the same pair at rows 5-7)."""
     base = shade(rgba(observed().top.hex), 1.0)[:3]
-    for x0 in (1, 5):
-        for u in (x0, x0 + 1):
-            assert canvas.image.getpixel((f.x + u, f.y + 5))[:3] != base
-        assert canvas.image.getpixel((f.x + x0, f.y + 7))[:3] != base
-    assert canvas.image.getpixel((f.x + 3, f.y + 6))[:3] == base
+    shirt = R.render(observed(), attrs(pocket_type="patch", closure_type="none", collar_type="none"), (), "classic")
+    f = front(shirt)
+    px = lambda c, u, v: c.image.getpixel((f.x + u, f.y + v))[:3]
+    assert px(shirt, 5, 3) != base and px(shirt, 6, 3) != base
+    assert px(shirt, 1, 3) == base and px(shirt, 1, 5) == base and px(shirt, 2, 5) == base
+    jacket = R.render(observed(), attrs(top_garment="jacket", pocket_type="patch", closure_type="zipper",
+                                        collar_type="none"), (), "classic")
+    for u in (0, 1, 6, 7):
+        assert px(jacket, u, 8) != base, u
+    assert px(jacket, 2, 8) == base
 
 
 def test_no_structure_for_tee_or_bare():
     plain = R.render(observed(), attrs(top_garment="tee", closure_type="none", collar_type="none"), (), "classic")
     bare = R.render(observed(), attrs(top_garment="none", closure_type="buttons", collar_type="crew"), (), "classic")
     f = front(plain)
-    for u, v in ((3, 6), (4, 6), (3, 0), (2, 0)):
-        assert plain.image.getpixel((f.x + u, f.y + v))[:3] == shade(rgba(observed().top.hex), 1.0)[:3] or (u, v) == (3, 0)
+    # No closure/pocket on a plain tee; the neckline is its only top detail.
+    for u, v in ((3, 6), (4, 6), (1, 5), (6, 3)):
+        assert plain.image.getpixel((f.x + u, f.y + v))[:3] == shade(rgba(observed().top.hex), 1.0)[:3]
 
 
 def test_shirt_collar_without_closure_tag_draws_buttons():
