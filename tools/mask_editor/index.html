@@ -159,6 +159,7 @@ main {
 .atlasFrame { display: flex; flex-direction: column; gap: 6px; }
 .atlasTools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .atlasTools .pixTool[aria-pressed="true"] { color: #1b1712; background: var(--mc-gold); border-color: rgba(0, 0, 0, 0.7); }
+.atlasTools .pixTool:disabled { opacity: 0.4; cursor: not-allowed; }
 .atlasToolSep { width: 2px; align-self: stretch; margin: 2px 4px; background: var(--mc-edge); }
 /* Pan/pinch are handled by the editor, not the browser. */
 #atlasWrap { touch-action: none; }
@@ -1079,6 +1080,10 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <!-- Owner request 2026-12-03: the 도구 box became icons inside the atlas.
            The hand (pan / zoom) is the default so a touch never paints by accident. -->
       <div class="atlasTools" id="atlasTools" role="toolbar" aria-label="아틀라스 도구">
+        <!-- Same history as the 3D view's ↶ ↷ (owner request 2026-12-04). -->
+        <button type="button" id="atlasUndoBtn" class="pixTool" disabled title="실행 취소 (Ctrl+Z)" aria-label="실행 취소"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 12H14a6 6 0 0 1 0 12h-2" transform="translate(0 -4)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button type="button" id="atlasRedoBtn" class="pixTool" disabled title="다시 실행 (Ctrl+Y)" aria-label="다시 실행"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 7 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 12H10a6 6 0 0 0 0 12h2" transform="translate(0 -4)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <span class="atlasToolSep" aria-hidden="true"></span>
         <button type="button" id="atlasHandBtn" class="pixTool active" aria-pressed="true" title="손: 드래그로 이동 · 휠/두 손가락으로 확대·축소" aria-label="손 (이동·확대)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1V4.5a1.5 1.5 0 0 1 3 0V12m0-6.5a1.5 1.5 0 0 1 3 0V13m0-5a1.5 1.5 0 0 1 3 0v6.5A6.5 6.5 0 0 1 13.5 21h-1.2a6 6 0 0 1-4.6-2.2L4.4 14.6a1.6 1.6 0 0 1 2.4-2.1L8 13.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" id="atlasPaintBtn" class="pixTool" aria-pressed="false" title="연필: 칠하기" aria-label="연필"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17 5a2.1 2.1 0 0 0-3 0L3.5 15.5V20H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 6.5 17.5 10.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <button type="button" id="atlasEraseBtn" class="pixTool" aria-pressed="false" title="지우개: 지우기" aria-label="지우개"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 20H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.5 20 9a1.8 1.8 0 0 1 0 2.5L12 20H7.5l-3-3a1.8 1.8 0 0 1 0-2.5l8.5-8.5a1.8 1.8 0 0 1 2.5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
