@@ -112,7 +112,9 @@ const state = {
   atlasTool: 'hand',
   eyedropper: false,
   // Preview the drawing with the photo's garment colour instead of greyscale.
-  paintRealColor: false,
+  // Shading previews in the photo's garment colour by default (owner request
+  // 2026-12-04); the checkbox turns it back to greyscale.
+  paintRealColor: true,
   photoColors: null,
   brush: loadBrush(),
   zoom: 8, hover: null,
@@ -1481,12 +1483,10 @@ function renderMaskTarget() {
     raw.textContent = `${key}.${value}`;
     valueEl.append(attr, sep, val, raw);
   }
+  // No L1/L2 chip in the atlas's 수정 중 bar (owner request 2026-12-04): the
+  // atlas box itself (and the layer-coloured hatching) already says which.
   const layerEl = $('#maskTargetLayer');
-  if (layerEl) {
-    const box = activeBox();
-    layerEl.hidden = !box;
-    if (box) { layerEl.textContent = box.layer; layerEl.dataset.layer = box.layer; }
-  }
+  if (layerEl) layerEl.hidden = true;
   // Hair styles hold a grid set per length; the selector says which one the
   // brush writes to and is the only way to reach a different drape.
   const lenBox = $('#maskTargetLengths');
@@ -1506,7 +1506,8 @@ function renderMaskTarget() {
   const meta = $('#maskTargetMeta');
   if (meta) {
     const box = activeBox();
-    const where = box ? `${box.layer} · ${box.face}` : '면 선택 없음';
+    // The face only: no L1/L2 in this bar (owner request 2026-12-04).
+    const where = box ? box.face : '면 선택 없음';
     meta.textContent = `${where} · model=${state.model}`;
   }
   // Hair styles can store a face per length; offer the explicit scope choice so

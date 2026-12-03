@@ -761,3 +761,33 @@ def test_demo_template_is_a_photo_free_job_record():
 def test_demo_job_is_off_with_the_editor(_isolated, monkeypatch):
     monkeypatch.setenv("SKINMAKER_JOB_EDITOR", "0")
     assert TestClient(A.app).post("/api/v1/jobs/demo").status_code == 404
+
+
+def test_editor_payload_carries_the_garment_colours_for_the_shading_preview(_isolated):
+    """실제 색 미리보기 needs the render's garment colours; the job editor never
+    had them, so shading previewed greyscale even with the box ticked."""
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    colors = _editor(owner, token).json()["photo_colors"]
+    for name in ("top", "bottom", "skin"):
+        assert isinstance(colors[name], list) and len(colors[name]) == 3, name
+
+
+def test_bottom_thumbnails_show_the_garment_not_the_skin_under_it(_isolated):
+    """The 하의 thumbnails are diffed against a bare render. bottom=none draws
+    pants when the photo showed clothed legs, so the shorts thumbnail kept only
+    the skin below the shorts and jeans/pants came out empty (2026-12-04)."""
+    import base64, io
+    from PIL import Image
+    from skinmaker.format import get_layout
+    owner = TestClient(A.app)
+    token = owner.post("/api/v1/jobs/demo").json()["job"]["id"]       # its photo had clothed legs
+    r = owner.post(f"/api/v1/jobs/{token}/variants", json={"key": "bottom_garment", "index": 1})
+    assert r.status_code == 200, r.text
+    thumbs = {v["value"]: Image.open(io.BytesIO(base64.b64decode(v["skin"].split(",", 1)[1]))).convert("RGBA")
+              for v in r.json()["values"]}
+    f = get_layout("classic").face("r_leg", "front", 0)
+    alpha = lambda img, v: img.getpixel((f.x + 1, f.y + v))[3]
+    assert alpha(thumbs["shorts"], 1) == 255 and alpha(thumbs["shorts"], 7) == 0   # fabric yes, thigh skin no
+    assert alpha(thumbs["jeans"], 1) == 255 and alpha(thumbs["pants"], 7) == 255    # long legs are not empty
+    assert alpha(thumbs["none"], 1) == 0

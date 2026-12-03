@@ -626,7 +626,9 @@ async def variants(req: Request):
 
     def one(value):
         attrs = _combo_attrs({**combo, key: value})
-        return R.render(observed, attrs, (), mask_override=masks, model=model).image
+        obs = (dataclasses.replace(observed, lower_body_clothed=False, lower_body_bare=True)
+               if V.bare_bottom(key, value) else observed)
+        return R.render(obs, attrs, (), mask_override=masks, model=model).image
 
     items = V.render_variants(key, one, get_layout(model))
     return JSONResponse({"key": key, "values": [

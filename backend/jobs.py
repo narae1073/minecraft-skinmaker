@@ -485,6 +485,16 @@ def diff_against_baseline(masks: dict, record: dict, index: int) -> dict:
     return changed
 
 
+def _photo_colors(record: dict) -> dict:
+    """top/bottom/hair/skin RGB lists as the renderer resolves them."""
+    try:
+        observed = JC.load_dataclass(record["observed"], C.ObservedColors)
+        colors = R.resolve_colors(observed)
+    except Exception:  # noqa: BLE001 - a preview aid must never break the editor
+        return {}
+    return {name: list(colors[name][:3]) for name in ("top", "bottom", "hair", "skin") if colors.get(name)}
+
+
 def editor_payload(record: dict, index: int) -> dict:
     cand = candidate(record, index)
     attrs = candidate_attributes(record, index)
@@ -513,6 +523,9 @@ def editor_payload(record: dict, index: int) -> dict:
         "index": index,
         "override_names": override_names(record, index),
         "history": overlay_history(record, index),
+        # The garment colours the render uses, for the shading's 실제 색 미리보기
+        # (it stayed greyscale in the job editor: only the dev editor sent them).
+        "photo_colors": _photo_colors(record),
         "hat_color": record.get("hat_color"),
         "revision": record["revision"],
     }
@@ -566,6 +579,8 @@ def variant_images(record: dict, index: int, key: str, masks: dict | None = None
     def one(value):
         rec = copy.deepcopy(record)
         set_attributes(rec, {key: value})
+        if V.bare_bottom(key, value):
+            rec["observed"] = dict(rec["observed"], lower_body_clothed=False, lower_body_bare=True)
         overlay = dict(base_overlay)
         hat = f"headwear.{value}" if key == "headwear" else None
         if hat and hat not in overlay:

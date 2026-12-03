@@ -127,6 +127,16 @@ def _rect(layout, part, face, layer):
     return (f.x, f.y, f.x + f.w, f.y + f.h)
 
 
+def bare_bottom(key: str, value: str) -> bool:
+    """True for the render that stands for "no bottom garment" in a 하의
+    thumbnail. The renderer draws bottom_garment=none as pants/jeans whenever the
+    photo showed clothed legs (resolve_bottom_ex's fallback), so the bare
+    reference wore pants: the shorts thumbnail kept only the skin below the
+    shorts and the jeans/pants thumbnails came out empty (2026-12-04). That one
+    render must be told the legs are bare."""
+    return key == "bottom_garment" and value == NONE_VALUE
+
+
 def render_variants(key: str, render_one, layout) -> list[dict]:
     """``render_one(value) -> PIL image`` for every value of ``key``.
 
