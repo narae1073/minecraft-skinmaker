@@ -1151,3 +1151,53 @@ def test_editor_button_labels_are_readable():
     l2_bg = re.search(r"(?:^|;|\s)background:\s*(#[0-9a-fA-F]{6})", l2).group(1)
     l2_fg = re.search(r"(?:^|;|\s)color:\s*(#[0-9a-fA-F]{6})", l2).group(1)
     assert ratio(l2_bg, l2_fg) >= 4.5, f"L2 button: {ratio(l2_bg, l2_fg):.2f}:1"
+
+
+def test_pixel_tools_live_over_the_viewer():
+    """The pixel-direct tools sit under undo/redo; the attribute panel has none.
+
+    The round swatch and its quick-colour ring were in the right-hand attribute
+    panel, and the tool group was in the left toolbar - far from the canvas being
+    painted. They are now an icon toolbar over the viewer: pencil, eraser, 1/2/3px,
+    a square colour picker and an eyedropper.
+    """
+    import re
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+
+    def rule(sel: str) -> str:
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", html)
+        return " ".join(m.group(1).split()) if m else ""
+
+    # Inside the viewer element.
+    start = html.index('<div id="viewer">')
+    end = html.index("</section>", start)
+    viewer = html[start:end]
+    assert 'id="pixelTools"' in viewer, "the tool group must live inside #viewer"
+    assert 'id="pixelPaintBtn"' in viewer and 'id="pixelEraseBtn"' in viewer
+    assert 'id="pixelColor"' in viewer and 'id="eyedropperBtn"' in viewer
+    for size in ("1px", "2px", "3px"):
+        assert size in viewer, f"brush size {size} must be a text button"
+
+    # Under the undo/redo cluster: same right edge, below it.
+    hist = rule(".viewerHistory")
+    tools = rule(".pixelTools")
+    assert "top: 10px" in hist and "right: 10px" in hist
+    assert "top: 52px" in tools and "right: 10px" in tools
+
+    # The removed side-panel controls are gone from the markup...
+    for dead in ("pixelSwatch", "pixelRing", "pixelColorHidden", "eyedropperSide",
+                 "pixelClearSide", "pixelSide"):
+        assert dead not in html, f"{dead} should no longer exist"
+    # ...and the pixel tool group is not in the left toolbar any more.
+    tools_panel = html.index('<aside class="panel controls">')
+    assert 'id="pixelTools"' not in html[tools_panel:]
+
+
+def test_pixel_mode_button_is_named_for_what_it_does():
+    from pathlib import Path
+
+    html = Path("tools/mask_editor/index.html").read_text(encoding="utf-8")
+    assert "픽셀 직접 수정" in html
+    assert ">직접 에디터<" not in html

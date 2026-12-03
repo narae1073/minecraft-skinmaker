@@ -8,17 +8,23 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 902 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 904 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
-.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8001
+.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8002   # NOT 8001
 ./scripts/editor_dev.sh               # developer mask editor on 127.0.0.1:8765 (token in out/mask_editor/access_token)
 
 .venv/bin/python -m pytest tests/test_attribute_masks.py -q   # 5s: the only mask-content suite
 ```
 
 Use `.venv/bin/python` (Windows: `.venv\Scripts\python.exe`) — not `python`, not `uv`.
+
+**Port 8001 is the deployed release**, run by `systemd` (`skinmaker.service`) from
+`skinmaker-release`. Never start a dev server on it: the dev one fails to bind,
+and killing whatever holds 8001 takes production down. systemd then retries
+forever with `address already in use` (it reached 101 restarts on 2026-12-03).
+Use 8002 for a dev backend.
 
 ### Windows
 
@@ -314,7 +320,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 902 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 904 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
