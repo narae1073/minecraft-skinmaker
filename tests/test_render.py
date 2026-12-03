@@ -1572,3 +1572,36 @@ def test_one_sided_garment_shading_is_reported():
     assert MP.asymmetric_faces(entry) == ["paint:L1/r_arm.front"]
     entry["paint"]["L1"]["l_arm.front"] = [list(reversed(r)) for r in shade_grid]
     assert MP.asymmetric_faces(entry) == []
+
+
+def test_scarf_wraps_the_neck_on_l2_above_the_hair():
+    """neckwear=scarf (2026-12-04): L2 muffler row on the head, the loop round
+    the neck and a hanging tail; drawn after the hair, so strands go under it."""
+    a = attrs(neckwear="scarf", hair_length="long", hair_style="long_straight")
+    canvas = R.render(observed(), a, (), "classic")
+    from skinmaker import scarf as SC
+    base = rgba(SC.SCARF_DEFAULT)
+    f = R.FACE_SHADE
+    assert canvas.get("head", "front", 3, 7, 1) == shade(base, 0.9 * f["front"])      # chin row, L2
+    assert canvas.get("head", "left", 0, 7, 1)[3] == 255
+    for side in ("front", "back"):
+        assert canvas.get("body", side, 0, 0, 1) == shade(base, f[side])            # loop, over any hair
+    assert canvas.get("body", "front", 5, 5, 1)[3] == 255                          # tail
+    scarfish = {shade(base, k * f["front"]) for k in (1.0, 0.86, 1.18)}
+    assert canvas.get("body", "front", 1, 5, 1) not in scarfish                    # not a bib (hair may be there)
+    assert validate_image(canvas.image, "classic") == []
+    none = R.render(observed(), attrs(hair_length="long", hair_style="long_straight"), (), "classic")
+    assert none.get("body", "front", 5, 5, 1)[3] == 0
+
+
+def test_scarf_takes_a_measured_tie_colour_and_follows_its_mask():
+    obs = dataclasses.replace(observed(), tie=sample("#225588", 0.3, True))
+    canvas = R.render(obs, attrs(neckwear="scarf"), (), "classic")
+    assert canvas.get("body", "back", 2, 0, 1) == shade(rgba("#225588"), R.FACE_SHADE["back"])
+    # A published mask owns the silhouette: an empty head ring removes the muffler row.
+    from skinmaker import scarf as SC
+    m = SC.default_grids()
+    m["L2"]["head.front"] = [[0] * 8 for _ in range(8)]
+    canvas = R.render(obs, attrs(neckwear="scarf"), (), "classic", mask_override={"neckwear.scarf": m})
+    assert canvas.get("head", "front", 3, 7, 1)[3] == 0
+    assert canvas.get("body", "back", 2, 0, 1)[3] == 255
