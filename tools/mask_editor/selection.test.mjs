@@ -160,7 +160,9 @@ test('layered paint is returned as-is and migrate is idempotent', () => {
 test('pixel paint is only accepted on keys the renderer reads', () => {
   assert.ok(paintIsRendered('headwear'));
   assert.ok(!paintIsRendered('hair_style'));
-  assert.ok(!paintIsRendered('top_garment'));
+  // Garments render their shading too (2026-12-04).
+  assert.ok(paintIsRendered('top_garment'));
+  assert.ok(paintIsRendered('bottom_garment'));
 });
 
 import { thumbMeshes, STYLE_CATEGORIES, LAYER3D_ORDER as _L } from './selection.js';

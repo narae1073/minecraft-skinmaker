@@ -437,7 +437,8 @@ function pickOverlayColor(x, y) {
 // asset stores brightness alone, so this is a preview of what the render will do.
 function garmentColor() {
   if (!state.paintRealColor) return null;   // greyscale is the default preview
-  const c = state.photoColors && state.photoColors.top;
+  // A bottom garment's shading takes the bottom colour, like the renderer.
+  const c = state.photoColors && (state.key === 'bottom_garment' ? state.photoColors.bottom : state.photoColors.top);
   return Array.isArray(c) ? c : null;
 }
 
@@ -755,7 +756,7 @@ function setPaintCell(box, u, v, shade) {
   // Erasing works on every key: a key without rendered paint still loses the
   // mask cell (and any stale shade), the same as the plain mask eraser.
   if (!paintIsRendered(state.key) && clampPaintShade(shade) > 0) {
-    state.notice = '픽셀 직접 수정은 모자(headwear)만 렌더에 반영돼요 — 이 키에는 칠하지 않았어요';
+    state.notice = '명암은 모자·상의·하의에만 반영돼요 — 이 마스크에는 칠하지 않았어요';
     return false;
   }
   const name = maskName();

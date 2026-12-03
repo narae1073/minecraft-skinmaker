@@ -1511,3 +1511,64 @@ def test_published_dress_covers_the_thighs():
     skin = shade(rgba(observed().skin.hex), R.FACE_SHADE["front"])[:3]
     assert canvas.get("r_leg", "front", 1, 1)[:3] == top
     assert canvas.get("r_leg", "front", 1, 7)[:3] == skin
+
+
+# --- garment shading (render.apply_garment_paint, 2026-12-04) --------------
+
+def _shaded(entry_masks, **kw):
+    a = attrs(**kw)
+    return R.render(observed(), a, (), kw.pop("model", "classic") if "model" in kw else "classic",
+                    mask_override=entry_masks)
+
+
+def _full(w, h):
+    return [[1] * w for _ in range(h)]
+
+
+def test_top_garment_shading_renders_as_brightness_times_the_photo_colour():
+    paint = [[80] * 8 for _ in range(12)]                  # the whole face, below the hem rows
+    paint[5][2] = 160
+    masks = {"top_garment.tee": {"L1": {"body.front": _full(8, 12)}, "L2": {},
+                                 "paint": {"L1": {"body.front": paint}}}}
+    canvas = R.render(observed(), attrs(), (), "classic", mask_override=masks, noise_seed=7)
+    top = rgba(observed().top.hex)
+    f = R.FACE_SHADE["front"]
+    assert canvas.get("body", "front", 2, 5) == shade(top, 1.6 * f)
+    # Noise (seed 7 changes ~45% of a face) leaves every drawn cell alone.
+    for v in range(2, 12):
+        for u in range(8):
+            if (u, v) != (2, 5):
+                assert canvas.get("body", "front", u, v) == shade(top, 0.8 * f), (u, v)
+    assert validate_image(canvas.image, "classic") == []
+
+
+def test_bottom_garment_shading_renders_on_both_legs_mirrored():
+    left = [[0] * 4 for _ in range(12)]
+    left[2][0] = 70                                   # stored columns: l_leg u0 ...
+    right = [list(reversed(r)) for r in left]         # ... mirrors r_leg u3
+    masks = {"bottom_garment.jeans": {"L1": {"r_leg.front": _full(4, 12), "l_leg.front": _full(4, 12)}, "L2": {},
+                                      "paint": {"L1": {"r_leg.front": right, "l_leg.front": left}}}}
+    canvas = R.render(observed(), attrs(), (), "classic", mask_override=masks)
+    bottom = rgba(observed().bottom.hex)
+    assert canvas.get("r_leg", "front", 3, 2, mirror=False) == shade(bottom, 0.7 * R.FACE_SHADE["front"])
+    assert validate_image(canvas.image, "classic") == []
+
+
+def test_garment_shading_stays_mirrored_on_slim_arms():
+    left = [[0] * 4 for _ in range(12)]
+    left[1][3] = 150                                  # outer column of a 4 px grid
+    right = [list(reversed(r)) for r in left]
+    masks = {"top_garment.tee": {"L1": {"r_arm.front": _full(4, 12), "l_arm.front": _full(4, 12)}, "L2": {},
+                                 "paint": {"L1": {"r_arm.front": right, "l_arm.front": left}}}}
+    canvas = R.render(observed(), attrs(sleeve_len="long"), (), "slim", mask_override=masks)
+    assert validate_image(canvas.image, "slim") == []
+
+
+def test_one_sided_garment_shading_is_reported():
+    from skinmaker import mask_publish as MP
+    shade_grid = [[0] * 4 for _ in range(12)]
+    shade_grid[3][1] = 120
+    entry = {"L1": {}, "L2": {}, "paint": {"L1": {"r_arm.front": shade_grid}}}
+    assert MP.asymmetric_faces(entry) == ["paint:L1/r_arm.front"]
+    entry["paint"]["L1"]["l_arm.front"] = [list(reversed(r)) for r in shade_grid]
+    assert MP.asymmetric_faces(entry) == []

@@ -425,6 +425,12 @@ def asymmetric_faces(entry) -> list[str]:
     if not isinstance(entry, dict):
         return []
     out = _asymmetric_layers(entry)
+    # Hand-drawn shading renders on garments too (2026-12-04), so a one-sided
+    # shade breaks the mirror check exactly like a one-sided mask cell.
+    if AM.PAINT_KEY in entry:
+        paint = AM.paint_layers(entry)
+        out.extend(f"paint:{label}" for label in _asymmetric_layers(
+            {layer: paint.get(layer) or {} for layer in MIRROR_LAYERS}))
     # A hair style keeps per-length grids under `lengths`, and a length renders
     # with its own faces over the shared ones. Checking the top level alone
     # missed a one-sided strand at a single length: ponytail/medium had hair on
