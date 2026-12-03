@@ -8,7 +8,7 @@ shared contract.
 ## Commands
 
 ```bash
-.venv/bin/python -m pytest -q          # full suite (~3.5 min, 892 tests). Never pipe to tail.
+.venv/bin/python -m pytest -q          # full suite (~3.5 min, 893 tests). Never pipe to tail.
 cd frontend && npm run lint            # required before frontend commits
 cd frontend && npm test                # vitest (vitest run), required before frontend commits
 cd frontend && npm run build           # production build (backend serves dist/)
@@ -193,6 +193,12 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
 - **Garment thumbnails clear the box caps.** `variants.clear_caps` erases the
   `top`/`bottom` faces of body/arms/legs for the style thumbnail, so a top reads as
   an open shell instead of a filled block; the real render keeps them.
+- **`for (const x of ('#a', '#b'))` is the comma operator, not a list.** It yields
+  only `'#b'`, and `for...of` then walks that STRING character by character, so
+  `$('#')` throws a SyntaxError. One of these in `bindPixelEditor` aborted
+  `boot()` inside `bindButtons()`, so the atlas and the 3D view stayed blank with
+  no visible error (2026-12-03, "the skin never loads"). Always use an array
+  literal; a test greps for the string-literal form.
 - **Every request that reads `/out/` or `/api/` must carry the auth cookie.** The
   editor authenticates by cookie; `/out/` and `/api/` are behind the token gate.
   A plain `<img>` sends same-origin cookies but `THREE.TextureLoader` defaults to
@@ -294,7 +300,7 @@ Getting this wrong is the biggest time sink in a session — follow the order.
 - The dev mask editor requires auth: `POST /api/auth {token}`, then reload. The
   token lives in `out/mask_editor/access_token`.
 - Run the **focused** test files while iterating; run the full `pytest -q`
-  (~3.5 min, 892 tests) once before merging. CI (`test`, `test-windows`, `web`)
+  (~3.5 min, 893 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
   boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
