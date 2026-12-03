@@ -191,6 +191,20 @@ Undo/redo replays overlay entries too (`applyCommand` had no branch for them).
 - The 3D eyedropper tries the L2 shell, then the L1 under it. It used to read
   only the 3D paint layer (L2 by default), which is transparent on bare skin.
 
+### Editor tools: hand by default (2026-12-03)
+
+- The atlas has its own icon bar (`#atlasTools`): hand / pencil / eraser,
+  brush 1-2-4 (squares), mirror. The 3D viewer column (`#pixelTools`, shown in
+  BOTH modes) has hand / pencil / eraser (+ eyedropper and colour in pixel mode)
+  and the camera. Two tool states: `state.atlasTool`, `state.pixelTool`; both
+  start on `hand`, so a touch never paints by accident.
+- Atlas hand: drag pans `#atlasWrap`, wheel or pinch zooms (`touch-action:
+  none`; pinch works with any tool). 3D hand: `viewer.setOrbitPrimary(true)`
+  maps a left / one-finger drag to orbit.
+- A stroke's value decides paint vs erase (`paintOverlay` no longer reads the
+  3D tool), so the atlas and 3D tools cannot interfere.
+- Touch devices: `body[data-input="touch"]` swaps `.forMouse`/`.forTouch` text.
+
 ### 3D picks use format.py's face names (2026-12-03)
 
 `format.py` names the ±x sides per part: head/body (`_cuboid_faces`) call the

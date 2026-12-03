@@ -156,6 +156,14 @@ main {
 .maskTargetBar .mtLengths button.active { background: var(--mc-gold); color: #1b1712; }
 .maskTargetBar[hidden] { display: none; }
 
+.atlasFrame { display: flex; flex-direction: column; gap: 6px; }
+.atlasTools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.atlasTools .pixTool[aria-pressed="true"] { color: #1b1712; background: var(--mc-gold); border-color: rgba(0, 0, 0, 0.7); }
+.atlasToolSep { width: 2px; align-self: stretch; margin: 2px 4px; background: var(--mc-edge); }
+/* Pan/pinch are handled by the editor, not the browser. */
+#atlasWrap { touch-action: none; }
+#atlasWrap[data-tool="hand"] canvas { cursor: grab; }
+#atlasWrap[data-tool="hand"].panning canvas { cursor: grabbing; }
 #atlasWrap {
   /* The atlas sits directly under the "수정 중" bar; the toolbar and legend are
      below it now, so leave room for them. */
@@ -228,7 +236,10 @@ body[data-editor-mode="pixel"] #comboPanel {
   display: none !important;
 }
 /* The right-hand panel becomes the colour side in pixel mode. */
-body[data-editor-mode="mask"] #pixelTools { display: none !important; }
+/* The 3D tools show in both modes; the eyedropper and colour are pixel-only. */
+body[data-editor-mode="mask"] #eyedropperBtn,
+body[data-editor-mode="mask"] #pixelTools .pixColor { display: none !important; }
+#viewer[data-tool="hand"] canvas { cursor: grab; }
 /* The pixel editor has no mask target, so the yellow "수정 중" band is noise. */
 body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
 /* Two side-by-side mode buttons: the active one is filled. The pixel editor is
@@ -954,7 +965,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
   main { grid-template-columns: minmax(0, 1fr); }
   .atlasPanel, .editor, .controls { min-width: 0; }
   #viewer { height: 58vh; min-height: 380px; }
-  #atlasWrap { max-height: none; }
+  /* Its own scroll area, so the hand can pan it and the page still scrolls. */
+  #atlasWrap { max-height: 62vh; }
   .controls { max-height: none; }
   .toolbar {
     position: sticky;
@@ -1063,7 +1075,22 @@ body:not([data-job]) #valueTabs { display: none !important; }
       </label>
       <span class="mtMeta" id="maskTargetMeta"></span>
     </div>
-    <div id="atlasWrap"><canvas id="atlasCanvas" width="512" height="512"></canvas></div>
+    <div class="atlasFrame">
+      <!-- Owner request 2026-12-03: the 도구 box became icons inside the atlas.
+           The hand (pan / zoom) is the default so a touch never paints by accident. -->
+      <div class="atlasTools" id="atlasTools" role="toolbar" aria-label="아틀라스 도구">
+        <button type="button" id="atlasHandBtn" class="pixTool active" aria-pressed="true" title="손: 드래그로 이동 · 휠/두 손가락으로 확대·축소" aria-label="손 (이동·확대)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1V4.5a1.5 1.5 0 0 1 3 0V12m0-6.5a1.5 1.5 0 0 1 3 0V13m0-5a1.5 1.5 0 0 1 3 0v6.5A6.5 6.5 0 0 1 13.5 21h-1.2a6 6 0 0 1-4.6-2.2L4.4 14.6a1.6 1.6 0 0 1 2.4-2.1L8 13.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" id="atlasPaintBtn" class="pixTool" aria-pressed="false" title="연필: 칠하기" aria-label="연필"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17 5a2.1 2.1 0 0 0-3 0L3.5 15.5V20H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 6.5 17.5 10.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" id="atlasEraseBtn" class="pixTool" aria-pressed="false" title="지우개: 지우기" aria-label="지우개"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 20H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.5 20 9a1.8 1.8 0 0 1 0 2.5L12 20H7.5l-3-3a1.8 1.8 0 0 1 0-2.5l8.5-8.5a1.8 1.8 0 0 1 2.5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <span class="atlasToolSep" aria-hidden="true"></span>
+        <button type="button" class="pixTool brushBtn" data-brush="1" aria-pressed="true" title="브러시 1px (키 1)" aria-label="브러시 1px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="10.0" y="10.0" width="4" height="4" fill="currentColor"/></svg></button>
+        <button type="button" class="pixTool brushBtn" data-brush="2" aria-pressed="false" title="브러시 2px (키 2)" aria-label="브러시 2px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.0" y="8.0" width="8" height="8" fill="currentColor"/></svg></button>
+        <button type="button" class="pixTool brushBtn" data-brush="4" aria-pressed="false" title="브러시 4px (키 4)" aria-label="브러시 4px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.0" y="5.0" width="14" height="14" fill="currentColor"/></svg></button>
+        <span class="atlasToolSep" aria-hidden="true"></span>
+        <button type="button" id="mirrorBtn" class="pixTool" aria-pressed="false" title="좌우 미러: 반대쪽도 같이 칠하기" aria-label="좌우 미러"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="7" width="7" height="10" fill="currentColor"/><rect x="14" y="7" width="7" height="10" fill="currentColor"/><path d="M12 4v16" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      </div>
+      <div id="atlasWrap" data-tool="hand"><canvas id="atlasCanvas" width="512" height="512"></canvas></div>
+    </div>
     <div class="toolbar">
       <div class="group">
         <span class="gtitle">보기</span>
@@ -1071,17 +1098,6 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <button id="hoodModeBtn" class="active">Final</button>
         <button id="maskModeBtn">Mask</button>
         <button id="srcBtn" title="Draft = 편집 중인 마스크, Production = 승인된 asset (실제 생성에 쓰이는 것)">Draft</button>
-      </div>
-      <div class="group">
-        <span class="gtitle">도구</span>
-        <button id="paintBtn" class="active">칠하기</button>
-        <button id="eraseBtn">지우개</button>
-        <span class="brushSizes" role="group" aria-label="브러시 크기">
-          <button class="brushBtn" data-brush="1" aria-pressed="true" title="1px (키 1)">1px</button>
-          <button class="brushBtn" data-brush="2" aria-pressed="false" title="2px (키 2)">2px</button>
-          <button class="brushBtn" data-brush="4" aria-pressed="false" title="4px (키 4)">4px</button>
-        </span>
-        <label><input type="checkbox" id="mirror" /> 좌우 미러</label>
       </div>
       <div class="group">
         <span class="gtitle">명암 그리기</span>
@@ -1108,8 +1124,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
     <div class="legend">
       <span><span class="swatch l1"></span> L1 (\ 사선, 파랑)</span>
       <span><span class="swatch l2"></span> L2 (/ 사선, 주황)</span>
-      <span class="forMouse">우클릭 드래그 = 지우기 · 휠 = 확대/축소 · 1·2·4 = 브러시 크기</span>
-      <span class="forTouch">지우개로 지우기 · 두 손가락으로 확대/축소</span>
+      <span class="forMouse">손 = 드래그 이동 · 휠 = 확대/축소 · 연필로 칠하기 · 우클릭 = 지우기 · 1·2·4 = 브러시</span>
+      <span class="forTouch">손으로 이동 · 두 손가락으로 확대/축소 · 연필로 칠하기</span>
     </div>
   </section>
   <section class="panel editor">
@@ -1122,7 +1138,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
           <button type="button" id="undoBtn" class="histBtn" disabled title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
           <button type="button" id="redoBtn" class="histBtn" disabled title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">↷</button>
         </div>
-        <div class="viewerTools" id="pixelTools" role="group" aria-label="픽셀 직접 수정 도구" hidden>
+        <div class="viewerTools" id="pixelTools" role="group" aria-label="3D 도구">
+          <button type="button" id="viewHandBtn" class="pixTool active" title="손: 드래그로 회전 (한 손가락으로도)" aria-label="손 (회전)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1V4.5a1.5 1.5 0 0 1 3 0V12m0-6.5a1.5 1.5 0 0 1 3 0V13m0-5a1.5 1.5 0 0 1 3 0v6.5A6.5 6.5 0 0 1 13.5 21h-1.2a6 6 0 0 1-4.6-2.2L4.4 14.6a1.6 1.6 0 0 1 2.4-2.1L8 13.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button type="button" id="pixelPaintBtn" class="pixTool active" title="칠하기 (연필)" aria-label="칠하기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17 5a2.1 2.1 0 0 0-3 0L3.5 15.5V20H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 6.5 17.5 10.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
           <button type="button" id="pixelEraseBtn" class="pixTool" title="지우기 (지우개)" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 20H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.5 20 9a1.8 1.8 0 0 1 0 2.5L12 20H7.5l-3-3a1.8 1.8 0 0 1 0-2.5l8.5-8.5a1.8 1.8 0 0 1 2.5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
           <button type="button" id="eyedropperBtn" class="pixTool" title="스포이드: 스킨(원본 포함)에서 색을 가져옵니다" aria-label="스포이드"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 5 5 5M16.5 2.5a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3 1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M17 8 8 17v3H5v-3L14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
@@ -1141,8 +1158,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
       <div class="stylePicker" id="stylePicker" hidden></div>
       <div class="viewerHint">
-        <span class="forMouse">좌클릭 칠하기 · 우클릭 지우기 · 휠 드래그 회전 · 휠 줌</span>
-        <span class="forTouch">터치로 칠하기 · 두 손가락으로 회전 · 벌리고 모아 확대/축소</span>
+        <span class="forMouse">손: 드래그 회전 · 연필: 클릭 칠하기 · 우클릭 지우기 · 휠 줌</span>
+        <span class="forTouch">손: 한 손가락 회전 · 연필: 터치로 칠하기 · 두 손가락 회전·확대/축소</span>
       </div>
     </div>
     <div class="napeHint" id="napeHint" hidden>
@@ -1204,10 +1221,11 @@ body:not([data-job]) #valueTabs { display: none !important; }
     </div>
     <dl class="shortcutList">
       <dt>1 / 2 / 4</dt><dd>브러시 크기 1px · 2px · 4px</dd>
-      <dt>좌클릭 드래그</dt><dd>칠하기</dd>
+      <dt>손 도구 + 드래그</dt><dd>아틀라스 이동 · 3D 회전</dd>
+      <dt>연필 도구 + 드래그</dt><dd>칠하기</dd>
       <dt>우클릭 드래그 · Shift</dt><dd>지우기</dd>
       <dt>휠</dt><dd>확대 / 축소</dd>
-      <dt>3D: 좌클릭</dt><dd>칠하기 (면 단위)</dd>
+      <dt>3D: 연필 + 클릭</dt><dd>칠하기</dd>
       <dt>3D: 우클릭 드래그</dt><dd>회전</dd>
       <dt>Ctrl+Z</dt><dd>되돌리기</dd>
       <dt>Ctrl+Y · Ctrl+Shift+Z</dt><dd>다시 실행</dd>

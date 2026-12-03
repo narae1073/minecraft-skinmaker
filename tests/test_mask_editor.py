@@ -1232,7 +1232,8 @@ def test_pixel_tool_icons_are_svg_on_white_rounded_chips():
     block = html[start: html.index("/>", html.index('class="pixColor"', start))]
 
     # Inline SVG, not a font glyph.
-    assert block.count("<svg viewBox") == 3, "paint/erase/eyedropper need SVG icons"
+    # hand (2026-12-03) / paint / erase / eyedropper
+    assert block.count("<svg viewBox") == 4, "hand/paint/erase/eyedropper need SVG icons"
     for glyph in ("✏", "⌫", "💧"):
         assert glyph not in block, f"{glyph} is a font glyph, not an icon"
 
