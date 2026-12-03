@@ -1252,6 +1252,15 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
     """
     hair_c = colors["hair"]
     painted: set = set()
+
+    def column(part: str, row: list, width: int, u: int) -> int:
+        # A classic (4 px) grid read on a slim (3 px) face keeps the first
+        # columns on the right arm, so the LEFT arm must keep the last ones:
+        # the pair is stored mirrored, and dropping column 3 on both sides lost
+        # the left half of every edge strand. ponytail/medium then failed the
+        # slim mirror check while classic passed (2026-12-03, ex3.png).
+        return u + max(0, len(row) - width) if part.startswith("l_") else u
+
     for part in HAIR_LIMB_PARTS:
         for face in canvas.layout.part(part, 0).faces:
             l1 = _hair_mask_grid(masks, attrs, face, "L1", part, style)
@@ -1260,7 +1269,7 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
             f = canvas.layout.face(part, face, 0)
             for v in range(min(len(l1), f.h)):
                 for u in range(min(len(l1[v]), f.w)):
-                    if not l1[v][u]:
+                    if not l1[v][column(part, l1[v], f.w, u)]:
                         continue
                     # Mask grids are authored in stored columns (the editor's
                     # atlas), so skip put()'s left-part flip.
@@ -1273,7 +1282,7 @@ def apply_limb_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: A
             f2 = canvas.layout.face(part, face, 1)
             for v in range(min(len(l2), f2.h)):
                 for u in range(min(len(l2[v]), f2.w)):
-                    if l2[v][u]:
+                    if l2[v][column(part, l2[v], f2.w, u)]:
                         canvas.put(part, face, u, v, _l2_color(hair_c, face), 1, mirror=False)
                     else:
                         canvas.put(part, face, u, v, (0, 0, 0, 0), 1, mirror=False)

@@ -403,10 +403,11 @@ def test_published_hair_masks_drape_is_independent_and_renders():
         for length in lengths:
             attrs = A.validate(dict(base, hair_style=style, hair_length=length))
             canvas = R.render(observed, attrs, (), mask_override=asset)
-            # A mask edit is authoritative, including a deliberately asymmetric
-            # one (mirroring is no longer forced), so check the game-safe
-            # invariants only.
-            invalid = validate_image(canvas.image, "classic", require_mirror=False)
+            # Validate exactly as photo generation does (candidates.build runs the
+            # mirror check too). This used to pass require_mirror=False, so a
+            # one-sided strand at ponytail/medium passed here while every such
+            # photo answered 렌더 실패 on the site (2026-12-03, ex3.png).
+            invalid = validate_image(canvas.image, "classic")
             if invalid:
                 problems.append(f"{style}+{length}: invalid render {invalid[0]}")
 
@@ -567,3 +568,62 @@ def test_hair_renders_match_the_hair_baseline():
         if render_hash(style, length) != want["renders"][style][length]
     ]
     assert not bad, f"hair renders changed vs the pre-refactor baseline: {bad}"
+
+
+def test_every_hair_render_passes_generation_validation_on_both_bodies():
+    """Each style x length must survive what photo generation checks, classic AND slim.
+
+    candidates.build runs the full validate_image (mirror included) and a failed
+    candidate turns the whole photo into 렌더 실패. ponytail/medium failed on both
+    bodies (a one-sided arm strand in the asset), and once mirrored it still
+    failed on slim because a 4 px grid read on a 3 px arm dropped the left arm's
+    edge column (2026-12-03, ex3.png)."""
+    from conftest import use_real_attribute_masks
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+    from skinmaker.validate import validate_image
+
+    use_real_attribute_masks()
+    from skinmaker import attribute_masks as AM
+
+    asset = AM.load_masks()
+    observed = Q._observed()
+    bad = []
+    for model in ("classic", "slim"):
+        for sleeve in ("short", "long"):
+            for style in ("short", "pixie", "bob", "long_straight", "long_wavy", "curly",
+                          "ponytail", "bun"):
+                for length in ("short", "medium", "long", "very_long"):
+                    attrs = A.validate({
+                        "top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+                        "sleeve_len": sleeve, "hair_bbox": [200, 50, 800, 600],
+                        "hair_style": style, "hair_length": length})
+                    canvas = R.render(observed, attrs, (), model, mask_override=asset)
+                    problems = validate_image(canvas.image, model)
+                    if problems:
+                        bad.append(f"{model}/{sleeve}/{style}+{length}: {problems[0]}")
+    assert not bad, bad
+
+
+def test_slim_left_arm_reads_the_mirrored_columns_of_a_classic_grid():
+    """A 4 px strand at column 0 on r_arm (column 3 on l_arm, mirrored) shows on both slim arms."""
+    from skinmaker import attributes as A
+    from skinmaker import production_qa as Q
+    from skinmaker import render as R
+    from skinmaker.validate import validate_image
+
+    strand = [[1, 0, 0, 0]] + [[0, 0, 0, 0]] * 3
+    entry = {"L1": {}, "L2": {}, "lengths": {"medium": {
+        "L1": {"r_arm.top": strand, "l_arm.top": [list(reversed(r)) for r in strand]}, "L2": {}}}}
+    attrs = A.validate({"top_garment": "tee", "bottom_garment": "jeans", "pattern": "plain",
+                        "sleeve_len": "short", "hair_bbox": [200, 50, 800, 600],
+                        "hair_style": "ponytail", "hair_length": "medium"})
+    canvas = R.render(Q._observed(), attrs, (), "slim",
+                      mask_override={"hair_style.ponytail": entry})
+    assert not [p for p in validate_image(canvas.image, "slim") if "arm" in str(p)]
+    r = canvas.get("r_arm", "top", 0, 0, 0)
+    l_face = canvas.layout.face("l_arm", "top", 0)
+    # Stored column (no get()-side flip): the mirrored strand sits at the far edge.
+    l = canvas.get("l_arm", "top", l_face.w - 1, 0, 0, mirror=False)
+    assert r == l, (r, l)

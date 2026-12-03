@@ -424,6 +424,28 @@ def asymmetric_faces(entry) -> list[str]:
     """
     if not isinstance(entry, dict):
         return []
+    out = _asymmetric_layers(entry)
+    # A hair style keeps per-length grids under `lengths`, and a length renders
+    # with its own faces over the shared ones. Checking the top level alone
+    # missed a one-sided strand at a single length: ponytail/medium had hair on
+    # r_arm only, and every ponytail + medium photo answered 렌더 실패
+    # (2026-12-03). Labels carry the length: "medium:L1/r_arm.top".
+    lengths = entry.get(AM.LENGTHS_KEY)
+    if isinstance(lengths, dict):
+        for length, per in sorted(lengths.items()):
+            if not isinstance(per, dict):
+                continue
+            merged = {}
+            for layer in MIRROR_LAYERS:
+                shared = entry.get(layer) if isinstance(entry.get(layer), dict) else {}
+                own = per.get(layer) if isinstance(per.get(layer), dict) else {}
+                merged[layer] = {**shared, **own}
+            out.extend(f"{length}:{label}" for label in _asymmetric_layers(merged)
+                       if label not in out)
+    return out
+
+
+def _asymmetric_layers(entry: dict) -> list[str]:
     out: list[str] = []
     for layer in MIRROR_LAYERS:
         grids = entry.get(layer)
@@ -438,6 +460,12 @@ def asymmetric_faces(entry) -> list[str]:
                 r_grid = grids.get(f"{right}.{face}")
                 l_grid = grids.get(f"{left}.{face}")
                 if r_grid is None and l_grid is None:
+                    continue
+                # Missing ("no constraint") beside all-zero ("clip all") paints
+                # nothing on either limb - limb hair comes only from masks - so
+                # the render is symmetric (long_wavy/very_long ships this pair).
+                lone = l_grid if r_grid is None else (r_grid if l_grid is None else None)
+                if lone is not None and not any(any(row) for row in lone):
                     continue
                 r_grid = r_grid or []
                 l_grid = l_grid or []
