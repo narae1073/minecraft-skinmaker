@@ -105,7 +105,11 @@ const state = {
   // Shift held on the eyedropper click: take that one texel, not the face tone.
   pickExact: false,
   pixelColor: '#2ec27e',
-  pixelTool: 'paint',
+  // Tool of the 3D viewer: hand (orbit) / paint / erase / eyedropper. The hand
+  // is the default in both editors (owner request, 2026-12-03).
+  pixelTool: 'hand',
+  // Tool of the atlas: hand (pan / zoom) / paint / erase. Default hand.
+  atlasTool: 'hand',
   eyedropper: false,
   // Preview the drawing with the photo's garment colour instead of greyscale.
   paintRealColor: false,
@@ -363,7 +367,9 @@ function overlayAt(x, y) {
 function paintOverlay(x, y, value) {
   if (x < 0 || y < 0 || x >= OVERLAY_SIZE || y >= OVERLAY_SIZE) return false;
   const grid = overlayGrid();
-  const cell = overlayCellFor(state.pixelTool, state.pixelColor, value);
+  // The stroke value says paint (1) or erase (0); the atlas and the 3D view
+  // have separate tools now, so the 3D tool must not decide an atlas stroke.
+  const cell = overlayCellFor('paint', state.pixelColor, value);
   const from = grid[y][x];
   if (sameOverlayCell(from, cell)) return false;
   grid[y][x] = cell;
@@ -529,7 +535,7 @@ function updateStatus() {
     where += ` · atlas (${state.hover.u}, ${state.hover.v})`;
   }
   const notice = state.notice ? ` · ${state.notice}` : '';
-  cell.textContent = `${hasTarget() ? maskName() : '마스크 선택 없음'} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px${IS_TOUCH ? '' : ' (우클릭·Shift = 지우개)'} · model=${state.model}${notice}`;
+  cell.textContent = `${hasTarget() ? maskName() : '마스크 선택 없음'} · ${where} — ${{ hand: '손', paint: '칠하기', erase: '지우개' }[state.atlasTool] || '칠하기'} · ${state.brush}px${IS_TOUCH ? '' : ' (우클릭·Shift = 지우개)'} · model=${state.model}${notice}`;
   syncNapeHint();
 }
 
@@ -837,8 +843,7 @@ function paintTexel(U, V, value) {
       if (pickOverlayColor(U, V)) setPixelTool('paint');
       return false;
     }
-    const v = state.pixelTool === 'erase' ? 0 : value;
-    return paintOverlay(U, V, v);
+    return paintOverlay(U, V, value);
   }
   const box = boxAt(state.boxes, U, V);
   if (!box) return false;
@@ -1523,11 +1528,27 @@ function setValue(v) {
   syncNapeHint();
 }
 
-function setMode(m) {
-  state.mode = m;
-  $('#paintBtn').className = m === 'paint' ? 'active' : '';
-  $('#eraseBtn').className = m === 'erase' ? 'active' : '';
+// Atlas tool: hand / paint / erase. `state.mode` (paint/erase) follows it for
+// the code that predates the hand.
+function setAtlasTool(tool) {
+  state.atlasTool = ['hand', 'paint', 'erase'].includes(tool) ? tool : 'hand';
+  state.mode = state.atlasTool === 'erase' ? 'erase' : 'paint';
+  const map = { hand: '#atlasHandBtn', paint: '#atlasPaintBtn', erase: '#atlasEraseBtn' };
+  for (const [name, sel] of Object.entries(map)) {
+    const b = $(sel);
+    if (b) { b.classList.toggle('active', name === state.atlasTool); b.setAttribute('aria-pressed', String(name === state.atlasTool)); }
+  }
+  const wrap = $('#atlasWrap');
+  if (wrap) wrap.dataset.tool = state.atlasTool;
   updateStatus();
+}
+
+function setMode(m) { setAtlasTool(m); }
+
+function setMirror(on) {
+  state.mirror = Boolean(on);
+  const b = $('#mirrorBtn');
+  if (b) { b.setAttribute('aria-pressed', String(state.mirror)); b.classList.toggle('active', state.mirror); }
 }
 
 function setBrush(size) {
@@ -1669,7 +1690,8 @@ function renderPalette() {
 function setPixelTool(tool) {
   state.pixelTool = tool;
   state.eyedropper = tool === 'eyedropper';
-  const map = { paint: '#pixelPaintBtn', erase: '#pixelEraseBtn', eyedropper: '#eyedropperBtn' };
+  if (viewer && viewer.setOrbitPrimary) viewer.setOrbitPrimary(tool === 'hand');
+  const map = { hand: '#viewHandBtn', paint: '#pixelPaintBtn', erase: '#pixelEraseBtn', eyedropper: '#eyedropperBtn' };
   for (const [name, sel] of Object.entries(map)) {
     const b = $(sel);
     if (b) b.classList.toggle('active', name === tool);
@@ -1690,9 +1712,8 @@ function setEditorMode(mode) {
   // The pixel editor ignores masks, so a mask left selected only misleads (and
   // would be painted by accident on the way back). Drop it.
   if (state.editorMode === 'pixel' && hasTarget()) clearMaskTarget();
-  // The pixel tools live over the viewer, so this is what the mode toggles.
-  const tools = $('#pixelTools');
-  if (tools) tools.hidden = state.editorMode !== 'pixel';
+  // The 3D tools show in both modes; only the eyedropper is pixel-only.
+  if (state.editorMode === 'mask' && state.pixelTool === 'eyedropper') setPixelTool('hand');
   // Two buttons side by side; the active one is filled (purple / yellow).
   const maskBtn = $('#maskModeBtn2');
   if (maskBtn) { maskBtn.classList.toggle('active', state.editorMode === 'mask'); maskBtn.setAttribute('aria-pressed', String(state.editorMode === 'mask')); }
@@ -1706,8 +1727,6 @@ function setEditorMode(mode) {
 
 function bindPixelEditor() {
   document.body.dataset.editorMode = state.editorMode;
-  const initialTools = $('#pixelTools');
-  if (initialTools) initialTools.hidden = state.editorMode !== 'pixel';
   const maskBtn = $('#maskModeBtn2');
   if (maskBtn) maskBtn.onclick = () => setEditorMode('mask');
   const modeBtn = $('#pixelModeBtn');
@@ -1721,6 +1740,8 @@ function bindPixelEditor() {
     color.value = state.pixelColor;
     color.oninput = (e) => { state.pixelColor = e.target.value; paintSwatchUi(); };
   }
+  const hand = $('#viewHandBtn');
+  if (hand) hand.onclick = () => setPixelTool('hand');
   const paint = $('#pixelPaintBtn');
   const erase = $('#pixelEraseBtn');
   const dropBtn = $('#eyedropperBtn');
@@ -1784,19 +1805,66 @@ function bind2d() {
   atlasCtx = atlasCanvas.getContext('2d');
   const texel = (e) => texelAt(e.clientX, e.clientY, atlasCanvas.getBoundingClientRect(), state.zoom);
   atlasCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  const wrap = $('#atlasWrap');
+  // Two fingers on the atlas zoom (pinch), whatever the tool.
+  const touches = new Map();
+  let pinch = null;
+  let pan = null;
+  const endPan = () => { pan = null; wrap.classList.remove('panning'); };
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: state.zoom };
+      endPan();
+      if (state.painting) endStroke();
+    }
+  }, { capture: true });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      setZoom(pinch.zoom * (d / pinch.d), { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+    }
+  }, { capture: true });
+  const dropTouch = (e) => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+  };
+  wrap.addEventListener('pointerup', dropTouch, { capture: true });
+  wrap.addEventListener('pointercancel', dropTouch, { capture: true });
   atlasCanvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.button !== 2) return;
+    if (pinch) return;
+    const picking = state.editorMode === 'pixel' && state.eyedropper;
+    if (e.button === 0 && state.atlasTool === 'hand' && !picking) {
+      // Hand: drag the atlas around inside its frame.
+      e.preventDefault();
+      pan = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
+      wrap.classList.add('panning');
+      try { atlasCanvas.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
     const t = texel(e);
     if (!t) return;
     e.preventDefault();
     state.pickExact = e.shiftKey;
-    const erase = e.button === 2 || e.shiftKey || state.mode === 'erase';
+    const erase = e.button === 2 || e.shiftKey || state.atlasTool === 'erase';
     if (!beginStroke(t.u, t.v, erase)) return;
     atlasCanvas.setPointerCapture(e.pointerId);
     scheduleDraw(); updateStatus(); overlayPreview();
     schedulePreview(STROKE_THROTTLE_MS, true);
   });
   atlasCanvas.addEventListener('pointermove', (e) => {
+    if (pan) {
+      if (pinch) { endPan(); return; }
+      wrap.scrollLeft = pan.left - (e.clientX - pan.x);
+      wrap.scrollTop = pan.top - (e.clientY - pan.y);
+      return;
+    }
     const t = texel(e);
     state.hover = t;
     if (state.painting && t) {
@@ -1806,10 +1874,11 @@ function bind2d() {
       scheduleDraw(); updateStatus();
     }
   });
+  atlasCanvas.addEventListener('pointerup', endPan);
+  atlasCanvas.addEventListener('pointercancel', endPan);
   atlasCanvas.addEventListener('pointerleave', () => {
     if (!state.painting) { state.hover = null; scheduleDraw(); updateStatus(); }
   });
-  const wrap = $('#atlasWrap');
   wrap.addEventListener('wheel', (e) => {
     e.preventDefault();
     wheelAccum += e.deltaY;
@@ -1857,10 +1926,13 @@ function bind3d(v) {
       if (eyedrop3d(v, e)) setPixelTool('paint');
       return;
     }
+    // Hand: OrbitControls turns this drag into an orbit; never paint.
+    if (e.button === 0 && state.pixelTool === 'hand') return;
     const hit = hitAt(e);
     if (!hit) return;
     state.painting3d = true;
-    state.stroke = strokeValueForButton(e.button, { mode: state.mode, shift: e.shiftKey });
+    // The 3D view has its own tool (the atlas tool no longer decides it).
+    state.stroke = strokeValueForButton(e.button, { mode: state.pixelTool === 'erase' ? 'erase' : 'paint', shift: e.shiftKey });
     txnBegin();
     paintFaceCell(hit.face, state.layer3d, hit.u, hit.v, state.stroke);
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -1986,8 +2058,11 @@ function bindButtons() {
   bindPixelEditor();
   $('#photoInput').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) uploadPhoto(f); e.target.value = ''; };
   $('#photoClear').onclick = clearPhoto;
-  $('#paintBtn').onclick = () => setMode('paint');
-  $('#eraseBtn').onclick = () => setMode('erase');
+  for (const [id, tool] of [['#atlasHandBtn', 'hand'], ['#atlasPaintBtn', 'paint'], ['#atlasEraseBtn', 'erase']]) {
+    const b = $(id);
+    if (b) b.onclick = () => setAtlasTool(tool);
+  }
+  setAtlasTool(state.atlasTool);
   for (const b of document.querySelectorAll('.brushBtn')) {
     b.onclick = () => setBrush(Number(b.dataset.brush));
   }
@@ -1999,7 +2074,9 @@ function bindButtons() {
   };
   $('#hoodModeBtn').onclick = () => setViewMode('final');
   $('#maskModeBtn').onclick = () => setViewMode('mask');
-  $('#mirror').onchange = (e) => { state.mirror = e.target.checked; };
+  const mirrorBtn = $('#mirrorBtn');
+  if (mirrorBtn) mirrorBtn.onclick = () => setMirror(!state.mirror);
+  setMirror(state.mirror);
   const lengthOnly = $('#lengthOnly');
   if (lengthOnly) {
     // Defaults to on: a length edit should stay with that length unless the user
@@ -2919,6 +2996,7 @@ async function boot() {
   try {
     viewer = initViewer($('#viewer'));
     window.maskEditor.viewer = viewer;
+    setPixelTool(state.pixelTool);   // the hand: orbit on a plain drag
     viewer.setModel(state.model);
     applyLayer3d();
     bind3d(viewer);
@@ -2932,5 +3010,5 @@ async function boot() {
   schedulePreview(0);
 }
 
-window.maskEditor = { state, viewer: null, setCombo, saveCombo, loadCombo, renderCombo, paintTexel, drawAtlasNow, undo, redo, setMobileTab, setMaskTarget };
+window.maskEditor = { state, viewer: null, setCombo, saveCombo, loadCombo, renderCombo, paintTexel, drawAtlasNow, undo, redo, setMobileTab, setMaskTarget, setAtlasTool: (t) => setAtlasTool(t), setPixelTool: (t) => setPixelTool(t) };
 boot();

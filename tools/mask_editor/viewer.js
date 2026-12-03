@@ -348,5 +348,12 @@ export function initViewer(container) {
     return url;
   }
 
-  return { dispose, capture, setSkin, setSkinCanvas, setModel, controls, camera, resize, pick, pickAny, pickHead, setEditableLayer, projectHead, projectPoint, meshes };
+  // Hand tool: a left drag / one-finger drag orbits instead of painting.
+  function setOrbitPrimary(on) {
+    controls.mouseButtons = { LEFT: on ? THREE.MOUSE.ROTATE : null, MIDDLE: null, RIGHT: null };
+    controls.touches = { ONE: on ? THREE.TOUCH.ROTATE : null, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    container.dataset.tool = on ? 'hand' : 'draw';
+  }
+
+  return { dispose, capture, setOrbitPrimary, setSkin, setSkinCanvas, setModel, controls, camera, resize, pick, pickAny, pickHead, setEditableLayer, projectHead, projectPoint, meshes };
 }
