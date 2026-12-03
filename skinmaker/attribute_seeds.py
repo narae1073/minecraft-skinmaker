@@ -74,7 +74,7 @@ MASKABLE = {
     "closure_type": ("none", "zipper", "buttons", "open"),
     "collar_type": ("none", "crew", "v_neck", "shirt", "hood"),
     "pocket_type": ("none", "patch"),
-    "neckwear": ("none", "tie"),
+    "neckwear": ("none", "tie", "scarf"),
     "inner_top": ("none", "shirt", "tee", "knit"),
     "top_garment": ("tee", "hoodie", "jacket", "shirt", "sweater", "vest", "uniform", "apron", "overalls", "dress", "none"),
 }
@@ -354,6 +354,10 @@ def _seed_bottom(value: str) -> dict:
 def _seed_structure(key: str, value: str) -> dict:
     if value == "none":
         return {}
+    if key == "neckwear" and value == "scarf":
+        # The scarf's own default shape (skinmaker/scarf.py), L2 on head and body.
+        from . import scarf as SC
+        return SC.default_grids()
     if key == "neckwear":
         # The tie colour can equal the inner colour in synthetic QA colours;
         # seed the known tie cells instead of a colour diff.

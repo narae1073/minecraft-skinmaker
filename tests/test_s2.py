@@ -111,7 +111,7 @@ def test_validate_accepts_good_payload():
 def test_validate_layering_fields():
     """겹쳐 입은 상의: inner_top/neckwear enum·기본값·강제 (사용자 결정 2026-10-21)."""
     assert A.ENUMS["inner_top"] == ("none", "shirt", "tee", "knit")
-    assert A.ENUMS["neckwear"] == ("none", "tie")
+    assert A.ENUMS["neckwear"] == ("none", "tie", "scarf")   # scarf: 2026-12-04
     assert A.DEFAULTS["inner_top"] == "none" and A.DEFAULTS["neckwear"] == "none"
     assert A.validate({**GOOD, "neckwear": "tie"}).get("neckwear") == "tie"
     attrs = A.validate({**GOOD, "inner_top": "blouse"})
