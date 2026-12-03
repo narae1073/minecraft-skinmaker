@@ -114,12 +114,12 @@ test('right-click erases in 3D and left paints', async () => {
   assert.equal(strokeValueForButton(2, { mode: 'paint' }), 0);    // right wins over paint
 });
 
-test('painting turns the mask on, clearing does not turn it off', async () => {
+test('painting turns the mask on, erasing turns it off', async () => {
   const { paintCellWrites } = await import('./selection.js');
   assert.deepEqual(paintCellWrites(false, 100), { maskOn: true, shade: 100 });
   assert.deepEqual(paintCellWrites(true, 100), { maskOn: true, shade: 100 });
-  // Erasing the pixel keeps the mask: the silhouette is a separate decision.
-  assert.deepEqual(paintCellWrites(true, 0), { maskOn: true, shade: 0 });
+  // Erasing in shade mode removes the cell: shade AND mask.
+  assert.deepEqual(paintCellWrites(true, 0), { maskOn: false, shade: 0 });
   assert.deepEqual(paintCellWrites(false, 0), { maskOn: false, shade: 0 });
 });
 

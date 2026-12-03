@@ -224,6 +224,8 @@ body[data-editor-mode="pixel"] #comboPanel {
 }
 /* The right-hand panel becomes the colour side in pixel mode. */
 body[data-editor-mode="mask"] #pixelTools { display: none !important; }
+/* The pixel editor has no mask target, so the yellow "수정 중" band is noise. */
+body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
 /* Two side-by-side mode buttons: the active one is filled. The pixel editor is
    purple, the mask editor yellow. */
 .modeBtn { border-width: 2px; }
@@ -1030,7 +1032,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
         <label><input type="checkbox" id="mirror" /> 좌우 미러</label>
       </div>
       <div class="group">
-        <span class="gtitle">직접 그리기</span>
+        <span class="gtitle">명암 그리기</span>
         <label title="마스크 모양 위에 실제 색을 칠합니다. 저장하면 이 그림이 그 마스크의 기본 그림이 됩니다.">
           <input type="checkbox" id="pixelMode" /> 픽셀 직접 수정
         </label>

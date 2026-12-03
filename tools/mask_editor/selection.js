@@ -107,12 +107,15 @@ export function clampPaintShade(value) {
   return Math.max(1, Math.min(255, Math.round(n)));
 }
 
-// Paint mirrors the mask rule the owner asked for:
+// Paint drives the mask bit under it:
 //   * painting a cell turns the MASK on there (a pixel can never float outside
 //     the silhouette), and
-//   * clearing the pixel does NOT clear the mask (the mask may be deliberate).
+//   * erasing the pixel turns the mask OFF too (2026-12-03, owner request: the
+//     eraser in shade mode used to clear only the shade, so removing a cell
+//     meant switching shade mode off and erasing again).
 export function paintCellWrites(maskOn, shade) {
-  return { maskOn: maskOn || shade > 0, shade: clampPaintShade(shade) };
+  const value = clampPaintShade(shade);
+  return { maskOn: value > 0, shade: value };
 }
 
 // Paint is stored PER LAYER: `entry.paint = { L1: {face: grid}, L2: {face: grid} }`.

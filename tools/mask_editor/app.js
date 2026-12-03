@@ -86,6 +86,8 @@ const state = {
   // Direct-pixel mode: brush writes brightness into entry.paint instead of the
   // 0/1 mask, so the drawing becomes that mask's artwork.
   pixelMode: false,
+  // maskTargetId() whose 3D tint the user dismissed by editing (null = shown).
+  tintDismissed: null,
   paintShade: 100,
   // 'mask' = the mask editor, 'pixel' = the full-colour drawing editor. One page,
   // two tool sets; the mode only changes what a stroke writes and which groups
@@ -688,12 +690,13 @@ function paintGrid(name, layer, face) {
 }
 
 // Write one painted cell. `shade` is a brightness percentage; 0 clears it.
-// Painting also switches the mask cell on (a pixel cannot float outside the
-// silhouette), while clearing leaves the mask alone (the silhouette is a separate
-// decision the user may have made deliberately).
+// Painting switches the mask cell on (a pixel cannot float outside the
+// silhouette) and erasing switches it off, so one eraser pass removes the cell.
 function setPaintCell(box, u, v, shade) {
   if (u < 0 || v < 0 || u >= box.w || v >= box.h) return false;
-  if (!paintIsRendered(state.key)) {
+  // Erasing works on every key: a key without rendered paint still loses the
+  // mask cell (and any stale shade), the same as the plain mask eraser.
+  if (!paintIsRendered(state.key) && clampPaintShade(shade) > 0) {
     state.notice = '픽셀 직접 수정은 모자(headwear)만 렌더에 반영돼요 — 이 키에는 칠하지 않았어요';
     return false;
   }
@@ -707,7 +710,7 @@ function setPaintCell(box, u, v, shade) {
   // container it really lives in. It used to be flipped silently, and the paint
   // entry's undo then wrote the BRIGHTNESS into the 0/1 mask grid.
   const { maskOn } = paintCellWrites(false, value);
-  const maskChanged = maskOn ? setCell(box, u, v, 1) : false;
+  const maskChanged = setCell(box, u, v, maskOn ? 1 : 0);
   if (from === value) return maskChanged;
   grid[v][u] = value;
   if (txn) txn.push({ name, layer: box.layer, face: box.face, w: box.w, h: box.h,
@@ -870,6 +873,7 @@ function beginStroke(U, V, erase) {
   // not apply there (it was rejecting every stroke: no box under the cursor).
   if (!strokeAllowed(state.editorMode, Boolean(boxAt(state.boxes, U, V)))) return false;
   state.stroke = erase ? 0 : 1;
+  if (state.editorMode === 'mask') dismissTint();
   txnBegin();
   state.painting = true;
   state.last = [U, V];
@@ -905,6 +909,18 @@ function onMaskChanged({ live }) {
 
 // ---- instant 3D preview (client overlay on the last server render) --------
 
+// Identity of the edit target; the tint is dismissed per target.
+function maskTargetId() {
+  return hasTarget() ? `${state.key}|${state.value}|${state.hairLength || ''}` : null;
+}
+
+function dismissTint() {
+  const id = maskTargetId();
+  if (!id || state.tintDismissed === id) return;
+  state.tintDismissed = id;
+  overlayPreview();
+}
+
 // Tint the masked texels of the active key/value on the last server render.
 // Approximate on purpose: the exact render replaces it when the server answers.
 function overlayPreview() {
@@ -920,6 +936,10 @@ function overlayPreview() {
   overlayCtx.imageSmoothingEnabled = false;
   overlayCtx.clearRect(0, 0, ATLAS, ATLAS);
   overlayCtx.drawImage(state.baseImg, 0, 0, ATLAS, ATLAS);
+  // The faint tint shows WHERE the picked mask is. Once the user starts editing
+  // it (any stroke, a single 3D click included) it only hides the result, so it
+  // stays off until another mask is picked.
+  const tint = state.editorMode === 'mask' && state.tintDismissed !== maskTargetId();
   for (const box of state.boxes) {
     for (let v = 0; v < box.h; v++) {
       for (let u = 0; u < box.w; u++) {
@@ -930,9 +950,8 @@ function overlayPreview() {
         if (shade) {
           overlayCtx.fillStyle = paintColor(shade, garmentColor());
           overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
-          overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
-          overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
-        } else {
+        }
+        if (tint) {
           overlayCtx.fillStyle = LAYER_STYLE[box.layer].tint;
           overlayCtx.fillRect(box.x + u, box.y + v, 1, 1);
         }
@@ -1598,6 +1617,9 @@ function paintSwatchUi() {
 function setEditorMode(mode) {
   state.editorMode = mode === 'pixel' ? 'pixel' : 'mask';
   document.body.dataset.editorMode = state.editorMode;
+  // The pixel editor ignores masks, so a mask left selected only misleads (and
+  // would be painted by accident on the way back). Drop it.
+  if (state.editorMode === 'pixel' && hasTarget()) clearMaskTarget();
   // The pixel tools live over the viewer, so this is what the mode toggles.
   const tools = $('#pixelTools');
   if (tools) tools.hidden = state.editorMode !== 'pixel';
@@ -1738,6 +1760,8 @@ function bind3d(v) {
     // Left paints, right erases (right used to orbit; orbit moved to the wheel
     // drag so the common gesture in 3D is "remove the pixel I just added").
     if (e.button !== 0 && e.button !== 2) return;
+    // A left click anywhere in the viewer clears the mask tint, hit or not.
+    if (e.button === 0 && state.editorMode === 'mask') dismissTint();
     const hit = hitAt(e);
     if (!hit) return;
     state.painting3d = true;
