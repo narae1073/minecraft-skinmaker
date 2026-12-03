@@ -10,6 +10,7 @@ import dataclasses
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import File, FastAPI, Request, UploadFile
@@ -498,14 +499,41 @@ def seed(key: str, value: str):
                         headers={"Cache-Control": "no-store"})
 
 
+# Saving overwrites the draft, so keep the draft as it was before each save.
+# A test scribble saved by accident could not be undone (2026-12-03): the only
+# copies were production backups from publishing. ~2 MB each; the oldest go.
+DRAFT_BACKUP_DIR = "draft_backup"
+DRAFT_BACKUP_KEEP = 30
+
+
+def _backup_draft(new_text: str) -> str | None:
+    """Copy the current draft aside before it is overwritten. Skipped when there is
+    no draft yet or the save changes nothing. Returns the backup's path."""
+    draft = OUT / "attribute_masks.json"
+    if not draft.exists():
+        return None
+    old_text = draft.read_text(encoding="utf-8")
+    if old_text == new_text:
+        return None
+    folder = OUT / DRAFT_BACKUP_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    target = folder / f"attribute_masks.{stamp}.json"
+    target.write_text(old_text, encoding="utf-8")
+    for stale in sorted(folder.glob("attribute_masks.*.json"))[:-DRAFT_BACKUP_KEEP]:
+        stale.unlink(missing_ok=True)
+    return str(target)
+
+
 @app.post("/api/save")
 async def save(req: Request):
     body = await req.json()
     payload = {"version": 1, "schema": SCHEMA, "source": "mask_editor", "policy": AM.POLICY,
                "masks": body.get("masks", {})}
-    (OUT / "attribute_masks.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-    return {"ok": True, "path": str(OUT / "attribute_masks.json")}
+    text = json.dumps(payload, ensure_ascii=False, indent=1)
+    backup = _backup_draft(text)
+    (OUT / "attribute_masks.json").write_text(text, encoding="utf-8")
+    return {"ok": True, "path": str(OUT / "attribute_masks.json"), "backup": backup}
 
 
 def _combo_attrs(combo: dict) -> A.Attributes:

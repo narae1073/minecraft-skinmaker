@@ -1331,3 +1331,40 @@ def test_undo_restores_pixel_editor_cells():
     assert "overlayGrid()[c.y][c.x]" in apply
     # The overlay branch must come before the mask fallthrough.
     assert apply.index("if (c.overlay)") < apply.index("ensureGrid(")
+
+
+def test_save_backs_up_the_previous_draft(tmp_path):
+    """Saving overwrites the draft; the draft before each save is kept aside.
+
+    An accidental save of a test scribble could not be undone (2026-12-03)."""
+    import json
+    c = TestClient(mod.app)
+    draft = tmp_path / "attribute_masks.json"
+    backups = tmp_path / mod.DRAFT_BACKUP_DIR
+
+    # First save: no draft yet, nothing to back up.
+    assert c.post("/api/save", json={"masks": {}}).json()["backup"] is None
+    first = draft.read_text(encoding="utf-8")
+
+    # A save that changes the draft keeps the old one, byte for byte.
+    scribble = {"overlay": {"grid": [[None] * 64 for _ in range(64)]}}
+    scribble["overlay"]["grid"][0][0] = [0, 255, 0, 255]
+    r = c.post("/api/save", json={"masks": scribble}).json()
+    assert r["backup"] and Path(r["backup"]).read_text(encoding="utf-8") == first
+    assert json.loads(draft.read_text(encoding="utf-8"))["masks"] == scribble
+
+    # Saving the same thing again adds no backup.
+    assert c.post("/api/save", json={"masks": scribble}).json()["backup"] is None
+    assert len(list(backups.glob("attribute_masks.*.json"))) == 1
+
+
+def test_draft_backups_keep_only_the_newest(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "DRAFT_BACKUP_KEEP", 3)
+    c = TestClient(mod.app)
+    for i in range(6):
+        c.post("/api/save", json={"masks": {"overlay": {"grid": None, "n": i}}})
+    kept = sorted((tmp_path / mod.DRAFT_BACKUP_DIR).glob("attribute_masks.*.json"))
+    assert len(kept) == 3
+    # The newest backup is the draft before the last save (n = 4).
+    import json
+    assert json.loads(kept[-1].read_text(encoding="utf-8"))["masks"]["overlay"]["n"] == 4
