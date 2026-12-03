@@ -333,10 +333,15 @@ export function initViewer(container) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return null;
     const ratio = renderer.getPixelRatio();
+    // A white background for the export (owner request); the viewer keeps its
+    // dark slot colour on screen.
+    const bg = scene.background;
+    scene.background = new THREE.Color('#ffffff');
     renderer.setPixelRatio(Math.max(ratio, scale));
     renderer.setSize(w, h, false);
     renderer.render(scene, camera);
     const url = canvas.toDataURL('image/png');
+    scene.background = bg;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     renderer.render(scene, camera);

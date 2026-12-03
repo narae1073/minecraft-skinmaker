@@ -4,7 +4,7 @@ import { ATLAS, LAYER_STYLE, buildBoxes, boxAt, gridHasMask, bresenham, brushCel
          paintLuma, paintColor } from './atlas.js';
 import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFace, writeHairScope,
          nextLayer3d, layer3dMeshes, strokeValueForButton, baseTone,
-         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES,
+         PAINT_SHADES, clampPaintShade, paintCellWrites, paintLayersOf, migratePaint, paintIsRendered, STYLE_CATEGORIES, styleCatKeys,
          // The pixel editor's helpers. They went missing from this list once and
          // the mode threw ReferenceError on every stroke, so the brush looked
          // dead while the mask editor kept working.
@@ -23,6 +23,14 @@ const $ = (s) => document.querySelector(s);
 // Job mode: this page is the per-skin editor on the website. The developer
 // endpoints map onto the owner's job API; there is no token or photo step.
 const JOB = window.MASK_EDITOR_JOB || null;
+// Declared up here: a const read before its line throws (TDZ) and would
+// abort boot() - the blank-editor trap.
+// Mouse or touch wording (owner request, 2026-12-03): phones have no click,
+// right button or wheel.
+const IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+  || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+document.body.dataset.input = IS_TOUCH ? 'touch' : 'mouse';
+
 const JOB_INDEX = Number(window.MASK_EDITOR_INDEX || 1) || 1;
 const JOB_API = JOB ? `/api/v1/jobs/${JOB}` : null;
 
@@ -521,7 +529,7 @@ function updateStatus() {
     where += ` · atlas (${state.hover.u}, ${state.hover.v})`;
   }
   const notice = state.notice ? ` · ${state.notice}` : '';
-  cell.textContent = `${hasTarget() ? maskName() : '마스크 선택 없음'} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px (우클릭·Shift = 지우개) · model=${state.model}${notice}`;
+  cell.textContent = `${hasTarget() ? maskName() : '마스크 선택 없음'} · ${where} — ${state.mode === 'paint' ? '칠하기' : '지우개'} · ${state.brush}px${IS_TOUCH ? '' : ' (우클릭·Shift = 지우개)'} · model=${state.model}${notice}`;
   syncNapeHint();
 }
 
@@ -1152,13 +1160,24 @@ function applyAttr(key, value) {
   return true;
 }
 
+function openCatKeys() {
+  return styleCatKeys(STYLE_CATEGORIES.find((c) => c.key === stylePick.open));
+}
+
 function markStyleCurrent() {
   const picker = $('#stylePicker');
   if (!picker || !stylePick.open) return;
-  const cur = currentAttr(stylePick.open);
   for (const item of picker.querySelectorAll('.styleItem')) {
-    item.classList.toggle('current', item.dataset.value === cur);
+    item.classList.toggle('current', item.dataset.value === currentAttr(item.dataset.key));
   }
+}
+
+// A menu holding several attributes names its "none" values by attribute
+// (모자 없음 / 후드 없음) and spells out the hood states.
+function styleItemLabel(key, value, shared) {
+  if (!shared) return attrText(key, value);
+  if (value === 'none') return `${JOB_ATTR_LABELS[key] || key} 없음`;
+  return key === 'hood' ? `후드 ${attrText(key, value)}` : attrText(key, value);
 }
 
 function closeStylePicker() {
@@ -1191,21 +1210,25 @@ function openStylePicker(key) {
   if (!picker) return;
   picker.hidden = false;
   document.querySelector('.editor')?.classList.add('pickerOpen');
-  const values = (state.enums && state.enums[key]) || [];
-  for (const value of values) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'styleItem';
-    item.dataset.value = value;
-    item.title = `${JOB_ATTR_LABELS[key] || key}: ${attrText(key, value)}`;
-    const wait = document.createElement('span');
-    wait.className = 'thumbWait';
-    wait.textContent = '…';
-    const label = document.createElement('span');
-    label.textContent = attrText(key, value);
-    item.append(wait, label);
-    item.onclick = () => { applyAttr(key, value); markStyleCurrent(); };
-    picker.append(item);
+  const keys = openCatKeys();
+  for (const k of keys) {
+    for (const value of (state.enums && state.enums[k]) || []) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'styleItem';
+      item.dataset.key = k;
+      item.dataset.value = value;
+      const text = styleItemLabel(k, value, keys.length > 1);
+      item.title = `${JOB_ATTR_LABELS[k] || k}: ${attrText(k, value)}`;
+      const wait = document.createElement('span');
+      wait.className = 'thumbWait';
+      wait.textContent = '…';
+      const label = document.createElement('span');
+      label.textContent = text;
+      item.append(wait, label);
+      item.onclick = () => { applyAttr(k, value); markStyleCurrent(); };
+      picker.append(item);
+    }
   }
   markStyleCurrent();
   loadStyleThumbs(key);
@@ -1221,15 +1244,17 @@ async function loadStyleThumbs(key) {
   const cacheKey = `${key}|${state.model}|${stylePick.epoch}`;
   const cached = stylePick.cache[cacheKey];
   const items = {};
-  for (const item of picker.querySelectorAll('.styleItem')) items[item.dataset.value] = item;
+  for (const item of picker.querySelectorAll('.styleItem')) items[`${item.dataset.key}|${item.dataset.value}`] = item;
   picker.querySelector('.pickerMsg')?.remove();
   if (cached) {
-    for (const [value, url] of Object.entries(cached)) showThumb(items[value], url);
+    for (const [id, url] of Object.entries(cached)) showThumb(items[id], url);
     return;
   }
-  let variants;
+  let variants = [];
   try {
-    variants = await fetchVariants(key);
+    for (const k of openCatKeys()) {
+      for (const v of await fetchVariants(k)) variants.push({ ...v, key: k });
+    }
   } catch (e) {
     if (seq !== stylePick.seq) return;
     const msg = document.createElement('div');
@@ -1241,14 +1266,15 @@ async function loadStyleThumbs(key) {
   const thumbs = {};
   for (const v of variants) {
     if (seq !== stylePick.seq) return;   // a newer refresh (or close) took over
+    const id = `${v.key}|${v.value}`;
     try {
-      thumbs[v.value] = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
+      thumbs[id] = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
     } catch (e) {
       console.error(e);
       continue;
     }
     if (seq !== stylePick.seq) return;
-    showThumb(items[v.value], thumbs[v.value]);
+    showThumb(items[id], thumbs[id]);
   }
   stylePick.cache = { [cacheKey]: thumbs };
 }
@@ -1272,7 +1298,7 @@ function refreshStylePicker() {
 // a value of the open category itself only moves the highlight: each thumbnail
 // already shows its own value.
 function onAttributesApplied(meta = {}) {
-  if (meta.kind === 'attributes' && meta.key && meta.key === stylePick.open) {
+  if (meta.kind === 'attributes' && meta.key && openCatKeys().includes(meta.key)) {
     stylePick.epoch++;
     markStyleCurrent();
     return;
@@ -1601,9 +1627,10 @@ function applyLayer3d() {
     // the short code for styling.
     btn.textContent = LAYER3D_LABEL[state.layer3d] || state.layer3d;
     btn.dataset.layer = state.layer3d;
+    const how = IS_TOUCH ? '터치=칠하기' : '클릭=칠하기, 우클릭=지우기';
     btn.title = state.layer3d === 'L1'
-      ? '3D에서 레이어 1(피부·옷 바탕)을 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 레이어 2로'
-      : '3D에서 레이어 2(바깥 겉옷·머리 덧층)를 칠합니다 (클릭=칠하기, 우클릭=지우기) — 눌러서 레이어 1로';
+      ? `3D에서 레이어 1(피부·옷 바탕)을 칠합니다 (${how}) — 눌러서 레이어 2로`
+      : `3D에서 레이어 2(바깥 겉옷·머리 덧층)를 칠합니다 (${how}) — 눌러서 레이어 1로`;
   }
 }
 
@@ -1668,9 +1695,9 @@ function setEditorMode(mode) {
   if (tools) tools.hidden = state.editorMode !== 'pixel';
   // Two buttons side by side; the active one is filled (purple / yellow).
   const maskBtn = $('#maskModeBtn2');
-  if (maskBtn) maskBtn.classList.toggle('active', state.editorMode === 'mask');
+  if (maskBtn) { maskBtn.classList.toggle('active', state.editorMode === 'mask'); maskBtn.setAttribute('aria-pressed', String(state.editorMode === 'mask')); }
   const pixelBtn = $('#pixelModeBtn');
-  if (pixelBtn) pixelBtn.classList.toggle('active', state.editorMode === 'pixel');
+  if (pixelBtn) { pixelBtn.classList.toggle('active', state.editorMode === 'pixel'); pixelBtn.setAttribute('aria-pressed', String(state.editorMode === 'pixel')); }
   paintSwatchUi();
   scheduleDraw();
   overlayPreview();
@@ -1686,8 +1713,8 @@ function bindPixelEditor() {
   const modeBtn = $('#pixelModeBtn');
   if (modeBtn) modeBtn.onclick = () => setEditorMode('pixel');
   // The page markup marks the mask button active; follow the real start mode.
-  if (maskBtn) maskBtn.classList.toggle('active', state.editorMode === 'mask');
-  if (modeBtn) modeBtn.classList.toggle('active', state.editorMode === 'pixel');
+  if (maskBtn) { maskBtn.classList.toggle('active', state.editorMode === 'mask'); maskBtn.setAttribute('aria-pressed', String(state.editorMode === 'mask')); }
+  if (modeBtn) { modeBtn.classList.toggle('active', state.editorMode === 'pixel'); modeBtn.setAttribute('aria-pressed', String(state.editorMode === 'pixel')); }
   // The square picker over the viewer is the only colour control.
   const color = $('#pixelColor');
   if (color) {
@@ -2489,14 +2516,14 @@ function addJobPanels() {
   history.append(hSummary, hRow);
   renderHistory();
   stack.append(history);
-  const advanced = buildJobMaskTargetPanel();
-  const faceActions = document.getElementById('faceActions');
-  if (faceActions) advanced.append(faceActions);
-  const seedBtn = document.getElementById('seedBtn');
-  if (seedBtn) advanced.append(seedBtn);
-  const fileSection = document.getElementById('fileSection');
-  if (fileSection) fileSection.hidden = true;
-  stack.append(advanced);
+  // The user editor has no "고급 · 마스크 직접 편집" section (owner request,
+  // 2026-12-03): masks are picked with each attribute's 마스크 button, and the
+  // raw key/value picker, face fill/clear and seed restore are developer tools.
+  // The elements stay in the DOM (their handlers are bound at boot), hidden.
+  for (const id of ['faceActions', 'fileSection']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = true;
+  }
 
   updateJobMeta = (j) => {
     if (Array.isArray(j.override_names)) {

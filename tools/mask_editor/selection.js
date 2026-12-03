@@ -188,11 +188,16 @@ export function paintIsRendered(key) {
 // Categories under the layer button, in display order. `key` is the attribute.
 export const STYLE_CATEGORIES = [
   { key: 'hair_style', label: '헤어' },
-  { key: 'headwear', label: '모자' },
-  { key: 'hood', label: '후드' },
+  // One 모자 menu for both head coverings: hat values, then hood up/down/none
+  // (owner request, 2026-12-03 - there was a separate 후드 button).
+  { key: 'headwear', label: '모자', keys: ['headwear', 'hood'] },
   { key: 'top_garment', label: '상의' },
   { key: 'bottom_garment', label: '하의' },
 ];
+
+export function styleCatKeys(cat) {
+  return (cat && cat.keys) || (cat ? [cat.key] : []);
+}
 
 // Server part list -> meshes to draw. Garment thumbnails arrive with every
 // non-garment pixel already transparent (skin, hands, shoes), so no part is cut:

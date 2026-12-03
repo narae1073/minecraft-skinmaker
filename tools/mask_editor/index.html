@@ -241,14 +241,22 @@ body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
      on the glyphs and makes the label hard to read. */
   text-shadow: none;
 }
-#maskModeBtn2:not(.active) { background: none; border-color: #f2c94c; color: #f2c94c; font-weight: 400; }
+/* Inactive mode: a flat grey outline, so only the selected one is coloured
+   (both used to be coloured, filled vs outlined, and read alike). */
+.modeBtn:not(.active) {
+  background: none !important; border-color: var(--mc-edge) !important; color: var(--mc-ink-dim) !important;
+  font-weight: 400; opacity: 0.75; box-shadow: none;
+}
+.modeBtn:not(.active):hover { opacity: 1; color: var(--mc-ink) !important; }
+.modeBtn.active { box-shadow: 0 0 0 2px #1b1712, 0 0 0 4px #fff3c4; position: relative; }
+.modeBtn.active::before { content: "✓ "; }
 #pixelModeBtn {
   /* White on the purple fill is 4.8:1; the old #12002e was 4.1:1 and read as a
      smudge once the drop shadow was gone. */
   background: #7c4dff; border-color: #b39dff; color: #ffffff; font-weight: 700;
   text-shadow: none;
 }
-#pixelModeBtn:not(.active) { background: none; border-color: #7c4dff; color: #b39dff; font-weight: 400; }
+
 /* Round colour picker shown instead of the attributes panel in pixel mode. */
 .palette { display: inline-flex; gap: 3px; align-items: center; }
 .palette button {
@@ -282,9 +290,10 @@ body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
 .jobAttrRow input[type="color"] { width: 80px; }
 
 .jobAttrStatus { margin: 0; min-height: 18px; }
-.jobAttrHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.jobAttrHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .jobAttrChanged { min-height: 0; }
 .jobAttrChanged.changed { color: var(--mc-gold); }
+.jobAttrs, .attrGroup { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .attrGroup { border: 2px solid var(--mc-edge); background: var(--mc-panel-2); box-shadow: var(--mc-bevel); padding: 6px 8px; }
 .attrGroup > summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 16px; color: var(--mc-ink); }
 .attrGroup > summary::marker { color: var(--mc-ink-faint); }
@@ -292,7 +301,7 @@ body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
 .attrGroupCount.changed { color: var(--mc-gold); }
 .jobAttrName { font-size: 15px; color: var(--mc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jobAttrDiff { display: block; font-size: 12px; color: var(--mc-gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jobAttrLabel { flex: 0 0 118px; min-width: 0; }
+.jobAttrLabel { flex: 0 1 118px; min-width: 64px; }
 .jobAttrControls { flex: 1; min-width: 0; }
 .jobAttrControls select { min-width: 0; }
 .attrMaskBtn { flex: 0 0 auto; white-space: nowrap; }
@@ -307,7 +316,9 @@ body[data-editor-mode="pixel"] #viewerTarget { display: none !important; }
 .jobHistoryRow { margin-top: 6px; }
 .jobAttrRow.changed { border-left: 3px solid var(--mc-gold); padding-left: 6px; }
 .jobAttrControls { display: flex; gap: 6px; align-items: center; }
-.jobAttrControls select { flex: 1; min-width: 120px; }
+/* min-width 0: a 120px floor pushed the 마스크/↩ buttons out of narrow
+   columns (phones, and the 3-column desktop layout around 1100px). */
+.jobAttrControls select { flex: 1; min-width: 0; }
 .attrMaskBtn { padding: 6px 8px; font-size: 12px; }
 .jobAttrColorRow { padding-top: 2px; }
 .jobMaskTarget { flex-direction: column; align-items: stretch; gap: 6px; }
@@ -704,10 +715,17 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 #viewer:active { cursor: crosshair; }
 
+/* Mouse or touch wording: JS sets body[data-input]. */
+body:not([data-input="touch"]) .forTouch,
+body[data-input="touch"] .forMouse { display: none !important; }
+body[data-input="touch"] #shortcutBtn { display: none; }
 .viewerHint {
   position: absolute;
-  left: 18px;
-  bottom: 18px;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  box-sizing: border-box;
+  z-index: 5;
   padding: 5px 9px;
   border-radius: 0;
   background: rgba(36, 31, 26, 0.94);
@@ -980,6 +998,25 @@ body:not([data-job]) #valueTabs { display: none !important; }
   body[data-mobile-tab="attrs"] .controls { display: block; }
 }
 
+@media (max-width: 980px) {
+  /* Compact header: it took three tall rows (about a fifth of a phone screen). */
+  header { padding: 6px 8px; gap: 6px; }
+  .header-actions { gap: 6px; row-gap: 6px; }
+  .hgroup { gap: 6px; }
+  .hgroup + .hgroup { padding-left: 0; border-left: 0; }
+  header button { padding: 5px 9px; font-size: 13px; }
+  header .hint, .header-actions .saveState { font-size: 12px; }
+  .viewerHint { font-size: 13px; padding: 4px 7px; }
+  /* Attribute rows: a 118px label + 120px select + two buttons overflowed a
+     390px screen; let the select shrink and the header wrap. */
+  .jobAttrHead { flex-wrap: wrap; }
+  .jobAttrLabel { flex: 0 0 72px; }
+  .jobAttrControls { gap: 4px; }
+  .jobAttrControls select { min-width: 0; }
+  .attrMaskBtn, .attrResetBtn { padding: 5px 6px; }
+  .jobAttrs, .attrGroup { min-width: 0; max-width: 100%; box-sizing: border-box; }
+}
+
 @media (max-width: 480px) {
   .shortcutList { grid-template-columns: 1fr; gap: 2px; }
   .shortcutList dd { margin-bottom: 8px; }
@@ -1000,9 +1037,7 @@ body:not([data-job]) #valueTabs { display: none !important; }
       <button id="saveBtn" class="primary" title="마스크만 저장합니다 (PNG 생성이 아님)">저장</button>
       <span id="saveState" class="hint saveState" role="status">저장됨</span>
     </div>
-    <div class="hgroup" id="hgExport" role="group" aria-label="내보내기">
-      <button id="captureBtn" title="지금 3D 뷰어에 보이는 모습을 PNG로 저장합니다 (저장하지 않은 수정 포함)">캡처</button>
-    </div>
+    <div class="hgroup" id="hgExport" role="group" aria-label="내보내기"></div>
     <div class="hgroup" id="hgPublish" role="group" aria-label="배포">
       <button id="publishBtn" hidden title="선택한 마스크만 프로덕션 asset에 반영">프로덕션에 반영</button>
     </div>
@@ -1073,7 +1108,8 @@ body:not([data-job]) #valueTabs { display: none !important; }
     <div class="legend">
       <span><span class="swatch l1"></span> L1 (\ 사선, 파랑)</span>
       <span><span class="swatch l2"></span> L2 (/ 사선, 주황)</span>
-      <span>우클릭 드래그 = 지우기 · 휠 = 확대/축소 · 1·2·4 = 브러시 크기</span>
+      <span class="forMouse">우클릭 드래그 = 지우기 · 휠 = 확대/축소 · 1·2·4 = 브러시 크기</span>
+      <span class="forTouch">지우개로 지우기 · 두 손가락으로 확대/축소</span>
     </div>
   </section>
   <section class="panel editor">
@@ -1097,11 +1133,18 @@ body:not([data-job]) #valueTabs { display: none !important; }
           </span>
           <input type="color" id="pixelColor" class="pixColor" value="#2ec27e" title="칠할 색" aria-label="칠할 색" />
         </div>
+        <!-- Always shown (both modes), under the colour picker in pixel mode. -->
+        <div class="viewerTools" id="viewTools" role="group" aria-label="보기 도구">
+          <button type="button" id="captureBtn" class="pixTool" title="캡처: 지금 3D 뷰를 흰 배경 PNG로 저장 (저장하지 않은 수정 포함)" aria-label="캡처"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        </div>
       </div>
       <div class="styleCats" id="styleCats" role="group" aria-label="의상/스타일 전환"></div>
       <div class="stylePicker" id="stylePicker" hidden></div>
+      <div class="viewerHint">
+        <span class="forMouse">좌클릭 칠하기 · 우클릭 지우기 · 휠 드래그 회전 · 휠 줌</span>
+        <span class="forTouch">터치로 칠하기 · 두 손가락으로 회전 · 벌리고 모아 확대/축소</span>
+      </div>
     </div>
-    <div class="viewerHint">좌클릭 칠하기 · 우클릭 지우기 · 휠 드래그 회전 · 휠 줌</div>
     <div class="napeHint" id="napeHint" hidden>
       <span id="napeHintText"></span>
       <button type="button" id="napeSwitchBtn">hair_length로 전환</button>

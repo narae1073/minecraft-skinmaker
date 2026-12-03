@@ -37,7 +37,7 @@ export const ATTR_TEXT = {
     long_wavy: '롱 웨이브', curly: '컬리', ponytail: '포니테일', bun: '번',
   },
   hair_length: { short: '숏', medium: '미디엄', long: '롱', very_long: '베리 롱' },
-  headwear: { none: '없음', cap: 'cap', beanie: 'beanie' },
+  headwear: { none: '없음', cap: '캡', beanie: '비니' },
   neckwear: { none: '없음', tie: '타이' },
   beard: { none: '없음', stubble: '수염자국', full: '풀수염' },
 };
