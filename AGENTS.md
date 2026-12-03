@@ -241,7 +241,13 @@ Rules, each learned from an incident (details in `docs/attribute-masks.md`):
   site answers **렌더 실패** for the photo (2026-12-03: 8 cells on `l_arm.left`,
   none on `r_arm.left`, which broke every sweater render). `MP.asymmetric_faces`
   reports these; the publish dialog warns before shipping, and a test guards the
-  asset.
+  asset. It checks each hair length too (that length's faces over the shared
+  ones): a strand on `r_arm` only at `ponytail/medium` passed the top-level check
+  and broke every ponytail + medium photo (2026-12-03, ex3.png). Validate masks the
+  way generation does: `validate_image` WITH the mirror check, on classic AND slim.
+  A 4 px arm grid on a 3 px slim arm keeps the first columns on the right arm and
+  the last ones on the left (`apply_limb_hair_masks`), so a mirrored pair stays
+  mirrored on slim.
 - **Never publish the `시드 없음` keys.** They are all-zero placeholders for keys
   the editor never seeded; publishing one erases the real mask (this wiped the
   hood once).

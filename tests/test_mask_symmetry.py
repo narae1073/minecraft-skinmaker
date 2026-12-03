@@ -39,3 +39,35 @@ def test_the_published_asset_has_no_asymmetric_faces():
     use_real_attribute_masks()
     bad = {k: v for k, v in ((k, MP.asymmetric_faces(e)) for k, e in AM.load_masks().items()) if v}
     assert not bad, f"asymmetric mask faces in the asset: {bad}"
+
+
+def test_a_one_sided_strand_at_one_hair_length_is_reported():
+    """Per-length grids are checked too, merged over the shared ones.
+
+    ponytail/medium had a strand on r_arm only, inside `lengths`; the top-level
+    check missed it and every ponytail + medium photo answered 렌더 실패
+    (2026-12-03, ex3.png)."""
+    strand = [[0, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]]
+    empty = [[0] * 4 for _ in range(4)]
+    entry = {"L1": {}, "L2": {}, "lengths": {
+        "short": {"L1": {}, "L2": {}},
+        "medium": {"L1": {"r_arm.top": strand, "l_arm.top": empty}, "L2": {}},
+    }}
+    assert MP.asymmetric_faces(entry) == ["medium:L1/r_arm.top"]
+    entry["lengths"]["medium"]["L1"]["l_arm.top"] = [list(reversed(r)) for r in strand]
+    assert MP.asymmetric_faces(entry) == []
+
+
+def test_a_length_grid_is_compared_with_the_shared_twin():
+    """A length that overrides one side only is lopsided against the shared other side."""
+    strand = [[1, 0, 0, 0]]
+    entry = {"L1": {"r_arm.top": strand, "l_arm.top": [[0, 0, 0, 1]]}, "L2": {},
+             "lengths": {"long": {"L1": {"r_arm.top": [[0, 0, 0, 0]]}, "L2": {}}}}
+    assert MP.asymmetric_faces(entry) == ["long:L1/r_arm.top"]
+
+
+def test_missing_beside_all_zero_is_symmetric():
+    """No grid and an all-zero grid both paint nothing on a limb."""
+    zero = [[0] * 4 for _ in range(12)]
+    assert MP.asymmetric_faces({"L2": {"l_arm.front": zero}}) == []
+    assert MP.asymmetric_faces({"L2": {"l_arm.front": [[1, 0, 0, 0]] + zero[1:]}}) == ["L2/r_arm.front"]
