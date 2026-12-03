@@ -60,10 +60,16 @@ BBOX_FIELD = "hair_bbox"
 BBOX_SCALE = 1000
 
 _HINTS = {
-    "top_garment": "상의 종류 (모자·가방·보 Warm 보온재는 옷이 아님)",
+    "top_garment": ("상의 종류. tee=얇은 티셔츠(반팔·긴팔 모두), "
+                    "sweater=맨투맨·스웨트셔츠·니트·터틀넥처럼 도톰한 풀오버(소매가 길다), "
+                    "hoodie=후드 달린 상의, shirt=칼라와 단추가 있는 셔츠·블라우스 "
+                    "(모자·가방·보온재는 옷이 아님)"),
     "bottom_garment": "하의 종류",
     "pattern": "상의 무늬. 무늬 없으면 plain",
-    "sleeve_len": "소매 길이. 어깨에서 끝나면 short, 손목이면 long",
+    "sleeve_len": ("소매 길이. 소매 끝이 어디서 끝나는지 본다: 팔꿈치 위면 short, "
+                   "팔꿈치와 손목 사이면 three_quarter, 손목이나 손등까지 덮으면 long. "
+                   "아래팔이 천으로 덮여 있으면 소매가 넉넉하거나 주름져 뭉쳐 있어도 long. "
+                   "팔꿈치 아래 맨살이 보일 때만 short"),
     "hair_length": "머리 길이. 모자에 가렸으면 보이는 부분만",
     "hair_style": "머리 스타일. 짧은 컷=short, 픽시=pixie, 단발=bob, 긴 생머리=long_straight, 긴 웨이브=long_wavy, 곱슬=curly, 포니테일=ponytail, 묶은 올림머리=bun",
     "hood": "상의 후드 상태. 머리에 쓰고 있으면 up, 내려서 목/어깨에 있으면 down, 후드가 없으면 none",

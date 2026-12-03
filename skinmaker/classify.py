@@ -30,6 +30,13 @@ from .vlm import Transport, TransportError
 
 MODEL_MAX_PX = 768
 FULLBODY_MAX_PX = 1536
+# Half-width of a full-body crop, in face widths beyond the face. 1.7 reached the
+# elbows of arms held at the sides, but arms held OUT left the sleeves outside
+# the crop: image101's oversized sweatshirt showed only its dropped shoulders
+# and was classified as a short-sleeved tee (2026-12-03). Outstretched arms end
+# about 5 face widths from the face centre. The crop is still downscaled to
+# FULLBODY_MAX_PX, so the model gets the same detail per garment.
+FULLBODY_SIDE = 5.0
 
 
 @dataclass(frozen=True)
@@ -92,7 +99,8 @@ def prepare(photo: PhotoInput, max_px: int | None = None) -> ModelCrop | None:
         return None
     if max_px is None:
         max_px = FULLBODY_MAX_PX if framing(photo) == "fullbody" else MODEL_MAX_PX
-    region = clip_to(model_region(photo.face, photo.image.size), photo.image.size)
+    side = FULLBODY_SIDE if framing(photo) == "fullbody" else 1.7
+    region = clip_to(model_region(photo.face, photo.image.size, side=side), photo.image.size)
     if region is None or region.w < 16 or region.h < 16:
         return None
     cropped = photo.image.convert("RGB").crop((region.x, region.y, region.right, region.bottom))

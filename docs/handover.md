@@ -71,6 +71,16 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+## Classification crop (2026-12-03)
+
+The VLM sees `classify.prepare`'s crop, not the photo. Full-body crops now reach
+`FULLBODY_SIDE` = 5 face widths past the face (portraits keep 1.7): at 1.7,
+arms held out left the sleeves outside the crop, and an oversized sweatshirt
+(image101) was classified tee + short because only its dropped shoulders were
+visible. The `top_garment`/`sleeve_len` hints also define tee vs sweater
+(맨투맨 = sweater) and judge sleeves by the forearm. Labelled check (30 photos):
+sleeves 27 -> 29/30, sweaters 2 -> 4/4; the remaining miss has no detectable face.
+
 ## Complex patterns: floral / plaid / graphic (2026-12-03)
 
 `texture.top_fabric` replaced the old central-square BOX downsample for the top
