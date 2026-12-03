@@ -231,10 +231,16 @@ body[data-editor-mode="mask"] #pixelTools { display: none !important; }
 .modeBtn[hidden] { display: none !important; }
 #maskModeBtn2 {
   background: #f2c94c; border-color: #ffe58a; color: #2b2000; font-weight: 700;
+  /* The global button rule adds a dark 2px drop shadow; on a light fill it sits
+     on the glyphs and makes the label hard to read. */
+  text-shadow: none;
 }
 #maskModeBtn2:not(.active) { background: none; border-color: #f2c94c; color: #f2c94c; font-weight: 400; }
 #pixelModeBtn {
-  background: #7c4dff; border-color: #b39dff; color: #12002e; font-weight: 700;
+  /* White on the purple fill is 4.8:1; the old #12002e was 4.1:1 and read as a
+     smudge once the drop shadow was gone. */
+  background: #7c4dff; border-color: #b39dff; color: #ffffff; font-weight: 700;
+  text-shadow: none;
 }
 #pixelModeBtn:not(.active) { background: none; border-color: #7c4dff; color: #b39dff; font-weight: 400; }
 /* Round colour picker shown instead of the attributes panel in pixel mode. */
@@ -517,6 +523,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border: 2px solid #1d4ed8;
   border-radius: 4px;
   cursor: pointer;
+  /* No drop shadow: the L2 state has a light orange fill with dark text, and the
+     inherited 2px dark shadow bled into the glyphs. */
+  text-shadow: none;
 }
 /* Matches the atlas L2 label colour, so "L2" means the same orange everywhere. */
 .layer3dBtn[data-layer="L2"] {
