@@ -189,6 +189,17 @@ test('pixel paint is only accepted on keys the renderer reads', () => {
 
 import { thumbMeshes, STYLE_CATEGORIES, LAYER3D_ORDER as _L } from './selection.js';
 
+test('the 3D preview stamps a mask target only while the skin wears it', async () => {
+  // Regression 2026-12-04: beanie on, then 모자 없음 - the target stayed
+  // headwear.beanie and its painted L2 cells kept a hat on the 3D head.
+  const { targetIsWorn } = await import('./selection.js');
+  assert.equal(targetIsWorn('beanie', 'beanie'), true);
+  assert.equal(targetIsWorn('none', 'beanie'), false);
+  assert.equal(targetIsWorn('cap', 'beanie'), false);
+  assert.equal(targetIsWorn(null, 'beanie'), true);       // nothing to compare: unchanged
+  assert.equal(targetIsWorn(undefined, 'beanie'), true);
+});
+
 test('thumbnail parts map to whole meshes; an empty list draws nothing', () => {
   assert.deepEqual(thumbMeshes(['head']).meshes, ['head']);
   assert.deepEqual(thumbMeshes(['body', 'arms']).meshes, ['body', 'r_arm', 'l_arm']);
