@@ -1873,7 +1873,16 @@ function setEditorMode(mode) {
   document.body.dataset.editorMode = state.editorMode;
   // The pixel editor ignores masks, so a mask left selected only misleads (and
   // would be painted by accident on the way back). Drop it.
-  if (state.editorMode === 'pixel' && hasTarget()) clearMaskTarget();
+  // Coming back to the mask editor re-selects it (2026-12-04): dropping it made
+  // the user pick the same mask again after every trip to the pixel editor.
+  if (state.editorMode === 'pixel' && hasTarget()) {
+    state.lastMaskTarget = { key: state.key, value: state.value };
+    clearMaskTarget();
+  } else if (state.editorMode === 'mask' && !hasTarget() && state.lastMaskTarget) {
+    const { key, value } = state.lastMaskTarget;
+    state.lastMaskTarget = null;
+    setMaskTarget(key, value);
+  }
   // The 3D tools show in both modes; only the eyedropper is pixel-only.
   if (state.editorMode === 'mask' && state.pixelTool === 'eyedropper') setPixelTool('hand');
   // Two buttons side by side; the active one is filled (purple / yellow).
