@@ -27,6 +27,7 @@ BASE = {
     "beard": "none",
     "inner_top": "none",
     "neckwear": "none",
+    "eyewear": "none",
     "closure_type": "buttons",
     "collar_type": "crew",
     "pocket_type": "none",

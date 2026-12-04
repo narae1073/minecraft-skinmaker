@@ -1310,7 +1310,7 @@ async function ensureThumbs(catKey, onThumb = null) {
             if (id in entry.thumbs) continue;
             let url;
             try {
-              url = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows });
+              url = await renderThumb(v.skin, v.parts, { model: state.model, rows: v.rows, view: cat.view });
             } catch (e) {
               console.error(e);
               continue;

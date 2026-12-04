@@ -23,6 +23,7 @@ ENUMS: dict[str, tuple[str, ...]] = {
     "beard": ("none", "stubble", "full"),
     "inner_top": ("none", "shirt", "tee", "knit"),
     "neckwear": ("none", "tie", "scarf"),
+    "eyewear": ("none", "sunglasses"),   # 2026-12-04
     # 구조 (2026-10-28): 옷의 여밈/칼라/주머니/대칭. 크롭 천 위에 1px 로 얹는다.
     "closure_type": ("none", "zipper", "buttons", "open"),
     "collar_type": ("none", "crew", "v_neck", "shirt", "hood"),
@@ -43,6 +44,7 @@ DEFAULTS: dict[str, str] = {
     "beard": "none",
     "inner_top": "none",
     "neckwear": "none",
+    "eyewear": "none",
     "closure_type": "none",
     "collar_type": "none",
     "pocket_type": "none",
@@ -51,7 +53,7 @@ DEFAULTS: dict[str, str] = {
 
 FIELD_ORDER: tuple[str, ...] = (
     "top_garment", "bottom_garment", "pattern", "sleeve_len", "hair_length", "hair_style", "hood", "headwear", "hood_fit", "beard",
-    "inner_top", "neckwear", "closure_type", "collar_type", "pocket_type", "symmetry",
+    "inner_top", "neckwear", "eyewear", "closure_type", "collar_type", "pocket_type", "symmetry",
 )
 REVERSED_ORDER: tuple[str, ...] = tuple(reversed(FIELD_ORDER)) + ("hair_bbox",)
 NATURAL_ORDER: tuple[str, ...] = FIELD_ORDER + ("hair_bbox",)
@@ -78,6 +80,7 @@ _HINTS = {
     "beard": "수염. 없으면 none, 짧은 수염·면도 그림자면 stubble, 뚜렷한 수염/콧수염이면 full",
     "inner_top": "안에 껴입은 상의. 목/칼라에 겉옷과 다른 안쪽 옷이 보이면 shirt/tee/knit, 단일 상의·맨목이면 none",
     "neckwear": "목에 두른 것. 칼라 아래 넥타이가 보이면 tie, 목에 두른 목도리·머플러가 보이면 scarf, 없으면 none",
+    "eyewear": "눈에 쓴 것. 선글라스(색이 짙은 안경)를 쓰고 있으면 sunglasses, 없거나 투명한 안경이면 none",
     "closure_type": "앞여밈. 지퍼가 채워져 보이면 zipper, 단추가 채워져 보이면 buttons, 앞이 열려 안쪽 옷이 보이면 open, 여밈이 없으면 none",
     "collar_type": "칼라. 라운드=crew, 브이넥=v_neck, 셔츠칼라=shirt, 후드=hood, 없으면 none",
     "pocket_type": "주머니. 겉으로 붙은 사각 주머니가 보이면 patch, 없으면 none",

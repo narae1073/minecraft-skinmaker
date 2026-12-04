@@ -47,6 +47,7 @@ ATTRIBUTE_CHOICES = {
     "collar_type": A.ENUMS["collar_type"],
     "pocket_type": A.ENUMS["pocket_type"],
     "neckwear": A.ENUMS["neckwear"],
+    "eyewear": A.ENUMS["eyewear"],
     "beard": A.ENUMS["beard"],
     "hood": A.ENUMS["hood"],
     "hood_fit": A.ENUMS["hood_fit"],

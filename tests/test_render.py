@@ -1617,3 +1617,42 @@ def test_scarf_takes_a_measured_tie_colour_and_follows_its_mask():
     assert canvas.get("head", "bottom", 3, 6, 1)[3] == 0
     assert canvas.get("body", "top", 1, 0, 1)[3] == 255
     assert validate_image(canvas.image, "classic") == []
+
+
+
+def test_sunglasses_are_drawn_on_l2_and_leave_the_l1_eyes_alone():
+    """eyewear=sunglasses (2026-12-04): dark lenses over the eyes, a row-5 bar and
+    temples, all on head L2; L1 is byte-identical, so taking them off restores
+    the face."""
+    from skinmaker import eyewear as EW
+    plain = R.render(observed(), attrs(), (), "classic")
+    canvas = R.render(observed(), attrs(eyewear="sunglasses"), (), "classic")
+    lay = canvas.layout
+    for face in ("front", "right", "left"):
+        f = lay.face("head", face, 0)
+        box = (f.x, f.y, f.x + f.w, f.y + f.h)
+        assert canvas.image.crop(box).tobytes() == plain.image.crop(box).tobytes(), face   # L1 untouched
+    lens, glint, f = rgba(EW.LENS_COLOR), rgba(EW.GLINT_COLOR), R.FACE_SHADE
+    for u in (2, 6):
+        for v in (5, 6):
+            assert canvas.get("head", "front", u, v, 1) == shade(lens, f["front"])     # lenses
+    assert canvas.get("head", "front", 1, 5, 1) == shade(glint, f["front"])            # glint
+    assert canvas.get("head", "front", 5, 5, 1) == shade(glint, f["front"])
+    for u in (0, 3, 4, 7):
+        assert canvas.get("head", "front", u, 5, 1)[3] == 255                          # frame + bridge
+    for u in (0, 3, 4, 7):
+        assert canvas.get("head", "front", u, 6, 1)[3] == 0                            # nose, cheeks clear
+    assert canvas.get("head", "front", 1, 4, 1)[3] == plain.get("head", "front", 1, 4, 1)[3]   # no top rim
+    assert canvas.get("head", "right", 7, 5, 1) == shade(lens, f["right"])             # temples
+    assert canvas.get("head", "left", 0, 5, 1) == shade(lens, f["left"])
+    for model in ("classic", "slim"):
+        for extra in ({}, {"hood": "up"}, {"headwear": "cap"}):
+            img = R.render(observed(), attrs(eyewear="sunglasses", **extra), (), model).image
+            assert validate_image(img, model) == [], (model, extra)
+    # A published mask owns the shape: an empty front removes the lenses.
+    m = EW.default_grids()
+    m["L2"]["head.front"] = [[0] * 8 for _ in range(8)]
+    masked = R.render(observed(), attrs(eyewear="sunglasses"), (), "classic",
+                      mask_override={"eyewear.sunglasses": m})
+    assert masked.get("head", "front", 2, 5, 1) == plain.get("head", "front", 2, 5, 1)
+    assert masked.get("head", "right", 7, 5, 1)[3] == 255

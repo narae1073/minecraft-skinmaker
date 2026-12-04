@@ -576,7 +576,8 @@ def _combo_warnings(requested: dict, attrs: A.Attributes) -> list[str]:
 
 def _attrs_for(key: str, value: str) -> A.Attributes:
     hood = "none" if key in ("hair_style", "hair_length", "beard", "sleeve_len", "bottom_garment",
-                             "closure_type", "collar_type", "pocket_type", "neckwear", "inner_top", "top_garment") else "up"
+                             "closure_type", "collar_type", "pocket_type", "neckwear", "eyewear", "inner_top",
+                             "top_garment") else "up"
     if key == "hood":
         hood = value
     if key == "hair_length":

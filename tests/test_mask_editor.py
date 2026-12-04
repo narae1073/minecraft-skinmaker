@@ -37,7 +37,7 @@ def test_defaults_expose_key_value_tree_and_general_masks():
     r = c.get("/api/defaults")
     assert r.status_code == 200
     j = r.json()
-    assert set(j["maskable"]) == {"hood", "headwear", "hood_fit", "hair_style", "beard", "sleeve_len", "bottom_garment", "closure_type", "collar_type", "pocket_type", "neckwear", "inner_top", "top_garment"}
+    assert set(j["maskable"]) == {"hood", "headwear", "hood_fit", "hair_style", "beard", "sleeve_len", "bottom_garment", "closure_type", "collar_type", "pocket_type", "neckwear", "eyewear", "inner_top", "top_garment"}
     assert "hood.up" in j["masks"] and "headwear.cap" in j["masks"]
     hair_cells = sum(sum(row) for grid in j["masks"]["hair_style.bob"]["L1"].values() for row in grid)
     assert hair_cells > 0
@@ -110,12 +110,13 @@ def test_hair_style_preview_uses_very_long_base_for_full_style():
     assert mod._attrs_for("hair_length", "short").get("hair_style") == "short"
 
 
-def test_defaults_exposes_16_key_combo_schema():
+def test_defaults_exposes_17_key_combo_schema():
+    # 17 = eyewear added 2026-12-04.
     c = TestClient(mod.app)
     j = c.get("/api/defaults").json()
-    assert len(j["enums"]) == 16
-    assert "pattern" in j["enums"] and "symmetry" in j["enums"]
-    assert len(j["defaults"]) == 16
+    assert len(j["enums"]) == 17
+    assert "pattern" in j["enums"] and "symmetry" in j["enums"] and "eyewear" in j["enums"]
+    assert len(j["defaults"]) == 17
     assert j["models"] == ["classic", "slim"]
     assert set(j["combo"]) == set(j["enums"])
     assert "pattern" not in j["maskable"] and "symmetry" not in j["maskable"]
@@ -910,8 +911,8 @@ def test_variants_render_every_value_of_a_category_with_its_parts():
     def image(v):
         return Image.open(io.BytesIO(base64.b64decode(v["skin"].split(",", 1)[1]))).convert("RGBA")
 
-    # Hair, hats and the hood show the head only.
-    for key in ("hair_style", "headwear", "hood"):
+    # Hair, hats, the hood and sunglasses show the head only.
+    for key in ("hair_style", "headwear", "hood", "eyewear"):
         assert all(v["parts"] == ["head"] for v in get(key).values()), key
     # Garments are shown as their own pixels only: "none" is empty, a tee keeps
     # no head pixel and no skin, a dress brings its legs, shorts are legs only.

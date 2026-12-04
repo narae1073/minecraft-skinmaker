@@ -6,7 +6,7 @@ const LABELS = {
   '상의': 'Top', '하의': 'Bottom', '머리': 'Hair', '헤어': 'Hair', '얼굴': 'Face', '액세서리': 'Accessories',
   '속셔츠': 'Inner top', '소매': 'Sleeves', '여밈': 'Closure', '칼라': 'Collar', '주머니': 'Pocket',
   '후드': 'Hood', '후드 핏': 'Hood fit', '머리 스타일': 'Hair style', '머리 길이': 'Hair length',
-  '수염': 'Beard', '모자': 'Hat', '넥웨어': 'Neckwear', '모자색': 'Hat colour', '체형': 'Body',
+  '수염': 'Beard', '모자': 'Hat', '넥웨어': 'Neckwear', '아이웨어': 'Eyewear', '모자색': 'Hat colour', '체형': 'Body',
   '무늬': 'Pattern', '대칭': 'Symmetry',
   // Values
   '없음': 'None', '티셔츠': 'T-shirt', '후디': 'Hoodie', '재킷': 'Jacket', '셔츠': 'Shirt', '스웨터': 'Sweater',
@@ -19,7 +19,7 @@ const LABELS = {
   '픽시': 'Pixie', '보브': 'Bob', '롱 스트레이트': 'Long straight', '롱 웨이브': 'Long wavy',
   '컬리': 'Curly', '포니테일': 'Ponytail', '번': 'Bun',
   '수염자국': 'Stubble', '풀수염': 'Full beard', '캡': 'Cap', '비니': 'Beanie',
-  '타이': 'Tie', '목도리': 'Scarf', '티': 'Tee', '니트': 'Knit',
+  '타이': 'Tie', '목도리': 'Scarf', '선글라스': 'Sunglasses', '티': 'Tee', '니트': 'Knit',
 };
 
 export const EDITOR_DICT = {

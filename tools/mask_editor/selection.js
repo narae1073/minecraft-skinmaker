@@ -214,6 +214,8 @@ export const STYLE_CATEGORIES = [
   { key: 'bottom_garment', label: '하의' },
   // 넥웨어 -> 목도리 (owner request 2026-12-04); the hidden 타이 is not listed.
   { key: 'neckwear', label: '넥웨어' },
+  // 선글라스 (2026-12-04): head thumbnails seen from the front (thumbs.js VIEWS).
+  { key: 'eyewear', label: '아이웨어', view: 'face' },
 ];
 
 export function styleCatKeys(cat) {
