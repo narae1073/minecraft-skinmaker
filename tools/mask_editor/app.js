@@ -12,7 +12,7 @@ import { pickValue, rememberValue, resolveMaskTarget, nextHairLength, readHairFa
          // the mode threw ReferenceError on every stroke, so the brush looked
          // dead while the mask editor kept working.
          OVERLAY_SIZE, emptyOverlayGrid, hexToRgb, rgbToHex, overlayCellFor, sameOverlayCell,
-         strokeAllowed } from './selection.js';
+         strokeAllowed, targetIsWorn } from './selection.js';
 import {
   ATTR_LABELS as JOB_ATTR_LABELS, ATTR_TEXT as JOB_ATTR_TEXT, ATTR_GROUPS as JOB_ATTR_GROUPS,
   ATTR_FIELDS as JOB_ATTR_FIELDS, HAT_DEFAULT, attrText, hairWarning as jobHairWarning, visibleValues,
@@ -1001,8 +1001,11 @@ function overlayPreview() {
   // The faint tint shows WHERE the picked mask is. Once the user starts editing
   // it (any stroke, a single 3D click included) it only hides the result, so it
   // stays off until another mask is picked.
-  const tint = state.editorMode === 'mask' && state.tintDismissed !== maskTargetId();
+  // Only a value the skin wears shows its paint/tint (selection.targetIsWorn).
+  const worn = hasTarget() && targetIsWorn(currentAttr(state.key), state.value);
+  const tint = worn && state.editorMode === 'mask' && state.tintDismissed !== maskTargetId();
   for (const box of state.boxes) {
+    if (!worn) break;
     for (let v = 0; v < box.h; v++) {
       for (let u = 0; u < box.w; u++) {
         if (!cellOn(box, u, v)) continue;

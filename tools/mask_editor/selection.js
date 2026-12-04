@@ -75,6 +75,15 @@ export function forkHairFace(entry, length, layer, face, blankGrid) {
   return per[layer][face];
 }
 
+// Whether the 3D preview may stamp the mask target's paint/tint over the server
+// render: only while the skin actually wears that value. Picking a hat makes it
+// the target; 모자 없음 has no mask, so the target stayed the beanie and its 279
+// painted L2 cells kept drawing a hat on a hatless head (2026-12-04). `current`
+// null = the editor has no attribute value to compare (stamp as before).
+export function targetIsWorn(current, value) {
+  return current == null || current === value;
+}
+
 // Which container a write should target. Faces that already exist somewhere keep
 // living there; a brand-new face follows the renderer's rule: length-varying
 // faces (the nape, the body drape) go per-length, the silhouette stays shared.
