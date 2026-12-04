@@ -1423,3 +1423,13 @@ def test_split_preview_serves_base_and_under_layers():
     assert j["base"].startswith("/out/") and j["under"].startswith("/out/")
     r = c.post("/api/preview", json={"key": "hood", "value": "up", "masks": masks, "mode": "final", "split": True})
     assert "base" in r.json() and "under" not in r.json()
+
+
+def test_mask_target_comes_back_after_the_pixel_editor():
+    # Entering the pixel editor drops the selected mask (it would only mislead);
+    # coming back to the mask editor re-selects it (owner request 2026-12-04).
+    app_js = Path("tools/mask_editor/app.js").read_text(encoding="utf-8")
+    body = app_js.split("function setEditorMode(mode) {", 1)[1].split("\nfunction ", 1)[0]
+    assert "state.lastMaskTarget = { key: state.key, value: state.value };" in body
+    assert body.index("state.lastMaskTarget = {") < body.index("clearMaskTarget();")
+    assert "setMaskTarget(key, value);" in body
