@@ -1249,6 +1249,45 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
                                    shade(hair_c, FACE_SHADE.get("front", 1.0) * 0.82), 0)
 
 
+# The bun's reach from the back/top edge it sits on (rows of each L2 face).
+BUN_ROWS = {"back": 5, "top": 4}
+
+
+def shade_bun(canvas: SkinCanvas, colors: dict[str, Color], style: str) -> None:
+    """Give the bun its volume after the masks decided its shape (2026-12-04).
+
+    The bun is the L2 cells touching the back/top edge (row 0 of both faces) and
+    connected to it. It used to be a flat bright 4x3 block drawn before the
+    masks, so a round mask showed as a light square with darker cells around it.
+    Now the colour follows the final shape: a darker rim and a lighter middle.
+    """
+    if style != "bun":
+        return
+    hair_c = colors["hair"]
+    for face, reach in BUN_ROWS.items():
+        f = canvas.layout.face("head", face, 1)
+        rows = min(reach, f.h)
+        on = {(u, v) for v in range(rows) for u in range(f.w) if canvas.get("head", face, u, v, 1)[3]}
+        bun, todo = set(), [(u, 0) for u in range(f.w) if (u, 0) in on]
+        while todo:
+            cell = todo.pop()
+            if cell in bun:
+                continue
+            bun.add(cell)
+            u, v = cell
+            todo += [n for n in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)) if n in on and n not in bun]
+        base = shade(hair_c, FACE_SHADE.get(face, 1.0))
+        for u, v in bun:
+            # Row 0 continues over the edge onto the other face: not a rim there.
+            rim = any(n not in bun for n in ((u + 1, v), (u - 1, v), (u, v + 1)) + (((u, v - 1),) if v else ()))
+            if rim:
+                k = 0.82
+            else:
+                # Lit from above: the inner cells nearest the crown are lightest.
+                k = 1.32 if (face == "top" or v <= 1) else 1.18
+            canvas.put("head", face, u, v, shade(base, k), 1)
+
+
 def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
                           masks: dict, body_cells: set, hide_back: bool = False,
                           style: str | None = None) -> None:
@@ -1817,6 +1856,7 @@ def render(
                             hide_body_back_hair=hide_body_back_hair,
                             allow_eye_fringe=attrs.get("hood") not in ("up", "down"))
     apply_head_masks(canvas, colors, attrs, masks, style, hair_cells)
+    shade_bun(canvas, colors, style)
     apply_body_hair_masks(canvas, colors, attrs, masks, body_cells,
                           hide_body_back_hair or hide_back_drape or attrs.get("hood") == "up",
                           style=style)
