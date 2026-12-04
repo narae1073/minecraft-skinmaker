@@ -184,6 +184,19 @@ the page (the server default `hair_overlay=on` applies).
 - The job editor's hat starts from the published `headwear.*` mask, not the old
   L1-only drafts.
 
+## Editor: instant erase in 3D (2026-12-04)
+
+The 3D view is composed in the browser (`overlayPreview`) on top of the last
+server render. That render already contained the drawn pixel and the masked
+garment cell, so an ERASE showed only after the next server render (throttle +
+600 KB upload + render, 0.5-1 s); painting looked instant because it stamps on top.
+The editor now asks `/preview` with `split: true` (and `target: key.value` in mask
+mode) and gets `base` (the render without the pixel drawing; `skin` is `base` with
+the drawing stamped on, still one render) and `under` (the render with the target
+mask cleared, one extra render). Erasing a drawn pixel reveals `base`; erasing a
+mask cell that was on in the sent mask reveals `under` (`revealErasedMaskCells`).
+Painting a NEW mask cell still waits for the server.
+
 ## Editor: 3D style switch and the edit target (2026-12-01)
 
 - Under the 3D layer button: 헤어 · 모자 · 후드 · 상의 · 하의. Each opens a column

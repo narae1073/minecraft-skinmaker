@@ -1893,13 +1893,18 @@ def apply_overlay(canvas: SkinCanvas, masks: dict | None) -> None:
     paints without choosing a mask: it addresses the atlas directly. A null cell
     means "leave the render alone".
     """
+    stamp_overlay(canvas.image, masks)
+
+
+def stamp_overlay(image, masks: dict | None) -> None:
+    """apply_overlay on a bare PIL image (the editor preview stamps a copy)."""
     overlay = (masks or {}).get(AM.OVERLAY_KEY)
     if not isinstance(overlay, dict):
         return
     grid = overlay.get("grid")
     if not isinstance(grid, list):
         return
-    px = canvas.image.load()
+    px = image.load()
     for y, row in enumerate(grid[:TEXTURE_SIZE]):
         if not isinstance(row, list):
             continue
