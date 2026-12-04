@@ -33,6 +33,7 @@ GOOD = {
     "beard": "full",
     "inner_top": "shirt",
     "neckwear": "none",
+    "eyewear": "none",
     "closure_type": "buttons",
     "collar_type": "crew",
     "pocket_type": "none",
@@ -113,6 +114,7 @@ def test_validate_layering_fields():
     assert A.ENUMS["inner_top"] == ("none", "shirt", "tee", "knit")
     assert A.ENUMS["neckwear"] == ("none", "tie", "scarf")   # scarf: 2026-12-04
     assert A.DEFAULTS["inner_top"] == "none" and A.DEFAULTS["neckwear"] == "none"
+    assert A.ENUMS["eyewear"] == ("none", "sunglasses") and A.DEFAULTS["eyewear"] == "none"   # 2026-12-04
     assert A.validate({**GOOD, "neckwear": "tie"}).get("neckwear") == "tie"
     attrs = A.validate({**GOOD, "inner_top": "blouse"})
     assert "inner_top" in attrs.coerced and attrs.get("inner_top") == "none"

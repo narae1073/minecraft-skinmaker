@@ -14,6 +14,7 @@ const KOR = {
   headwear: { none: "없음", beanie: "비니", cap: "캡" },
   hood_fit: { normal: "보통", shallow: "얕음", deep: "깊음" },
   neckwear: { none: "없음", tie: "넥타이", scarf: "목도리" },
+  eyewear: { none: "없음", sunglasses: "선글라스" },
   closure_type: { none: "없음", zipper: "지퍼", buttons: "단추", open: "열림" },
   collar_type: { none: "없음", crew: "라운드", v_neck: "브이넥", shirt: "셔츠칼라", hood: "후드" },
   pocket_type: { none: "없음", patch: "패치 주머니" },
@@ -32,6 +33,7 @@ const FIELD_KOR = {
   headwear: "머리 모자",
   hood_fit: "후드 깊이",
   neckwear: "넥웨어",
+  eyewear: "아이웨어",
   closure_type: "여밈",
   collar_type: "칼라",
   pocket_type: "주머니",
@@ -39,7 +41,7 @@ const FIELD_KOR = {
 };
 const FIELDS = [
   "top_garment", "bottom_garment", "pattern", "sleeve_len", "hair_length",
-  "hair_style", "hood", "headwear", "hood_fit", "beard", "inner_top", "neckwear", "closure_type",
+  "hair_style", "hood", "headwear", "hood_fit", "beard", "inner_top", "neckwear", "eyewear", "closure_type",
   "collar_type", "pocket_type", "symmetry",
 ];
 

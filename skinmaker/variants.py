@@ -1,10 +1,11 @@
 """Style-switch thumbnails: which value renders show, and which body parts.
 
 The editor's 3D viewer lists every value of a category (hair, hat, hood, top,
-bottom, neckwear) as a small 3D preview of *this* skin with that value applied. The server
+bottom, neckwear, eyewear) as a small 3D preview of *this* skin with that value applied. The server
 renders the skins; this module decides what each thumbnail shows:
 
-* hair / hat / hood -> the whole head (the client frames the L2 shell, so hair
+* hair / hat / hood /
+  eyewear           -> the whole head (the client frames the L2 shell, so hair
                        sticking out of the head is never cropped),
 * top / bottom /
   neckwear          -> ONLY THE GARMENT'S OWN PIXELS. Showing the torso box made
@@ -21,8 +22,8 @@ from __future__ import annotations
 
 from .attributes import ENUMS
 
-VARIANT_KEYS = ("hair_style", "headwear", "hood", "top_garment", "bottom_garment", "neckwear")
-HEAD_KEYS = ("hair_style", "headwear", "hood")
+VARIANT_KEYS = ("hair_style", "headwear", "hood", "top_garment", "bottom_garment", "neckwear", "eyewear")
+HEAD_KEYS = ("hair_style", "headwear", "hood", "eyewear")
 # Garment categories are shown as "this value minus the same skin without it".
 # The scarf too: it spans the chin, the neck loop and a tail down the chest, so a
 # head-only frame would cut it (2026-12-04).

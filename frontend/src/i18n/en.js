@@ -67,7 +67,7 @@ export const WEB_DICT = {
   '분류 결과': 'Classification', '항목': 'Field', '카테고리 JSON': 'Category JSON', 'JSON 값': 'JSON value',
   'JSON 복사': 'Copy JSON', '복사됨!': 'Copied!',
   '상의': 'Top', '하의': 'Bottom', '무늬': 'Pattern', '소매': 'Sleeves', '머리 길이': 'Hair length', '머리 스타일': 'Hair style',
-  '후드': 'Hood', '머리 모자': 'Headwear', '후드 깊이': 'Hood fit', '수염': 'Beard', '안쪽 옷': 'Inner top', '넥웨어': 'Neckwear',
+  '후드': 'Hood', '머리 모자': 'Headwear', '후드 깊이': 'Hood fit', '수염': 'Beard', '안쪽 옷': 'Inner top', '넥웨어': 'Neckwear', '아이웨어': 'Eyewear',
   '여밈': 'Closure', '칼라': 'Collar', '주머니': 'Pocket', '대칭': 'Symmetry',
   '반팔 티셔츠': 'T-shirt', '후디': 'Hoodie', '재킷': 'Jacket', '셔츠': 'Shirt', '스웨터': 'Sweater', '조끼': 'Vest',
   '교복': 'Uniform', '에이프런': 'Apron', '멜빵바지': 'Overalls', '원피스': 'Dress', '상의 없음': 'No top',
@@ -80,7 +80,7 @@ export const WEB_DICT = {
   '곱슬': 'Curly', '포니테일': 'Ponytail', '올림머리': 'Bun',
   '없음': 'None', '후드 착용': 'Hood up', '후드 내림': 'Hood down', '짧은 수염': 'Stubble',
   '니트': 'Knit', '티셔츠': 'T-shirt', '비니': 'Beanie', '캡': 'Cap', '보통': 'Normal', '얕음': 'Shallow', '깊음': 'Deep',
-  '넥타이': 'Tie', '목도리': 'Scarf', '지퍼': 'Zipper', '단추': 'Buttons', '열림': 'Open',
+  '넥타이': 'Tie', '목도리': 'Scarf', '선글라스': 'Sunglasses', '지퍼': 'Zipper', '단추': 'Buttons', '열림': 'Open',
   '라운드': 'Crew', '브이넥': 'V-neck', '셔츠칼라': 'Shirt collar', '패치 주머니': 'Patch pockets', '비대칭': 'Asymmetric',
 };
 

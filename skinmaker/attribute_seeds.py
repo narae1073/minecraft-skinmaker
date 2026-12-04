@@ -75,6 +75,7 @@ MASKABLE = {
     "collar_type": ("none", "crew", "v_neck", "shirt", "hood"),
     "pocket_type": ("none", "patch"),
     "neckwear": ("none", "tie", "scarf"),
+    "eyewear": ("sunglasses",),
     "inner_top": ("none", "shirt", "tee", "knit"),
     "top_garment": ("tee", "hoodie", "jacket", "shirt", "sweater", "vest", "uniform", "apron", "overalls", "dress", "none"),
 }
@@ -426,6 +427,10 @@ def _seed_for(key: str, value: str) -> dict:
         return _seed_bottom(value)
     if key in ("closure_type", "collar_type", "pocket_type", "neckwear"):
         return _seed_structure(key, value)
+    if key == "eyewear" and value == "sunglasses":
+        # The sunglasses' own default shape (skinmaker/eyewear.py), L2 on the head.
+        from . import eyewear as EW
+        return EW.default_grids()
     if key == "inner_top":
         return _seed_inner(value)
     if key == "top_garment":

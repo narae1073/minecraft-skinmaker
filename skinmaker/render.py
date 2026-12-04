@@ -29,6 +29,7 @@ from .hood_masks import apply_hood_masks, load_hood_masks
 from .structure import apply_structure
 from . import garments as GS
 from . import scarf as SC
+from . import eyewear as EW
 from .format import HEAD_ACCESSORY_LAYER, TEXTURE_SIZE  # noqa: F401  (규칙 문서화용: ACC.는 손대지 않는다)
 
 FACE_SHADE = {
@@ -1874,6 +1875,8 @@ def render(
             for part, u in (("right", 6), ("left", 1)):
                 for v in (4, 5):
                     canvas.put("head", part, u, v, ear, 0)
+    # Sunglasses: all L2, over hair, hats and hood; the L1 eyes stay underneath.
+    EW.draw_sunglasses(canvas, attrs, masks, FACE_SHADE)
     # The scarf goes over hair, hats and hood (owner request 2026-12-04).
     SC.draw_scarf(canvas, attrs, colors, masks, FACE_SHADE,
                   tie_measured=not observed.tie.missing and observed.tie.confident)

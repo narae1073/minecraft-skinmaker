@@ -6,7 +6,7 @@ test('every editable attribute appears exactly once across the groups', () => {
   const seen = ATTR_GROUPS.flatMap((g) => g.fields);
   assert.equal(seen.length, new Set(seen).size, 'no duplicate fields');
   assert.deepEqual(seen, ATTR_FIELDS);
-  assert.equal(ATTR_FIELDS.length, 12);
+  assert.equal(ATTR_FIELDS.length, 13);   // + eyewear (2026-12-04)
 });
 
 test('groups keep the user-facing body areas', () => {

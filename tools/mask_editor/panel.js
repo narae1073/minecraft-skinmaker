@@ -15,7 +15,7 @@ export const ATTR_LABELS = {
   top_garment: '상의', inner_top: '속셔츠', sleeve_len: '소매', closure_type: '여밈',
   collar_type: '칼라', pocket_type: '주머니', hood: '후드', hood_fit: '후드 핏',
   bottom_garment: '하의', hair_style: '머리 스타일', hair_length: '머리 길이',
-  headwear: '모자', neckwear: '넥웨어', beard: '수염',
+  headwear: '모자', neckwear: '넥웨어', eyewear: '아이웨어', beard: '수염',
 };
 
 export const ATTR_TEXT = {
@@ -39,6 +39,7 @@ export const ATTR_TEXT = {
   hair_length: { short: '숏', medium: '미디엄', long: '롱', very_long: '베리 롱' },
   headwear: { none: '없음', cap: '캡', beanie: '비니' },
   neckwear: { none: '없음', tie: '타이', scarf: '목도리' },
+  eyewear: { none: '없음', sunglasses: '선글라스' },
   beard: { none: '없음', stubble: '수염자국', full: '풀수염' },
 };
 
@@ -49,7 +50,7 @@ export const ATTR_GROUPS = [
   { title: '상의', fields: ['top_garment', 'inner_top', 'sleeve_len', 'closure_type', 'collar_type', 'pocket_type', 'hood'] },
   { title: '하의', fields: ['bottom_garment'] },
   { title: '머리', fields: ['hair_style', 'hair_length'] },
-  { title: '액세서리', fields: ['headwear', 'neckwear'] },
+  { title: '액세서리', fields: ['headwear', 'neckwear', 'eyewear'] },
 ];
 
 // Values not offered in the panel or the 3D style menu (owner request

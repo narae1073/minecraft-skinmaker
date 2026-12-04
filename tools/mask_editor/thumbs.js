@@ -6,7 +6,13 @@ import { boxWithUV, PART_UV, PART_UV2, PART_UV_SLIM, PART_UV2_SLIM } from './vie
 import { thumbMeshes } from './selection.js';
 
 // Camera direction: 45 degrees on every axis (front-right-top), as the owner asked.
-const VIEW_DIR = new THREE.Vector3(1, 1, 1).normalize();
+// `face` looks at the face more frontally: from 45 degrees above, sunglasses (on
+// the lower half of the head front) were hidden behind the crown and every
+// eyewear thumbnail looked the same (2026-12-04).
+const VIEWS = {
+  iso: new THREE.Vector3(1, 1, 1).normalize(),
+  face: new THREE.Vector3(0.55, 0.25, 1).normalize(),
+};
 
 // Mesh specs: [uvPart, layer, w, h, d, x, y, z]. Mirrors viewer.js placement.
 function specs(model) {
@@ -59,7 +65,8 @@ const PART_ROWS = { head: 8, body: 12, arms: 12, legs: 12 };
 // The orthographic frame is fitted to the visible boxes INCLUDING the L2 shell,
 // so hair sticking out of the head is never cropped; `rows` ({group: [first,
 // last]}) narrows a garment's frame to the rows it actually covers.
-export async function renderThumb(skinUrl, parts, { model = 'classic', size = 160, rows = null } = {}) {
+export async function renderThumb(skinUrl, parts, { model = 'classic', size = 160, rows = null, view = 'iso' } = {}) {
+  const viewDir = VIEWS[view] || VIEWS.iso;
   const { meshes: wanted } = thumbMeshes(parts);
   if (!wanted.length) return null;
   const renderer = sharedRenderer(size);
@@ -100,7 +107,7 @@ export async function renderThumb(skinUrl, parts, { model = 'classic', size = 16
   }
   const center = box.getCenter(new THREE.Vector3());
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-  camera.position.copy(center).addScaledVector(VIEW_DIR, 20);
+  camera.position.copy(center).addScaledVector(viewDir, 20);
   camera.lookAt(center);
   camera.updateMatrixWorld();
   // Fit: project the 8 corners into camera space and frame them, square.

@@ -203,6 +203,20 @@ the page (the server default `hair_overlay=on` applies).
   and the old `max-age=3600` could pair a new `app.js` with a stale
   `selection.js` for an hour after a deploy (blank editor).
 
+### Sunglasses: `eyewear` field (2026-12-04)
+
+- New VLM field `eyewear` (`none` / `sunglasses`); clear glasses are `none` on
+  purpose: a rim round a 2x2 eye filled the lower half of the 8x8 face and the
+  owner rejected it.
+- `skinmaker/eyewear.py` draws on head **L2 only**: dark lenses over the eye
+  cells, row 5 joined into one bar, temples on the sides, a glint per lens.
+  L1 is untouched, so the eyes come back when they are off. Drawn after the
+  hood/hats, before the scarf. `eyewear.sunglasses` is maskable (seeded with
+  this shape).
+- Panel: 액세서리 → 아이웨어. Style menu: 아이웨어, rendered with a frontal
+  camera (`thumbs.js` `VIEWS.face`) - from the 45-degree top view the lenses hid
+  behind the crown.
+
 ### "이 길이만" on a head face forks a COPY (2026-12-04)
 
 `lengthOnly` is on by default, so the first stroke on a shared head face
