@@ -1411,3 +1411,15 @@ def test_english_locale_copies_match_and_the_job_route_serves_them():
     js = (root / "tools/mask_editor/app.js").read_text(encoding="utf-8")
     for name in ("./i18n.js", "./i18n_en.js", "./i18n_server_en.js"):
         assert f"from '{name}'" in js, name
+
+
+def test_split_preview_serves_base_and_under_layers():
+    c = TestClient(mod.app)
+    masks = c.get("/api/defaults").json()["masks"]
+    r = c.post("/api/preview", json={"key": "hood", "value": "up", "masks": masks, "mode": "final",
+                                     "split": True, "target": "hood.up"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["base"].startswith("/out/") and j["under"].startswith("/out/")
+    r = c.post("/api/preview", json={"key": "hood", "value": "up", "masks": masks, "mode": "final", "split": True})
+    assert "base" in r.json() and "under" not in r.json()

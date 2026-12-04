@@ -136,6 +136,27 @@ def resolve_model(masks: dict, model: str) -> dict:
 OVERLAY_KEY = "overlay"
 
 
+def without_overlay(masks: dict | None) -> dict:
+    """The masks minus the pixel editor's drawing (a shallow copy)."""
+    return {k: v for k, v in (masks or {}).items() if k != OVERLAY_KEY}
+
+
+def cleared_entry(entry):
+    """The same entry with every grid all zero and no paint.
+
+    An all-zero face clips the value everywhere, so a render with this entry shows
+    what lies UNDER the value. The editor's 3D preview uses that render to show a
+    mask erase at once, instead of waiting for the next server render.
+    """
+    if isinstance(entry, list):
+        if entry and all(isinstance(row, list) for row in entry):
+            return [[0] * len(row) for row in entry]
+        return entry
+    if not isinstance(entry, dict):
+        return entry
+    return {k: cleared_entry(v) for k, v in entry.items() if k != "paint"}
+
+
 def validate_overlay(entry) -> list[str]:
     errors: list[str] = []
     if not isinstance(entry, dict):

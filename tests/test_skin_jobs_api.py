@@ -793,3 +793,41 @@ def test_bottom_thumbnails_show_the_garment_not_the_skin_under_it(_isolated):
     assert alpha(thumbs["shorts"], 1) == 255 and alpha(thumbs["shorts"], 7) == 0   # fabric yes, thigh skin no
     assert alpha(thumbs["jeans"], 1) == 255 and alpha(thumbs["pants"], 7) == 255    # long legs are not empty
     assert alpha(thumbs["none"], 1) == 0
+
+
+def test_split_preview_gives_the_layers_the_editor_composes_an_erase_from(_isolated):
+    # The 3D view shows an erase at once (2026-12-04): erasing a drawn pixel
+    # reveals `base` (the render without the drawing), erasing a mask cell
+    # reveals `under` (the render with that mask cleared).
+    import base64
+    import io
+    from PIL import Image
+
+    def img(url):
+        return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA")
+
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    d = _editor(owner, token).json()
+    masks = dict(d["masks"])
+    grid = [[None] * 64 for _ in range(64)]
+    grid[22][22] = [1, 2, 3, 255]                      # body.front L1
+    masks["overlay"] = {"grid": grid}
+    plain = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": masks, "index": 1}).json()
+    target = f"top_garment.{d['combo']['top_garment']}"
+    r = owner.post(f"/api/v1/jobs/{token}/preview",
+                   json={"masks": masks, "index": 1, "split": True, "target": target})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    skin, base, under = img(j["skin"]), img(j["base"]), img(j["under"])
+    # One render, two views: the split skin is exactly the plain preview.
+    assert skin.tobytes() == img(plain["skin"]).tobytes()
+    assert skin.getpixel((22, 22)) == (1, 2, 3, 255)
+    assert base.getpixel((22, 22)) != (1, 2, 3, 255)
+    diff = [(x, y) for x in range(64) for y in range(64) if skin.getpixel((x, y)) != base.getpixel((x, y))]
+    assert diff == [(22, 22)]
+    # The cleared top is gone from the torso front.
+    assert any(under.getpixel((x, y)) != base.getpixel((x, y)) for x in range(20, 28) for y in range(20, 32))
+    # No target, no extra render.
+    j = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": masks, "index": 1, "split": True}).json()
+    assert "base" in j and "under" not in j

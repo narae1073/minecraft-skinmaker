@@ -594,6 +594,41 @@ def variant_images(record: dict, index: int, key: str, masks: dict | None = None
     return V.render_variants(key, one, get_layout(model or record["model"]))
 
 
+def preview_layers(record: dict, index: int, masks: dict, model: str | None = None,
+                   target: str | None = None) -> tuple[dict[str, bytes], list[str]]:
+    """The editor preview, split so the 3D view can show an erase at once.
+
+    * ``skin``: the render Save + render would produce (what ``preview_png`` gives);
+    * ``base``: the same render WITHOUT the pixel editor's drawing, which the
+      editor stamps itself (erasing a drawn pixel then shows what is under it);
+    * ``under`` (only with ``target``, a ``key.value`` mask name): the render with
+      that mask cleared, so erasing one of its cells can show what is under it.
+
+    The drawing goes on last in the renderer too, so ``skin`` is ``base`` with the
+    drawing stamped on: one render, not two.
+    """
+    import io
+    overlay = diff_against_baseline(masks, record, index)
+    image, _flat, _ = render_candidate(record, index, AM.without_overlay(overlay),
+                                       include_flat=False, model=model)
+    final = image.copy()
+    R.stamp_overlay(final, overlay)
+    from skinmaker.validate import validate_image
+    problems = [str(p) for p in validate_image(final, model or record["model"], require_mirror=False)]
+    images = {"skin": final, "base": image}
+    entry = masks.get(target) if target and target != AM.OVERLAY_KEY else None
+    if isinstance(entry, dict):
+        cleared = AM.without_overlay(overlay)
+        cleared[target] = AM.cleared_entry(_normalized(entry))
+        images["under"], _f, _p = render_candidate(record, index, cleared, include_flat=False, model=model)
+    out = {}
+    for name, img in images.items():
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        out[name] = buf.getvalue()
+    return out, problems
+
+
 def preview_png(record: dict, index: int, masks: dict | None = None,
                 model: str | None = None) -> tuple[bytes, list[str]]:
     """Preview = the render that Save + render would produce: the editor's full masks

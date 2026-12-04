@@ -616,8 +616,19 @@ async def job_preview(token: str, request: Request):
     # The editor's classic/slim switch: render this preview on the chosen body
     # without touching the stored record.
     model = resolve_skin_model(body.get("model")) if body.get("model") is not None else None
-    png, problems = await asyncio.to_thread(JOBS.preview_png, record, index, masks, model)
-    return {"skin": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
+    url = lambda png: "data:image/png;base64," + base64.b64encode(png).decode("ascii")  # noqa: E731
+    extra = {}
+    if body.get("split") and isinstance(masks, dict):
+        # The editor composes the 3D preview itself: the render without the
+        # drawing, and (with a target mask) the render with that mask cleared, so
+        # an erase shows at once instead of after the next render.
+        target = body.get("target") if isinstance(body.get("target"), str) else None
+        pngs, problems = await asyncio.to_thread(JOBS.preview_layers, record, index, masks, model, target)
+        png = pngs["skin"]
+        extra = {name: url(pngs[name]) for name in ("base", "under") if name in pngs}
+    else:
+        png, problems = await asyncio.to_thread(JOBS.preview_png, record, index, masks, model)
+    return {"skin": url(png), **extra,
             "mask": None, "key": "", "value": "", "mode": "final", "effective": {},
             "warnings": [], "coerced": [], "derived": [], "problems": problems}
 

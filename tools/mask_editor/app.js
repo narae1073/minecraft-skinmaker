@@ -130,7 +130,7 @@ const state = {
   brush: loadBrush(),
   zoom: 8, hover: null,
   lastValue: {}, hairLength: null, lengthOnly: true,
-  painting: false, painting3d: false, stroke: 0, last: null, baseImg: null,
+  painting: false, painting3d: false, stroke: 0, last: null, baseImg: null, underImg: null, underTarget: null,
   history: { undo: [], redo: [] }, showBase: true,
   dirty: false, saving: false, savePromise: null, savedRevision: null, autosaveTimer: null,
   jobCandidates: [], jobOverrideNames: [], jobHistory: [],
@@ -339,8 +339,8 @@ function activeBox() {
 
 // Read grid for a box: the slim override when the box is a slim sub-face and
 // one exists, else the classic grid (its extra columns are ignored by the box).
-function readGrid(name, layer, face, sub) {
-  const entry = state.masks?.[name];
+function readGrid(name, layer, face, sub, masks = state.masks) {
+  const entry = masks?.[name];
   if (!entry) return null;
   if (sub === 'slim' && entry.slim?.[layer]?.[face]) return entry.slim[layer][face];
   // A hair face lives either in the per-length set (nape, body drape) or in the
@@ -983,6 +983,26 @@ function dismissTint() {
   overlayPreview();
 }
 
+// A mask cell that was on in the last render and is off now: show the render
+// with that mask cleared there, so an erase is visible before the server answers.
+// Needs a split preview for the SAME target (key, value and hair length).
+function revealErasedMaskCells() {
+  const under = state.underImg;
+  const sent = state.underTarget;
+  if (!under || !sent || sent.id !== maskTargetId()) return;
+  for (const box of state.boxes) {
+    for (let v = 0; v < box.h; v++) {
+      for (let u = 0; u < box.w; u++) {
+        const was = readGrid(sent.name, box.layer, box.face, box.sub, sent.masks);
+        if (!(was && was[v] && was[v][u]) || cellOn(box, u, v)) continue;
+        const x = box.x + u, y = box.y + v;
+        overlayCtx.clearRect(x, y, 1, 1);
+        overlayCtx.drawImage(under, x, y, 1, 1, x, y, 1, 1);
+      }
+    }
+  }
+}
+
 // Tint the masked texels of the active key/value on the last server render.
 // Approximate on purpose: the exact render replaces it when the server answers.
 function overlayPreview() {
@@ -998,6 +1018,7 @@ function overlayPreview() {
   overlayCtx.imageSmoothingEnabled = false;
   overlayCtx.clearRect(0, 0, ATLAS, ATLAS);
   overlayCtx.drawImage(state.baseImg, 0, 0, ATLAS, ATLAS);
+  revealErasedMaskCells();
   // The faint tint shows WHERE the picked mask is. Once the user starts editing
   // it (any stroke, a single 3D click included) it only hides the result, so it
   // stays off until another mask is picked.
@@ -1050,43 +1071,79 @@ function schedulePreview(delay = SCHEDULE_DEBOUNCE_MS, throttle = false) {
   previewTimer = setTimeout(() => { previewTimer = null; preview(); }, delay);
 }
 
-function applyPreviewSkin(skinUrl, maskUrl = null) {
+// Cache-bust a server URL; data: URLs are unique already.
+function freshUrl(url, stamp) {
+  return url.startsWith('data:') ? url : url + '?t=' + stamp;
+}
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+// The 3D view is composed in the browser whenever overlayPreview can run, so it
+// shows an edit at once; the server render only refines it.
+function composesPreview() {
+  return Boolean(viewer) && state.viewMode === 'final' && state.source === 'draft';
+}
+
+// `layers` (from a split preview): `base` = the render without the pixel
+// drawing, `under` = the render with the target mask cleared, and `target` =
+// the target id and a copy of its mask as sent. With them the 3D preview shows
+// an ERASE at once: erasing a drawn pixel reveals `base`, erasing a mask cell
+// reveals `under`. Without them (the server render already has both baked in)
+// an erase showed only after the next server render, 0.5-1 s later
+// (2026-12-04).
+function applyPreviewSkin(skinUrl, maskUrl = null, layers = null) {
   clearTimeout(previewTimer);
   previewTimer = null;
   const seq = ++previewSeq;
   const stamp = Date.now();
-  const finalUrl = skinUrl.startsWith('data:') ? skinUrl : skinUrl + '?t=' + stamp;
-  // The base skin is always the final render, even in Mask view.
-  const img = new Image();
+  const finalUrl = freshUrl(skinUrl, stamp);
   // An <img> cannot send the X-Editor-Token header, so it authenticates by cookie
   // only. When that cookie is missing the request 401s and onload never fires -
   // which looked exactly like "the skin stopped loading" with no visible error.
-  img.onerror = () => {
+  const failed = () => {
     if (seq !== previewSeq) return;
     state.notice = '스킨 이미지를 불러오지 못했습니다 — 로그인이 만료됐을 수 있어요. 새로고침 해주세요.';
     updateStatus();
   };
-  img.onload = () => {
+  const baseUrl = layers && layers.base ? freshUrl(layers.base, stamp) : finalUrl;
+  const underUrl = layers && layers.under ? freshUrl(layers.under, stamp) : null;
+  Promise.all([loadImage(baseUrl), underUrl ? loadImage(underUrl) : null]).then(([base, under]) => {
     if (seq !== previewSeq) return;
-    state.baseImg = img;
+    // The atlas and the eyedropper stamp the drawing on top themselves, so the
+    // drawing-free base is the right background for them too.
+    state.baseImg = base;
+    state.underImg = under;
+    state.underTarget = under && layers.target ? layers.target : null;
     scheduleDraw();
     // The server render has no idea about hand-painted brightness, so the
     // drawing vanished as soon as a render landed - which looked like "the
     // paint only shows while I am editing". Reapply the overlay on top.
     overlayPreview();
-  };
-  img.src = finalUrl;
-  if (viewer) viewer.setSkin(maskUrl ? maskUrl + '?t=' + stamp : finalUrl);
+    // overlayPreview did not take over (Mask view, production): show the render.
+    if (viewer && !composesPreview()) viewer.setSkin(maskUrl ? freshUrl(maskUrl, stamp) : finalUrl);
+  }, failed);
   $('#skin').src = finalUrl;
 }
 
 async function preview() {
   const seq = ++previewSeq;
+  // Ask for the mask-cleared render only while a worn mask is being edited: it
+  // costs a second render on the server.
+  const target = state.editorMode === 'mask' && hasTarget() && targetIsWorn(currentAttr(state.key), state.value)
+    ? { id: maskTargetId(), name: maskName(), masks: { [maskName()]: structuredClone(state.masks[maskName()] || null) } }
+    : null;
   const r = await apiFetch('/api/preview', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ combo: state.combo, model: state.model, key: state.key, value: state.value,
                            masks: state.masks, mode: hasTarget() ? state.viewMode : 'final', source: state.source,
-                           index: JOB_INDEX }),
+                           index: JOB_INDEX, split: true, target: target ? target.name : null }),
   });
   const j = await r.json();
   if (seq !== previewSeq) return;
@@ -1101,7 +1158,7 @@ async function preview() {
     const warn = document.querySelector('#comboWarn');
     if (warn) warn.textContent = j.warnings.length ? ('⚠ ' + j.warnings.slice(0, 4).join(' · ')) : '';
   }
-  if (j.skin) applyPreviewSkin(j.skin, j.mask);
+  if (j.skin) applyPreviewSkin(j.skin, j.mask, { base: j.base, under: j.under, target });
   updateStatus();
 }
 

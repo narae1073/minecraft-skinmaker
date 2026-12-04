@@ -674,8 +674,25 @@ async def preview(req: Request):
     # and the 3D texture in Final view. Mask view adds a separate image.
     # production = the approved asset (what generation uses); draft = the editor masks.
     render_masks = None if source == "production" else masks
-    final = R.render(observed, attrs, (), mask_override=render_masks, model=model)
-    final.image.save(OUT / "preview.png")
+    extra = {}
+    if body.get("split") and render_masks is not None:
+        # The editor composes the 3D preview itself (see jobs.preview_layers):
+        # the render without the drawing, and with the target mask cleared.
+        base = R.render(observed, attrs, (), mask_override=AM.without_overlay(render_masks), model=model)
+        base.image.save(OUT / "preview_base.png")
+        extra["base"] = "/out/preview_base.png"
+        final_image = base.image.copy()
+        R.stamp_overlay(final_image, render_masks)
+        final_image.save(OUT / "preview.png")
+        target = body.get("target")
+        if isinstance(target, str) and isinstance(render_masks.get(target), dict) and target != AM.OVERLAY_KEY:
+            cleared = AM.without_overlay(render_masks)
+            cleared[target] = AM.cleared_entry(render_masks[target])
+            R.render(observed, attrs, (), mask_override=cleared, model=model).image.save(OUT / "preview_under.png")
+            extra["under"] = "/out/preview_under.png"
+    else:
+        final = R.render(observed, attrs, (), mask_override=render_masks, model=model)
+        final.image.save(OUT / "preview.png")
     mask_url = None
     if mode == "mask":
         canvas = R.render(observed, attrs, (), mask_override={}, model=model)
@@ -700,7 +717,7 @@ async def preview(req: Request):
                             canvas.put(part, short, u, v, color, layer_index)
         canvas.image.save(OUT / "preview_mask.png")
         mask_url = "/out/preview_mask.png"
-    return JSONResponse({"skin": "/out/preview.png", "mask": mask_url, "key": key, "value": value, "source": source,
+    return JSONResponse({"skin": "/out/preview.png", **extra, "mask": mask_url, "key": key, "value": value, "source": source,
                          "mode": mode, "model": model, "effective": attrs.values,
                          "warnings": warnings, "coerced": list(attrs.coerced),
                          "derived": list(attrs.derived)},
