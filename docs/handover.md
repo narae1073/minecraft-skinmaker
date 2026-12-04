@@ -71,6 +71,21 @@ hair-mask invariant must call `use_real_attribute_masks()`.
 Read `docs/attribute-masks.md` for the full policy and the A/B method
 (`scripts/render_photo_sheet.py`).
 
+### Refined styles (2026-12-04)
+
+pixie / curly / ponytail / bun were redrawn as masks (owner request):
+- **pixie:** a side-swept crop.
+- **curly:** a dotted L2 curl texture, with drapes that end unevenly.
+- **ponytail:** every length uses the owner's medium head. The shoulder tail
+  grows with length, and short is a nape tuft.
+- **bun:** pulled back, with a round bun whose size grows with length.
+
+`ponytail/medium` is the owner's drawing and the reference: never redraw it.
+The bun's colour comes from `render.shade_bun` (a dark rim and a light middle,
+after the masks), not the old flat bright block. The masks own every body face at
+every length for these styles, so the procedural ponytail strip and curly drape
+never show through.
+
 ## Top garment styling: `skinmaker/garments.py` (2026-12-03)
 
 Every top used to be one flat block with the generic structure tags (one
