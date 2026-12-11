@@ -1,0 +1,28 @@
+{
+  "bases": [
+    {
+      "id": "a",
+      "name": "기본 A",
+      "model": "classic",
+      "layers": [
+        "body",
+        "hair",
+        "top",
+        "bottom",
+        "shoes"
+      ]
+    },
+    {
+      "id": "b",
+      "name": "기본 B",
+      "model": "slim",
+      "layers": [
+        "body",
+        "hair",
+        "top",
+        "bottom",
+        "shoes"
+      ]
+    }
+  ]
+}

@@ -18,9 +18,50 @@ in the PR history (stage 1 = this backend).
 - **Look (코디)**: a name, a base (`a` = classic, `b` = slim) and slots
   `{category: item id}` (`accessory`: a list). A look references items: an edited
   item changes every look that wears it; a deleted or hidden one drops out.
-- **Stage 1 wears items on a grey mannequin** (`compose.mannequin`). Base
-  characters with default hair/top/bottom/shoes layers, and classic/slim arm
-  conversion, are stage 2.
+- **Base characters** (`assets/bases/<id>/`, `bases.json`): `a` 기본 A (classic,
+  short hair, tee, jeans) and `b` 기본 B (slim, long hair, blouse, knee skirt).
+  Each is a `body` layer (skin, face, a plain vest and shorts so nothing is ever
+  bare) plus one default layer per category in `DEFAULT_LAYERS`
+  (`hair`, `top`, `bottom`, `shoes`).
+- **Wearing = replacing** (`compose.dress`): an item drops the default layer of
+  its category (`replaced_by`), then everything is stacked. Erasing part of a new
+  hair item therefore shows the body, not the default hair. An item shown alone
+  (gallery thumbnail, `/items/{id}/skin`) is worn by the base with its arm width
+  (`base_for_model`).
+- **Stacking is overwrite, not blending**: a texel with alpha >= 128 replaces
+  what is below. Uploads are snapped to 0/255 anyway; this keeps Python and the
+  browser byte-identical.
+- **Arm width**: an item drawn for classic is moved onto slim arms (and back) by
+  `compose.convert`: narrowing keeps the first columns on the right arm and the
+  last on the left (`arm_columns`, the rule `render.apply_limb_hair_masks`
+  uses), so a mirrored drawing stays mirrored.
+
+### The base characters are generated
+
+`scripts/make_base_characters.py` renders each base with our renderer and splits
+the layers by rendering twice and keeping what changed (garment on/off; hair and
+shoe colour swapped for two sentinels). Traps it handles:
+
+- With `bottom_garment=none` the renderer draws measured trousers unless the
+  observed colours say the legs are bare (`lower_body_bare`).
+- Eyebrows take the hair colour: they are the hair-coloured head cells of the
+  short-haired bare render that are not hair, and stay on the body.
+- A long style draws the face around its strands, so the body takes its face
+  from the short-haired render.
+- A skirt without a measured hem is a 2-row band; `skirt_hem_rows: 6` makes it
+  knee length.
+
+It writes `out/bases_sheet.png` (composite, then each layer, front and back) for
+review. Regenerate deliberately; tests check that each base is a valid skin
+with and without its clothes.
+
+### Python and the browser
+
+`frontend/src/community/compose.js` is a line-for-line copy of `compose.py`
+(layout, `clearUnused`, `stack`, `convert`, `dress`).
+`scripts/make_compose_fixture.py` writes `tests/fixtures/compose_parity.json`
+(random inputs, Python's SHA-256 answers); vitest checks the JS against it and
+pytest checks the file against Python. Change both, regenerate, commit.
 
 ## Storage
 
@@ -82,7 +123,8 @@ left is refused.
 | `GET /items?category&sort=new\|popular\|downloads&owner=me\|<id>&hearted=1&limit&cursor` | anyone | `next` is the cursor for the next page |
 | `POST /items {name, category, model, png: data URL}` | session | 30 per user per day |
 | `GET/PUT/DELETE /items/{id}` | owner for PUT/DELETE | 403 for anyone else |
-| `GET /items/{id}/png` · `/skin` · `/thumb` | anyone | bare layer · worn skin · front+back thumbnail |
+| `GET /items/{id}/png` · `/skin` · `/thumb` | anyone | bare layer · worn by the base · front+back thumbnail |
+| `GET /bases`, `GET /bases/{id}/{body\|hair\|top\|bottom\|shoes}` | anyone | base characters, categories and what each replaces |
 | `POST /items/{id}/download` | anyone | counted |
 | `GET /outfits`, `POST /outfits {name, base, slots}`, `GET/PUT/DELETE /outfits/{id}` | | same rules |
 | `GET /outfits/{id}/skin` · `/thumb`, `POST /outfits/{id}/download` | anyone | download counts the look and its items |

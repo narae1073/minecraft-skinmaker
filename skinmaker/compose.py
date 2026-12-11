@@ -2,10 +2,23 @@
 
 An outfit item is one 64x64 RGBA layer drawn anywhere on the atlas; its category
 only decides where it sits in the stack and which default layer of the base
-character it replaces. Stage 1 wears items on a plain mannequin (`mannequin`);
-the base characters with their own default hair/top/bottom/shoes come later.
+character it replaces.
+
+A base character (``assets/bases/<id>/``, built by
+``scripts/make_base_characters.py``) is a ``body`` layer plus one default layer
+per category in ``DEFAULT_LAYERS``. ``dress`` drops the defaults the worn items
+replace, converts every item to the base's arm width, and stacks the rest.
+
+Every texel is either opaque or empty, so stacking is "an opaque texel
+overwrites": there is no blending to round differently in Python and in the
+browser. ``frontend/src/community/compose.js`` is the browser's copy of this
+module; ``tests/fixtures/compose_parity.json`` keeps the two identical.
 """
 from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image
 
@@ -18,6 +31,9 @@ ORDER = {name: i for i, name in enumerate(CATEGORIES)}
 REPLACES = {"onepiece": ("top", "bottom"), "hat": (), "accessory": ()}
 MAX_ACCESSORIES = 3
 MODELS = ("classic", "slim")
+DEFAULT_LAYERS = ("hair", "top", "bottom", "shoes")
+BASES_DIR = Path(__file__).resolve().parent.parent / "assets" / "bases"
+ARM_PARTS = ("r_arm", "l_arm")
 
 # A neutral grey body so a lone item reads as worn. Each part gets its own tone
 # and the side faces are a step darker, so the silhouette stays legible.
@@ -83,17 +99,119 @@ def clear_unused(image: Image.Image, model: str = "classic") -> Image.Image:
     return out
 
 
+def _opaque(image: Image.Image) -> Image.Image:
+    return image.getchannel("A").point(lambda a: 255 if a >= 128 else 0)
+
+
 def stack(base: Image.Image, layers: list[tuple[str, Image.Image]]) -> Image.Image:
-    """Paint the layers over ``base`` in category order (stable within a category)."""
+    """Paint the layers over ``base`` in category order (stable within a category).
+
+    An opaque texel (alpha >= 128) replaces what is below; anything else leaves it.
+    """
     out = base.convert("RGBA").copy()
     ranked = sorted(enumerate(layers), key=lambda il: (ORDER.get(il[1][0], len(ORDER)), il[0]))
     for _i, (_category, layer) in ranked:
-        out.alpha_composite(layer.convert("RGBA"))
+        layer = layer.convert("RGBA")
+        out.paste(layer, (0, 0), _opaque(layer))
     return out
 
 
+# ---- classic <-> slim ----------------------------------------------------------
+
+def arm_columns(part: str, src_w: int, dst_w: int) -> list[int]:
+    """For each destination column of an arm face, the source column it takes.
+
+    Narrowing keeps the first columns on the right arm and the last ones on the
+    left (the pair is stored mirrored, so a symmetric drawing stays symmetric;
+    the same rule as ``render.apply_limb_hair_masks``). Widening repeats the
+    column that narrowing would have dropped next to.
+    """
+    if src_w == dst_w:
+        return list(range(dst_w))
+    if src_w > dst_w:
+        return list(range(dst_w)) if part == "r_arm" else list(range(src_w - dst_w, src_w))
+    extra = dst_w - src_w
+    if part == "r_arm":
+        return list(range(src_w)) + [src_w - 1] * extra
+    return [0] * extra + list(range(src_w))
+
+
+def convert(image: Image.Image, src: str, dst: str) -> Image.Image:
+    """A layer drawn for one body model, moved onto the other model's arm faces."""
+    image = image.convert("RGBA")
+    if src == dst:
+        return image.copy()
+    s, d = get_layout(src), get_layout(dst)
+    out = image.copy()
+    clear = Image.new("RGBA", (TEXTURE_SIZE, TEXTURE_SIZE), (0, 0, 0, 0))
+    for part in ARM_PARTS:
+        for layer in (0, 1):
+            region = s.part(part, layer).region
+            out.paste(clear.crop((0, 0, region[2], region[3])), (region[0], region[1]))
+    src_px, dst_px = image.load(), out.load()
+    for part in ARM_PARTS:
+        for layer in (0, 1):
+            for name, fs in s.part(part, layer).faces.items():
+                fd = d.face(part, name, layer)
+                cols = arm_columns(part, fs.w, fd.w)
+                for v in range(fd.h):
+                    for u in range(fd.w):
+                        dst_px[fd.x + u, fd.y + v] = src_px[fs.x + cols[u], fs.y + v]
+    return clear_unused(out, dst)
+
+
+# ---- base characters ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Base:
+    id: str
+    name: str
+    model: str
+    layers: dict  # name -> RGBA image ("body" + DEFAULT_LAYERS)
+
+
+_BASES: dict[str, Base] = {}
+
+
+def base_ids() -> list[str]:
+    return [b["id"] for b in _manifest()["bases"]]
+
+
+def _manifest() -> dict:
+    return json.loads((BASES_DIR / "bases.json").read_text(encoding="utf-8"))
+
+
+def load_base(base_id: str) -> Base:
+    if base_id not in _BASES:
+        entry = next((b for b in _manifest()["bases"] if b["id"] == base_id), None)
+        if entry is None:
+            raise KeyError(base_id)
+        layers = {}
+        for name in ("body",) + DEFAULT_LAYERS:
+            with Image.open(BASES_DIR / base_id / f"{name}.png") as image:
+                layers[name] = image.convert("RGBA")
+        _BASES[base_id] = Base(entry["id"], entry["name"], entry["model"], layers)
+    return _BASES[base_id]
+
+
+def base_for_model(model: str) -> str:
+    """The base a lone item is shown on: the first one with the item's arm width."""
+    for base_id in base_ids():
+        if load_base(base_id).model == model:
+            return base_id
+    return base_ids()[0]
+
+
+def dress(base: Base, items: list[tuple[str, Image.Image, str]]) -> Image.Image:
+    """The base wearing ``items`` ((category, layer, model) each): a complete skin."""
+    replaced = {name for category, _img, _model in items for name in replaced_by(category)}
+    layers = [(name, base.layers[name]) for name in DEFAULT_LAYERS if name not in replaced]
+    layers += [(category, convert(img, model, base.model)) for category, img, model in items]
+    return clear_unused(stack(base.layers["body"], layers), base.model)
+
+
 def wear(layers: list[tuple[str, Image.Image]], model: str = "classic") -> Image.Image:
-    """The layers worn on the mannequin: a complete skin, trimmed to this model's faces."""
+    """The layers on the grey mannequin (no default clothes): a complete skin."""
     return clear_unused(stack(mannequin(model), layers), model)
 
 
