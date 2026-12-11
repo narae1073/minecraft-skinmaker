@@ -132,11 +132,16 @@ def _item_layer(row):
     data = ST.read_png(row["id"])
     if data is None:
         fail(404, "not_found", "그림 파일이 없어요.")
-    return row["category"], IM.load(data)
+    return row["category"], IM.load(data), row["model"]
+
+
+def _item_base(row) -> CO.Base:
+    return CO.load_base(CO.base_for_model(row["model"]))
 
 
 def _item_skin(row):
-    return CO.wear([_item_layer(row)], row["model"])
+    """The item worn by the base character with its arm width."""
+    return CO.dress(_item_base(row), [_item_layer(row)])
 
 
 def _outfit_skin(conn, row, user):
@@ -144,8 +149,8 @@ def _outfit_skin(conn, row, user):
     for item in ST.outfit_items(conn, row, user):
         data = ST.read_png(item["id"])
         if data is not None:
-            layers.append((item["category"], IM.load(data)))
-    return CO.wear(layers, ST.BASES.get(row["base"], "classic"))
+            layers.append((item["category"], IM.load(data), item["model"]))
+    return CO.dress(CO.load_base(row["base"]), layers)
 
 
 def _cached_thumb(key, build) -> bytes:
@@ -159,6 +164,27 @@ def _cached_thumb(key, build) -> bytes:
         while len(_THUMBS) > _THUMBS_MAX:
             _THUMBS.popitem(last=False)
     return data
+
+
+# ---- base characters -------------------------------------------------------------
+
+@router.get("/api/v1/bases")
+def bases_list():
+    out = []
+    for base_id in CO.base_ids():
+        base = CO.load_base(base_id)
+        out.append({"id": base.id, "name": base.name, "model": base.model,
+                    "layers": {name: f"/api/v1/bases/{base.id}/{name}" for name in ("body",) + CO.DEFAULT_LAYERS}})
+    return ok({"bases": out, "categories": list(CO.CATEGORIES), "replaces": {
+        c: list(CO.replaced_by(c)) for c in CO.CATEGORIES}})
+
+
+@router.get("/api/v1/bases/{base_id}/{layer}")
+def bases_layer(base_id: str, layer: str):
+    if base_id not in CO.base_ids() or layer not in ("body",) + CO.DEFAULT_LAYERS:
+        fail(404, "not_found", "찾을 수 없어요.")
+    return Response(content=IM.encode(CO.load_base(base_id).layers[layer]), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=3600"})
 
 
 # ---- sign-in --------------------------------------------------------------------
@@ -426,7 +452,7 @@ def outfits_thumb(outfit_id: str, request: Request):
         items = ST.outfit_items(conn, row, user)
         # An item edit changes the look, so its version is part of the key.
         key = ("outfit", row["id"], row["updated_at"], tuple((i["id"], i["updated_at"]) for i in items))
-        model = ST.BASES.get(row["base"], "classic")
+        model = ST.base_model(row["base"])
         return _png(_cached_thumb(key, lambda: CO.thumbnail(_outfit_skin(conn, row, user), model)))
 
 

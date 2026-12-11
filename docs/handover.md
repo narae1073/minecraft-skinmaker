@@ -14,8 +14,9 @@ items** (pixel layers only, no masks for users); the gallery becomes the main
 page and photo conversion moves behind its own button. Google sign-in, hearts,
 download counts and reports. Stages: 1 backend (done: `backend/community/`,
 `skinmaker/compose.py`, contract in `docs/community.md`), 2 base characters +
-composition, 3 new frontend shell and gallery, 4 pixel editor, 5 dress-up and
-looks, 6 admin/privacy/backups. Traps already met: free drawing crosses UV gaps
+composition (done: `assets/bases/`, `compose.dress`, browser twin
+`frontend/src/community/compose.js` pinned by `compose_parity.json`), 3 new frontend shell and gallery, 4 pixel editor, 5 dress-up and
+looks, 6 admin page and backups (`/privacy` is live). Traps already met: free drawing crosses UV gaps
 (`compose.clear_unused`), and image routes must not end in `.png` (Cloudflare
 edge cache). Login needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and
 `SKINMAKER_PUBLIC_URL` in the release `.env`; without them it is simply off.

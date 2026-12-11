@@ -28,7 +28,6 @@ SORTS = {
     "downloads": "t.download_count DESC, t.created_at DESC, t.id",
     "new": "t.created_at DESC, t.id",
 }
-BASES = {"a": "classic", "b": "slim"}
 NAME_MAX = 40
 REASON_MAX = 200
 REPORT_HIDE_AT = 5
@@ -186,7 +185,8 @@ def _list(conn, kind: str, user, *, sort: str, owner_id: int | None, hearted_onl
 def item_view(row, user, hearted: set[str] = frozenset()) -> dict:
     view = _base_view("item", row, user, hearted)
     view.update(category=row["category"], model=row["model"],
-                png_url=f"/api/v1/items/{row['id']}/png?v={row['updated_at']}")
+                png_url=f"/api/v1/items/{row['id']}/png?v={row['updated_at']}",
+                skin_url=f"/api/v1/items/{row['id']}/skin?v={row['updated_at']}")
     return view
 
 
@@ -314,8 +314,12 @@ def clean_slots(conn, user, slots) -> dict:
     return out
 
 
+def base_model(base_id: str) -> str:
+    return CO.load_base(base_id).model
+
+
 def _check_base(value) -> str:
-    if value not in BASES:
+    if value not in CO.base_ids():
         raise Invalid("바탕 캐릭터를 골라주세요.")
     return value
 
@@ -334,7 +338,7 @@ def outfit_items(conn, row, user) -> list:
 
 def outfit_view(conn, row, user, hearted: set[str] = frozenset(), *, with_items: bool = False) -> dict:
     view = _base_view("outfit", row, user, hearted)
-    view.update(base=row["base"], model=BASES.get(row["base"], "classic"), slots=json.loads(row["slots"]),
+    view.update(base=row["base"], model=base_model(row["base"]), slots=json.loads(row["slots"]),
                 skin_url=f"/api/v1/outfits/{row['id']}/skin.png")
     if with_items:
         view["items"] = [item_view(r, user) for r in outfit_items(conn, row, user)]

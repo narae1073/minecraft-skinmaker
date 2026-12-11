@@ -16,6 +16,7 @@ from backend.community import auth as AUTH
 from backend.community import db as DB
 from backend.community import images as IM
 from backend.community import store as ST
+from skinmaker import compose as CO
 
 
 @pytest.fixture(autouse=True)
@@ -562,3 +563,34 @@ def test_an_upload_loses_texels_no_face_reads_and_one_with_only_those_is_empty()
     r = client.post("/api/v1/items", json={"name": "x", "category": "hat",
                                            "png": png_data(cells=((0, 0, (2, 2, 2, 255)),))})
     assert r.status_code == 400 and "빈 그림" in r.json()["detail"]["message"]
+
+
+# ---- base characters ---------------------------------------------------------------
+
+def test_the_bases_and_their_layers_are_served():
+    client = TestClient(A.app)
+    data = client.get("/api/v1/bases").json()["data"]
+    assert [(b["id"], b["model"]) for b in data["bases"]] == [("a", "classic"), ("b", "slim")]
+    assert data["replaces"]["onepiece"] == ["top", "bottom"] and data["replaces"]["hat"] == []
+    for url in data["bases"][1]["layers"].values():
+        r = client.get(url)
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+        with Image.open(io.BytesIO(r.content)) as image:
+            assert image.size == (64, 64)
+    assert client.get("/api/v1/bases/c/body").status_code == 404
+    assert client.get("/api/v1/bases/a/secret").status_code == 404
+
+
+def test_an_item_is_shown_on_the_base_with_its_arm_width():
+    client = login("a")
+    slim = make_item(client, "slim hat", "hat", "slim")
+    with Image.open(io.BytesIO(client.get(f"/api/v1/items/{slim['id']}/skin").content)) as skin:
+        expected = CO.dress(CO.load_base("b"), [("hat", IM.load(ST.read_png(slim["id"])), "slim")])
+        assert skin.convert("RGBA").tobytes() == expected.tobytes()
+
+
+def test_a_look_needs_a_known_base():
+    client = login("a")
+    hat = make_item(client)
+    r = client.post("/api/v1/outfits", json={"name": "x", "base": "c", "slots": {"hat": hat["id"]}})
+    assert r.status_code == 400 and "바탕" in r.json()["detail"]["message"]
