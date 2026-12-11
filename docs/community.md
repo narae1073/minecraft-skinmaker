@@ -68,7 +68,17 @@ pytest checks the file against Python. Change both, regenerate, commit.
 - `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
   "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
   (my items and looks, hearted ones, nickname, sign out, delete account).
-  `/dress` says it is coming (stage 5).
+- **Dress-up** (`/dress`; `site/dress/wardrobe.js`): a base and one item per
+  category (accessories up to 3; a one-piece and a top/bottom exclude each
+  other); empty parts wear the base's defaults. Composed in the browser with
+  `compose.js`, shown in the 3D viewer (`PaintViewer paintable={false}`).
+  `?item=<id>` puts an item on (the item page's "입혀보기"), `?outfit=<id>` opens
+  a look. The wardrobe is kept in localStorage (`skinmaker.dress`), so it
+  survives the item pages and the sign-in redirect.
+  - "스킨 PNG 받기": an opened look that is unchanged downloads through
+    `POST /outfits/{id}/download` (counts the look and its items); anything else
+    is saved from the browser and reports its items to `POST /downloads`.
+  - "코디 올리기" posts a new look; on my own look "이 코디에 저장" updates it.
 - **Pixel editor** (`/create`, `/items/:id/edit`; `site/editor/`): name,
   category and background (base A/B or one of my looks) in the top bar; pen,
   eraser, fill (within one face), eyedropper, left/right mirror, undo/redo;
