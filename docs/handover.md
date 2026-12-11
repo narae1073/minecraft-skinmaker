@@ -16,7 +16,8 @@ download counts and reports. Stages: 1 backend (done: `backend/community/`,
 `skinmaker/compose.py`, contract in `docs/community.md`), 2 base characters +
 composition (done: `assets/bases/`, `compose.dress`, browser twin
 `frontend/src/community/compose.js` pinned by `compose_parity.json`), 3 new
-frontend shell and gallery (done: `frontend/src/site/`), 4 pixel editor, 5 dress-up and
+frontend shell and gallery (done: `frontend/src/site/`), 4 pixel editor (done:
+`/create`, `/items/:id/edit`, `frontend/src/site/editor/`), 5 dress-up and
 looks, 6 admin page and backups (`/privacy` is live). Traps already met: the site and the photo page are
 **separate entries** (`main.jsx` picks `site/main.jsx` or `photoMain.jsx` by path,
 and they link with full page loads) because the photo page's CSS is global and

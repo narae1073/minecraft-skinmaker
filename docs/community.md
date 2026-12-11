@@ -68,7 +68,26 @@ pytest checks the file against Python. Change both, regenerate, commit.
 - `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
   "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
   (my items and looks, hearted ones, nickname, sign out, delete account).
-  `/create`, `/items/:id/edit` and `/dress` say they are coming (stages 4-5).
+  `/dress` says it is coming (stage 5).
+- **Pixel editor** (`/create`, `/items/:id/edit`; `site/editor/`): name,
+  category and background (base A/B or one of my looks) in the top bar; pen,
+  eraser, fill (within one face), eyedropper, left/right mirror, undo/redo;
+  paint on the flat skin or on the 3D model (left button / one finger paints,
+  right button / two fingers turn). In 3D you choose the inner or the outer
+  layer; the outer one stays visible but faint while painting the inner one.
+  Other clothes can be shown, faded or hidden.
+  - A new item starts from the base's own layer for its category
+    (`scene.startingLayer`; a one-piece from top + bottom; hat/accessory empty),
+    and the base's default for that category is dropped from the picture
+    (`scene.compose`), so erasing shows the body.
+  - Switching to a base with the other arm width converts the drawing
+    (`compose.convert`) and clears the undo history.
+  - Work in progress is autosaved per item in localStorage
+    (`skinmaker.editor.<id|new>`) once something was drawn or named; it
+    survives the sign-in redirect and is cleared on save. Saving is
+    `POST/PUT /api/v1/items` with the drawing trimmed to used texels.
+  - Pure logic (mirror map, fill, lines, history, 3D hit to texel, scene) lives
+    in `pixels.js` / `scene.js` with vitest coverage.
 - Cards are characters on a floor tinted by the category's dye colour
   (`categories.js`); the thumbnail strip is front | gap | back and hovering or
   focusing a card shifts it to show the back.
