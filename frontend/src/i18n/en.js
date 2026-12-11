@@ -130,6 +130,25 @@ export const WEB_DICT = {
   '← 의상 갤러리': '← Outfit gallery', '사진으로 스킨 만들기': 'Make a skin from a photo',
   '사진으로 스킨 만들기 · 스킨메이커': 'Make a skin from a photo · Skinmaker',
 
+  // Pixel editor (2026-12-11)
+  '에디터를 준비하는 중...': 'Getting the editor ready...', '에디터를 열 수 없어요': 'The editor cannot open',
+  '내가 올린 의상만 고칠 수 있어요.': 'You can only edit outfits you posted.',
+  '저장하지 않은 그림을 이어서 열었어요.': 'Picked up your unsaved drawing.',
+  '이름': 'Name', '예: 파란 후드티': 'e.g. Blue hoodie', '배경 캐릭터': 'Base character',
+  '처음부터': 'Start over', '저장하고 올리기': 'Save and post', '고친 내용 저장': 'Save changes',
+  '도구': 'Tools', '그리기 도구': 'Drawing tools', '펜': 'Pen', '지우개': 'Eraser', '채우기': 'Fill', '스포이트': 'Eyedropper',
+  '실행 취소': 'Undo', '되돌리기': 'Undo', '다시': 'Redo', '실행 취소 (Ctrl+Z)': 'Undo (Ctrl+Z)', '다시 실행 (Ctrl+Shift+Z)': 'Redo (Ctrl+Shift+Z)',
+  '좌우 대칭 (M)': 'Mirror left and right (M)', '3D에서 칠할 층': 'Layer to paint in 3D', '안쪽': 'Inner',
+  '바깥 (겉옷·머리 볼륨)': 'Outer (jackets, hair volume)', '다른 옷': 'Other clothes', '보이기': 'Show', '흐리게': 'Fade', '숨기기': 'Hide',
+  '색': 'Colour', '다시 시작': 'Start again', '기본 옷에서 다시 시작': 'Start again from the default outfit', '모두 지우기': 'Erase everything',
+  '보기': 'View', '펼친 그림': 'Flat skin', '방향': 'Direction', '앞': 'Front', '뒤': 'Back', '왼쪽': 'Left', '오른쪽': 'Right',
+  '왼쪽 버튼(한 손가락)으로 칠하고, 오른쪽 버튼(두 손가락)으로 돌려요.': 'Paint with the left button (one finger); turn with the right button (two fingers).',
+  '회색 칸은 스킨이 쓰지 않는 자리예요. 파란 바둑판은 바깥 층(겉옷·머리 볼륨)이에요.': 'Grey cells are not used by the skin. The blue checks are the outer layer (jackets, hair volume).',
+  '의상 이름을 입력해 주세요.': 'Please name the outfit.', '빈 그림은 올릴 수 없어요. 한 칸 이상 그려 주세요.': 'An empty drawing cannot be posted. Draw at least one pixel.',
+  '저장하려면 로그인해야 해요. 그림은 이 브라우저에 남아 있어요.': 'Sign in to save. Your drawing stays in this browser.',
+  '의상을 고쳤어요.': 'Outfit updated.', '의상을 올렸어요.': 'Outfit posted.',
+  '저장하지 않은 그림을 버리고 처음부터 시작할까요?': 'Discard the unsaved drawing and start over?',
+  '기본 A': 'Base A', '기본 B': 'Base B', '새 의상': 'New outfit',
 };
 
 export const WEB_PATTERNS = [
@@ -158,4 +177,8 @@ export const WEB_PATTERNS = [
   [/^(.*) 카테고리에는 아직 의상이 없어요\.$/, (tr, cat) => `No ${tr(cat).toLowerCase()} outfits yet.`],
   [/^PNG는 이 의상을 기본 ([AB]) 캐릭터에 입힌 스킨이에요\.$/, 'The PNG is this outfit worn by base character $1.'],
 
+  [/^(.*) \((보통|얇은) 팔\)$/, (tr, name, w) => `${tr(name)} (${w === '보통' ? 'regular' : 'slim'} arms)`],
+  [/^색 (#[0-9a-f]{6})$/, 'Colour $1'],
+  [/^(.*) \(([A-Z])\)$/, (tr, name, key) => `${tr(name)} (${key})`],
+  [/^(.*) 편집 화면$/, (tr, name) => `Editing ${name}`],
 ];

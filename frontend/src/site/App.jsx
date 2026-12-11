@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import Layout from './Layout';
 import Gallery from './pages/Gallery';
@@ -6,6 +7,14 @@ import MyPage from './pages/MyPage';
 import NotFound from './pages/NotFound';
 import OutfitPage from './pages/OutfitPage';
 import Soon from './pages/Soon';
+
+// three.js comes with the editor; keep it out of the gallery's first load.
+const EditorPage = lazy(() => import('./pages/EditorPage'));
+const editor = (
+  <Suspense fallback={<p className="page-loading">에디터를 준비하는 중...</p>}>
+    <EditorPage />
+  </Suspense>
+);
 
 export default function App() {
   return (
@@ -16,8 +25,8 @@ export default function App() {
         <Route path="items/:id" element={<ItemPage />} />
         <Route path="outfits/:id" element={<OutfitPage />} />
         <Route path="me" element={<MyPage />} />
-        <Route path="create" element={<Soon title="의상 만들기" body="픽셀 에디터를 만들고 있어요. 곧 여기서 이름을 짓고 카테고리를 골라 의상을 그릴 수 있어요." />} />
-        <Route path="items/:id/edit" element={<Soon title="의상 수정" body="픽셀 에디터를 만들고 있어요. 곧 여기서 내 의상을 고칠 수 있어요." />} />
+        <Route path="create" element={editor} />
+        <Route path="items/:id/edit" element={editor} />
         <Route path="dress" element={<Soon title="입혀보기" body="여러 의상을 한 캐릭터에 입혀 보는 화면을 만들고 있어요." />} />
         <Route path="*" element={<NotFound />} />
       </Route>
