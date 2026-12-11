@@ -122,9 +122,10 @@ after an accidental route). The ingress must point at `http://127.0.0.1:8001`.
 
 ```bash
 sudo cp deploy/skinmaker.service deploy/cloudflared-skinmaker.service \
-        deploy/skinmaker-cleanup.service deploy/skinmaker-cleanup.timer /etc/systemd/system/
+        deploy/skinmaker-cleanup.service deploy/skinmaker-cleanup.timer \
+        deploy/skinmaker-backup.service deploy/skinmaker-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now skinmaker cloudflared-skinmaker skinmaker-cleanup.timer
+sudo systemctl enable --now skinmaker cloudflared-skinmaker skinmaker-cleanup.timer skinmaker-backup.timer
 ```
 
 `skinmaker.service` runs uvicorn on loopback only:
@@ -184,6 +185,27 @@ cd /home/achi/Programming/skinmaker-release
 
 Agents never deploy from a dev checkout. The deploy script refuses a non-`master`
 branch; the release clone must stay clean.
+
+## Community data backups
+
+The community data (accounts, items, looks, hearts, download counts and the
+item drawings) lives only in `backend/private/community/` of the **release
+clone**. `skinmaker-backup.timer` runs `scripts/backup_community.py` daily at
+04:30: it copies the live database with SQLite's online backup API (safe while
+the site runs), packs it with `items/` and `secret.key` into
+`backend/private/community-backups/community-<UTC>.tar.gz` (0600) and keeps the
+newest 14. Manual run and check:
+
+```bash
+cd /home/achi/Programming/skinmaker-release
+.venv/bin/python scripts/backup_community.py
+systemctl list-timers skinmaker-backup.timer
+```
+
+Restore: `sudo systemctl stop skinmaker`, move `backend/private/community`
+aside, `mkdir` it again and `tar -xzf <archive> -C backend/private/community`,
+then `sudo systemctl start skinmaker`. The archives sit on the same disk; copy
+one elsewhere now and then if the disk itself is the risk.
 
 ## Retention
 

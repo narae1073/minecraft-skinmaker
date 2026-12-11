@@ -7,6 +7,7 @@ import { Figure } from '../components/Card';
 import HeartButton from '../components/HeartButton';
 import { DownloadIcon } from '../components/Icons';
 import { useNotice } from '../components/notice';
+import ModerateButton from '../components/ModerateButton';
 import ReportForm from '../components/ReportForm';
 import Viewer from '../components/Viewer';
 import { NotFoundBody } from './NotFound';
@@ -63,7 +64,7 @@ export default function OutfitPage() {
         <span className="card-tag" style={{ '--dye': outfitDye(outfit.slots) }}>코디</span>
         <h1 data-i18n-skip="">{outfit.name}</h1>
         <p className="byline" data-i18n-skip="">{outfit.owner.name}</p>
-        {outfit.hidden && <p className="warn-note">신고가 쌓여 지금은 나와 관리자에게만 보여요.</p>}
+        {outfit.hidden && <p className="warn-note">{outfit.mine ? '신고가 쌓여 지금은 나와 관리자에게만 보여요.' : '숨겨진 코디예요. 올린 사람과 관리자에게만 보여요.'}</p>}
         <div className="detail-counts">
           <HeartButton kind="outfits" target={outfit} onChange={setOutfit} size="large" />
           <span className="download-count" aria-label={`다운로드 ${outfit.download_count}회`}>
@@ -92,7 +93,12 @@ export default function OutfitPage() {
         <div className="detail-owner">
           {outfit.mine
             ? <button type="button" className="btn btn-danger" onClick={remove}>삭제</button>
-            : <ReportForm kind="outfits" id={outfit.id} />}
+            : (
+              <>
+                <ReportForm kind="outfits" id={outfit.id} />
+                <ModerateButton kind="outfits" target={outfit} onChange={setOutfit} />
+              </>
+            )}
         </div>
       </div>
     </article>

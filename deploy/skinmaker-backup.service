@@ -1,0 +1,11 @@
+[Unit]
+Description=skinmaker community data backup (database + item drawings)
+
+[Service]
+Type=oneshot
+User=achi
+Group=achi
+WorkingDirectory=/home/achi/Programming/skinmaker-release
+EnvironmentFile=-/home/achi/Programming/skinmaker-release/.env
+ExecStart=/home/achi/Programming/skinmaker-release/.venv/bin/python scripts/backup_community.py --keep 14
+Nice=10

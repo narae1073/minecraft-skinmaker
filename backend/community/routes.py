@@ -532,6 +532,13 @@ def admin_reports(request: Request):
         return ok({"reports": ST.reported(conn)})
 
 
+@router.get("/api/v1/admin/banned")
+def admin_banned(request: Request):
+    with DB.connect() as conn:
+        _admin(conn, request)
+        return ok({"users": ST.banned_users(conn)})
+
+
 @router.post("/api/v1/admin/{kind}/{target_id}/hidden")
 async def admin_hide(kind: str, target_id: str, request: Request):
     singular = _kind(kind)
