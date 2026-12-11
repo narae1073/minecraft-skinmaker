@@ -57,6 +57,19 @@ def _isolate_production_attribute_masks(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_community_store(tmp_path, monkeypatch):
+    """No test may touch the real community database or item files."""
+    from backend.community import db as community_db
+    from backend.community import routes as community_routes
+    monkeypatch.setattr(community_db, "DATA_DIR", tmp_path / "community")
+    monkeypatch.setattr(community_routes._action_limiter, "limit", 0)
+    community_routes._THUMBS.clear()
+    for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SKINMAKER_PUBLIC_URL",
+                 "SKINMAKER_ADMIN_EMAILS", "SKINMAKER_DEV_LOGIN"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _isolate_conversion_stats(tmp_path, monkeypatch):
     """Deploy tests must never write fake conversions into production stats."""
     monkeypatch.setattr(conversion_stats, "STATS_DIR", tmp_path / "stats")

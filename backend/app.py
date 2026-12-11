@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import jobs as JOBS
 from backend import stats as STATS
+from backend.community.routes import router as community_router
 from skinmaker import job_codec as JC
 from backend.features import job_editor_on
 from backend.limits import RateLimiter, client_ip, max_upload_bytes
@@ -751,6 +752,25 @@ def job_editor_asset(name: str):
     # changes between deploys and keeps its cache.
     cache = "no-cache" if name in EDITOR_LIB_FILES else "public, max-age=3600"
     return FileResponse(path, headers={"Cache-Control": cache})
+
+
+app.include_router(community_router)
+
+# Client-side routes of the community site. A reload or a shared link on any of
+# them must get the page itself; StaticFiles(html=True) only does that for "/".
+SPA_PATHS = ("/create", "/dress", "/me", "/photo", "/admin", "/privacy", "/outfits",
+             "/items/{rest:path}", "/outfits/{rest:path}")
+
+
+def spa_index():
+    index = FRONTEND_DIST / "index.html"
+    if not index.is_file():
+        raise HTTPException(404, "Not Found")
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+for _path in SPA_PATHS:
+    app.add_api_route(_path, spa_index, methods=["GET"], include_in_schema=False)
 
 
 def mount_frontend(application: FastAPI, dist: Path = FRONTEND_DIST) -> None:
