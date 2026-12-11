@@ -1,15 +1,15 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
 import { i18n } from './i18n/index.js'
 
 // English locale (2026-12-04): translated where it is shown (see i18n/engine.js).
 i18n.start()
 window.skinmakerI18n = i18n
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Two pages with two looks (2026-12-11): the outfit site, and the older photo
+// converter on /photo. Each is its own chunk with its own CSS, and the two link
+// to each other with full page loads, so neither page's styles leak into the other.
+const root = document.getElementById('root')
+const path = window.location.pathname
+const entry = path === '/photo' || path.startsWith('/photo/')
+  ? import('./photoMain.jsx')
+  : import('./site/main.jsx')
+entry.then((m) => m.mount(root))

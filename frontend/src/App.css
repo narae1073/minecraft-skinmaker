@@ -203,6 +203,16 @@ h1 {
 
 .site-header h1 { margin-bottom: 0; }
 
+/* The photo page is now a side page of the outfit site (2026-12-11). */
+.back-to-gallery {
+  flex-basis: 100%;
+  text-align: left;
+  color: var(--mc-ink);
+  text-decoration: none;
+  text-shadow: 2px 2px 0 #000;
+}
+.back-to-gallery:hover { color: var(--mc-gold); }
+
 .mobile-site-qr {
   display: flex;
   flex-direction: column;
@@ -510,20 +520,8 @@ h1 {
 }
 
 /* 스킨 에디터 entry under 스킨 변환하기: yellow. */
-.generate-btn.editor-entry-btn {
-  color: #1b1712;
-  background-color: var(--mc-gold);
-  text-shadow: none;
-}
 
-.generate-btn.editor-entry-btn:hover:not(:disabled) {
-  color: #1b1712;
-  background-color: #ffe36a;
-}
 
-.upload-section > .convert-group .editor-entry-btn {
-  min-height: 44px;
-}
 
 .camera-btn {
   color: #fff;
