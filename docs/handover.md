@@ -7,6 +7,19 @@ This file is a **short, current-state brief**. Per-session history lives in git
 log (and in `docs/attribute-masks.md` for mask policy). Keep it short: when a
 session ends, update the sections that changed rather than appending a diary.
 
+## Direction: community outfit site (2026-12-11)
+
+The owner is turning the site into a place to **draw, combine and share outfit
+items** (pixel layers only, no masks for users); the gallery becomes the main
+page and photo conversion moves behind its own button. Google sign-in, hearts,
+download counts and reports. Stages: 1 backend (done: `backend/community/`,
+`skinmaker/compose.py`, contract in `docs/community.md`), 2 base characters +
+composition, 3 new frontend shell and gallery, 4 pixel editor, 5 dress-up and
+looks, 6 admin/privacy/backups. Traps already met: free drawing crosses UV gaps
+(`compose.clear_unused`), and image routes must not end in `.png` (Cloudflare
+edge cache). Login needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and
+`SKINMAKER_PUBLIC_URL` in the release `.env`; without them it is simply off.
+
 ## Where the work is right now (2026-11-29)
 
 - Production: <https://skin.achijaser.date>, deployed from
