@@ -162,6 +162,15 @@ export const WEB_DICT = {
   '코디에 넣을 의상을 하나 이상 입혀 주세요.': 'Put on at least one outfit for the look.', '코디 이름을 입력해 주세요.': 'Please name the look.',
   '코디를 올리려면 로그인해야 해요. 입힌 옷은 이 브라우저에 남아 있어요.': 'Sign in to post a look. What you put on stays in this browser.',
   '코디를 고쳤어요.': 'Look updated.', '코디를 올렸어요.': 'Look posted.',
+  // Moderation (2026-12-11)
+  '관리': 'Moderation', '관리 페이지': 'Moderation', '관리자만 볼 수 있어요': 'Only moderators can see this page',
+  '신고된 것': 'Reported', '신고된 의상이나 코디가 없어요.': 'Nothing has been reported.',
+  '다시 보이게': 'Show again', '올린 사람 차단': 'Ban the author', '차단한 사용자': 'Banned users',
+  '차단한 사용자가 없어요.': 'No banned users.', '차단 풀기': 'Lift ban', '숨겼어요.': 'Hidden.',
+  '다시 보이게 했어요. 신고 기록도 지웠어요.': 'Shown again. Its reports were cleared.', '차단했어요.': 'Banned.', '차단을 풀었어요.': 'Ban lifted.',
+  '관리: 다시 보이게': 'Moderator: show again', '관리: 숨기기': 'Moderator: hide',
+  '숨겨진 의상이에요. 올린 사람과 관리자에게만 보여요.': 'This outfit is hidden: only its author and moderators can see it.',
+  '숨겨진 코디예요. 올린 사람과 관리자에게만 보여요.': 'This look is hidden: only its author and moderators can see it.',
 };
 
 export const WEB_PATTERNS = [
@@ -200,4 +209,10 @@ export const WEB_PATTERNS = [
   [/^(.*) 입혔어요\.$/, (tr, name) => `Put on ${name}.`],
   [/^(.*) 벗기기$/, (tr, name) => `Take off ${name}`],
   [/^'(.*)' 의상을 불러오지 못해 벗겼어요\.$/, (tr, name) => `Could not load '${name}', so it was taken off.`],
+  [/^신고가 (\d+)번 쌓이면 자동으로 숨겨져요\. 다시 보이게 하면 신고 기록이 지워져요\.$/,
+    'After $1 reports an item is hidden automatically. Showing it again clears its reports.'],
+  [/^신고 (\d+)회 · 올린 사람$/, '$1 reports · by'],
+  [/^(.*) 보기$/, (tr, name) => `View ${name}`],
+  [/^(.*) 님을 차단할까요\? 올린 의상과 코디가 모두 숨겨지고 로그인이 끊겨요\.$/,
+    (tr, name) => `Ban ${name}? All their outfits and looks are hidden and they are signed out.`],
 ];

@@ -6,6 +6,7 @@ import { CATEGORIES } from '../categories';
 import HeartButton from '../components/HeartButton';
 import { DownloadIcon } from '../components/Icons';
 import { useNotice } from '../components/notice';
+import ModerateButton from '../components/ModerateButton';
 import ReportForm from '../components/ReportForm';
 import Viewer from '../components/Viewer';
 import { NotFoundBody } from './NotFound';
@@ -63,7 +64,7 @@ export default function ItemPage() {
         <Link className="card-tag" style={{ '--dye': cat.dye }} to={`/?category=${item.category}`}>{cat.label}</Link>
         <h1 data-i18n-skip="">{item.name}</h1>
         <p className="byline" data-i18n-skip="">{item.owner.name}</p>
-        {item.hidden && <p className="warn-note">신고가 쌓여 지금은 나와 관리자에게만 보여요.</p>}
+        {item.hidden && <p className="warn-note">{item.mine ? '신고가 쌓여 지금은 나와 관리자에게만 보여요.' : '숨겨진 의상이에요. 올린 사람과 관리자에게만 보여요.'}</p>}
         <div className="detail-counts">
           <HeartButton kind="items" target={item} onChange={setItem} size="large" />
           <span className="download-count" aria-label={`다운로드 ${item.download_count}회`}>
@@ -85,7 +86,10 @@ export default function ItemPage() {
               <button type="button" className="btn btn-danger" onClick={remove}>삭제</button>
             </>
           ) : (
-            <ReportForm kind="items" id={item.id} />
+            <>
+              <ReportForm kind="items" id={item.id} />
+              <ModerateButton kind="items" target={item} onChange={setItem} />
+            </>
           )}
         </div>
       </div>

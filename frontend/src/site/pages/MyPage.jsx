@@ -90,6 +90,7 @@ function Account() {
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
       <div className="account-actions">
+        {user.admin && <Link className="btn" to="/admin">관리 페이지</Link>}
         <button type="button" className="btn btn-quiet" onClick={async () => { await logout(); navigate('/'); }}>로그아웃</button>
         {!confirmDelete
           ? <button type="button" className="btn-text danger" onClick={() => setConfirmDelete(true)}>계정 삭제</button>

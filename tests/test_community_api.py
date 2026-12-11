@@ -610,3 +610,32 @@ def test_every_image_url_the_api_hands_out_loads():
     for url in urls:
         r = client.get(url)
         assert r.status_code == 200 and r.headers["content-type"] == "image/png", url
+
+
+def test_admins_list_and_lift_bans(monkeypatch):
+    monkeypatch.setenv("SKINMAKER_ADMIN_EMAILS", "mod@example.com")
+    bad = login("bad")
+    bad.put("/api/v1/me", json={"name": "말썽꾼"})
+    item_id = make_item(bad)["id"]
+    bad_id = bad.get("/api/v1/me").json()["data"]["user"]["id"]
+    mod = login("mod", "mod@example.com")
+    assert bad.get("/api/v1/admin/banned").status_code == 403
+    assert mod.get("/api/v1/admin/banned").json()["data"]["users"] == []
+    mod.post(f"/api/v1/admin/users/{bad_id}/banned", json={"banned": True})
+    assert mod.get("/api/v1/admin/banned").json()["data"]["users"] == [{"id": bad_id, "name": "말썽꾼"}]
+    assert mod.post(f"/api/v1/admin/users/{bad_id}/banned", json={"banned": False}).status_code == 200
+    assert mod.get("/api/v1/admin/banned").json()["data"]["users"] == []
+    assert TestClient(A.app).get(f"/api/v1/items/{item_id}").status_code == 200
+
+
+def test_admins_see_hidden_items_and_can_hide_any(monkeypatch):
+    monkeypatch.setenv("SKINMAKER_ADMIN_EMAILS", "mod@example.com")
+    owner = login("owner")
+    item_id = make_item(owner)["id"]
+    mod = login("mod", "mod@example.com")
+    assert mod.get("/api/v1/me").json()["data"]["user"]["admin"] is True
+    assert mod.post(f"/api/v1/admin/items/{item_id}/hidden", json={"hidden": True}).status_code == 200
+    seen = mod.get(f"/api/v1/items/{item_id}").json()["data"]["item"]
+    assert seen["hidden"] is True and seen["mine"] is False
+    assert mod.get(f"/api/v1/items/{item_id}/thumb").status_code == 200
+    assert TestClient(A.app).get(f"/api/v1/items/{item_id}").status_code == 404

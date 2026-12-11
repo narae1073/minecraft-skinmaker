@@ -345,3 +345,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .dress-stage .paint-viewer { height: min(56vh, 100vw); }
   .slot { grid-template-columns: 84px minmax(0, 1fr) auto; }
 }
+
+/* ---- moderation ---- */
+.admin { display: flex; flex-direction: column; gap: 36px; }
+.admin section { display: flex; flex-direction: column; gap: 12px; }
+.report-list, .banned-list { list-style: none; margin: 0; padding: 0; }
+.report-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.report-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.report-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.report-title a { font-weight: 600; color: var(--ink); }
+.reasons { margin: 0; padding-left: 18px; color: var(--ink-soft); font-size: 14px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.banned-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); max-width: 480px; }

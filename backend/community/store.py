@@ -491,6 +491,11 @@ def reported(conn, limit: int = 100) -> list[dict]:
     return out
 
 
+def banned_users(conn) -> list[dict]:
+    rows = conn.execute("SELECT id, display_name FROM users WHERE banned = 1 ORDER BY display_name").fetchall()
+    return [{"id": r["id"], "name": r["display_name"]} for r in rows]
+
+
 def set_banned(conn, user_id: int, banned: bool) -> None:
     with DB.transaction(conn):
         cur = conn.execute("UPDATE users SET banned = ? WHERE id = ?", (int(banned), user_id))

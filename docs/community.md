@@ -65,6 +65,9 @@ pytest checks the file against Python. Change both, regenerate, commit.
 
 ## The web page (`frontend/src/site/`)
 
+- `/admin` (admins only, `SKINMAKER_ADMIN_EMAILS`): reported items and looks with
+  their reasons, hide / show again (clears the reports), ban the author, lift
+  bans. On anyone else's item or look page an admin also gets "관리: 숨기기".
 - `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
   "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
   (my items and looks, hearted ones, nickname, sign out, delete account).
@@ -111,7 +114,8 @@ pytest checks the file against Python. Change both, regenerate, commit.
 
 `backend/private/community/` (gitignored, never mounted; outside the
 `cleanup_static.sh` retention): `community.db` (SQLite, WAL), `items/<id>.png`,
-`secret.key` (salts anonymous download keys). Schema changes are appended to
+`secret.key` (salts anonymous download keys). Backed up daily by `skinmaker-backup.timer` (`scripts/backup_community.py`,
+see `docs/deployment.md`). Schema changes are appended to
 `db.MIGRATIONS` (tracked by `PRAGMA user_version`); never edit a shipped one.
 Tests point `db.DATA_DIR` at a temp dir (`conftest._isolate_community_store`).
 
@@ -174,7 +178,7 @@ left is refused.
 | `GET /outfits/{id}/skin` · `/thumb`, `POST /outfits/{id}/download` | anyone | download counts the look and its items |
 | `POST /downloads {item_ids}` | anyone | unsaved combination, at most 10 |
 | `POST/DELETE /{items\|outfits}/{id}/heart`, `POST /{items\|outfits}/{id}/report {reason}` | session | |
-| `GET /admin/reports`, `POST /admin/{items\|outfits}/{id}/hidden {hidden}`, `POST /admin/users/{id}/banned {banned}` | admin | `SKINMAKER_ADMIN_EMAILS` |
+| `GET /admin/reports`, `GET /admin/banned`, `POST /admin/{items\|outfits}/{id}/hidden {hidden}`, `POST /admin/users/{id}/banned {banned}` | admin | `SKINMAKER_ADMIN_EMAILS` |
 
 Image routes have **no `.png` extension** on purpose: Cloudflare caches `*.png`
 at the edge, and a hidden or edited item must not linger there (a test guards it).

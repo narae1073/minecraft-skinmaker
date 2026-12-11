@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import Layout from './Layout';
+import AdminPage from './pages/AdminPage';
 import Gallery from './pages/Gallery';
 import ItemPage from './pages/ItemPage';
 import MyPage from './pages/MyPage';
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="items/:id" element={<ItemPage />} />
         <Route path="outfits/:id" element={<OutfitPage />} />
         <Route path="me" element={<MyPage />} />
+        <Route path="admin" element={<AdminPage />} />
         <Route path="create" element={editor} />
         <Route path="items/:id/edit" element={editor} />
         <Route path="dress" element={dressUp} />
