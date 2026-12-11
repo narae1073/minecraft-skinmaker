@@ -93,9 +93,11 @@ left is refused.
 Image routes have **no `.png` extension** on purpose: Cloudflare caches `*.png`
 at the edge, and a hidden or edited item must not linger there (a test guards it).
 
-Client routes (`/create`, `/dress`, `/me`, `/photo`, `/admin`, `/privacy`,
+Client routes (`/create`, `/dress`, `/me`, `/photo`, `/admin`,
 `/outfits`, `/items/*`, `/outfits/*`) serve `frontend/dist/index.html`
-(`app.SPA_PATHS`).
+(`app.SPA_PATHS`). `/privacy` is a plain server page
+(`backend/pages/privacy.html`): Google's consent screen links to it. Update it
+when what we collect changes.
 
 ## Configuration (release `.env`)
 

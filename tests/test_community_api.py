@@ -532,6 +532,13 @@ def test_client_routes_serve_the_page_and_api_routes_do_not(tmp_path, monkeypatc
     assert client.get("/api/v1/nothing-here").status_code == 404
 
 
+def test_the_privacy_page_is_served_without_the_app():
+    r = TestClient(A.app).get("/privacy")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    for fact in ("개인정보처리방침", "운영자: achi", "mailto:kuma06050@gmail.com", "Gemini", "skinmaker_session"):
+        assert fact in r.text, fact
+
+
 def test_image_routes_have_no_png_extension():
     # Cloudflare caches *.png at the edge; a hidden or edited item must not linger there.
     from backend.community.routes import router

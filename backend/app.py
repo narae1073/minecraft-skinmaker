@@ -758,8 +758,17 @@ app.include_router(community_router)
 
 # Client-side routes of the community site. A reload or a shared link on any of
 # them must get the page itself; StaticFiles(html=True) only does that for "/".
-SPA_PATHS = ("/create", "/dress", "/me", "/photo", "/admin", "/privacy", "/outfits",
+SPA_PATHS = ("/create", "/dress", "/me", "/photo", "/admin", "/outfits",
              "/items/{rest:path}", "/outfits/{rest:path}")
+# A plain server page, not part of the app: Google's consent screen links to it,
+# so it must load without JavaScript.
+PRIVACY_PAGE = ROOT / "pages" / "privacy.html"
+
+
+@app.get("/privacy", include_in_schema=False)
+def privacy_page():
+    return FileResponse(PRIVACY_PAGE, media_type="text/html; charset=utf-8",
+                        headers={"Cache-Control": "public, max-age=300"})
 
 
 def spa_index():
