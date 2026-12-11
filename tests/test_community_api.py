@@ -594,3 +594,19 @@ def test_a_look_needs_a_known_base():
     hat = make_item(client)
     r = client.post("/api/v1/outfits", json={"name": "x", "base": "c", "slots": {"hat": hat["id"]}})
     assert r.status_code == 400 and "바탕" in r.json()["detail"]["message"]
+
+
+def test_every_image_url_the_api_hands_out_loads():
+    # A look once pointed its 3D view at /skin.png while the route is /skin.
+    client = login("a")
+    hat = make_item(client)
+    look = client.post("/api/v1/outfits", json={"name": "x", "base": "a", "slots": {"hat": hat["id"]}})
+    views = [client.get(f"/api/v1/items/{hat['id']}").json()["data"]["item"],
+             look.json()["data"]["outfit"],
+             client.get("/api/v1/outfits").json()["data"]["outfits"][0],
+             client.get("/api/v1/items").json()["data"]["items"][0]]
+    urls = {v[k] for v in views for k in ("thumb_url", "png_url", "skin_url") if k in v}
+    assert len(urls) == 5
+    for url in urls:
+        r = client.get(url)
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png", url

@@ -63,6 +63,21 @@ with and without its clothes.
 (random inputs, Python's SHA-256 answers); vitest checks the JS against it and
 pytest checks the file against Python. Change both, regenerate, commit.
 
+## The web page (`frontend/src/site/`)
+
+- `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
+  "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
+  (my items and looks, hearted ones, nickname, sign out, delete account).
+  `/create`, `/items/:id/edit` and `/dress` say they are coming (stages 4-5).
+- Cards are characters on a floor tinted by the category's dye colour
+  (`categories.js`); the thumbnail strip is front | gap | back and hovering or
+  focusing a card shifts it to show the back.
+- The photo converter is the old page, unchanged, on `/photo` (its own entry,
+  `photoMain.jsx`). Its '스킨 에디터' button was removed: the mask editor is a
+  developer tool now; `/edit/{id}` still works.
+- A visitor who is not signed in and hearts or reports is sent to Google sign-in
+  and back. The first sign-in asks for a nickname (once per visit).
+
 ## Storage
 
 `backend/private/community/` (gitignored, never mounted; outside the

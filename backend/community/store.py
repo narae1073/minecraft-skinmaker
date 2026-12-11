@@ -339,7 +339,7 @@ def outfit_items(conn, row, user) -> list:
 def outfit_view(conn, row, user, hearted: set[str] = frozenset(), *, with_items: bool = False) -> dict:
     view = _base_view("outfit", row, user, hearted)
     view.update(base=row["base"], model=base_model(row["base"]), slots=json.loads(row["slots"]),
-                skin_url=f"/api/v1/outfits/{row['id']}/skin.png")
+                skin_url=f"/api/v1/outfits/{row['id']}/skin?v={row['updated_at']}")
     if with_items:
         view["items"] = [item_view(r, user) for r in outfit_items(conn, row, user)]
     return view

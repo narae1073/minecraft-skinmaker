@@ -75,48 +75,6 @@ function App() {
       setEditorItem(skin);
     }
   };
-  // '스킨 에디터' (owner request, 2026-12-04): open this browser's newest skin
-  // that the server can still edit; without one, a fresh copy of the default
-  // model skin (POST /api/v1/jobs/demo - no conversion runs).
-  const [editorOpening, setEditorOpening] = useState(false);
-  const [editorEntryError, setEditorEntryError] = useState('');
-  const openEditorEntry = async () => {
-    setEditorEntryError('');
-    setEditorOpening(true);
-    // Opened now, inside the click: a window opened after an await is blocked.
-    const win = window.open('', '_blank');
-    try {
-      let target = null;
-      const mine = skinHistory
-        .filter((s) => s.jobId)
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
-      if (mine) {
-        const r = await fetch(`/api/v1/jobs/${encodeURIComponent(mine.jobId)}`, { credentials: 'same-origin' });
-        if (r.ok) {
-          const m = /_c(\d+)\.png/.exec(mine.url || '');
-          target = { id: mine.jobId, index: m ? Number(m[1]) : 1 };
-        }
-      }
-      if (!target) {
-        const r = await fetch('/api/v1/jobs/demo', { method: 'POST', credentials: 'same-origin' });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.job?.id) throw new Error(j.detail?.message || String(r.status));
-        target = { id: j.job.id, index: 1 };
-      }
-      const url = `/edit/${encodeURIComponent(target.id)}?index=${target.index}`;
-      if (win) {
-        win.opener = null;
-        win.location.href = url;
-      } else {
-        window.location.href = url;
-      }
-    } catch (e) {
-      win?.close();
-      setEditorEntryError(`스킨 에디터를 열지 못했어요${e?.message ? ` (${e.message})` : ''}. 잠시 후 다시 시도해주세요.`);
-    } finally {
-      setEditorOpening(false);
-    }
-  };
   const downloadPreview = async (index) => {
     setCaptureError('');
     const blob = await previewRefs.current[index]?.capture?.();
@@ -459,7 +417,8 @@ function App() {
           {skins.length > 0 ? `스킨 후보 ${skins.length}개가 생성되었습니다.` : ''}
         </p>
         <div className="site-header">
-          <h1>마인크래프트 스킨 메이커</h1>
+          <a className="back-to-gallery" href="/">← 의상 갤러리</a>
+          <h1>사진으로 스킨 만들기</h1>
           <LangToggle />
           <a className="mobile-site-qr" href={mobileSiteUrl} aria-label="모바일로 사이트 열기">
             <QRCodeSVG value={mobileSiteUrl} size={104} marginSize={4} level="M" title="모바일 접속 QR코드" />
@@ -569,16 +528,6 @@ function App() {
               {isLoading ? '생성 중...' : '스킨 변환하기'}
             </button>
             {!file && !isLoading && <p id="convert-hint" className="upload-hint">먼저 사진을 선택해 주세요.</p>}
-            <button
-              type="button"
-              onClick={openEditorEntry}
-              disabled={editorOpening}
-              className="generate-btn editor-entry-btn"
-              title="변환한 스킨이 있으면 그 스킨을, 없으면 기본 모델 스킨을 스킨 에디터에서 열어요"
-            >
-              {editorOpening ? '여는 중...' : '스킨 에디터'}
-            </button>
-            {editorEntryError && <p role="alert" className="inline-notice">{editorEntryError}</p>}
           </div>
         </div>
 
