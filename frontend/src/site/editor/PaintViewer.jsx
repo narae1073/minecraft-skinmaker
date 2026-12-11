@@ -17,7 +17,7 @@ const MESHES = [
 ];
 const NO_RAYCAST = () => null;
 
-function Character({ image, model, layer, painting, onStrokeStart, onStroke }) {
+function Character({ image, model, layer, painting, paintable, onStrokeStart, onStroke }) {
   const { armX, geos } = useMemo(() => characterGeometries(model), [model]);
   const canvas = useMemo(() => {
     const c = document.createElement('canvas');
@@ -66,13 +66,13 @@ function Character({ image, model, layer, painting, onStrokeStart, onStroke }) {
     <group position={[0, -2, 0]}>
       {MESHES.map(([key, part, l, pos]) => {
         const position = pos === 'left' ? [-armX, 2.25, 0] : pos === 'right' ? [armX, 2.25, 0] : pos;
-        const active = l === (layer === 'L2' ? 1 : 0);
+        const active = paintable && l === (layer === 'L2' ? 1 : 0);
         return (
           <mesh
             key={key}
             position={position}
             geometry={geos[key]}
-            material={l === 1 && layer === 'L1' ? faint : material}
+            material={paintable && l === 1 && layer === 'L1' ? faint : material}
             userData={{ part, layer: l }}
             raycast={active ? THREE.Mesh.prototype.raycast : NO_RAYCAST}
             {...handlers(active)}
@@ -97,14 +97,15 @@ function CameraRig({ view, controls }) {
 }
 
 // Left button / one finger paints; right button / two fingers turn and zoom.
-export default function PaintViewer({ image, model, layer, view, onStrokeStart, onStroke, onStrokeEnd, label }) {
+// With paintable={false} it is a plain viewer: any button or finger turns it.
+export default function PaintViewer({ image, model, layer = 'L2', view, paintable = true, onStrokeStart, onStroke, onStrokeEnd, label }) {
   const painting = useRef(false);
   const controls = useRef(null);
   useEffect(() => {
     const end = () => {
       if (!painting.current) return;
       painting.current = false;
-      onStrokeEnd();
+      onStrokeEnd?.();
     };
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -120,15 +121,19 @@ export default function PaintViewer({ image, model, layer, view, onStrokeStart, 
         <ambientLight intensity={1.1} />
         <directionalLight position={[4, 8, 6]} intensity={1.8} />
         <directionalLight position={[-4, 4, -6]} intensity={0.7} />
-        <Character image={image} model={model} layer={layer} painting={painting}
+        <Character image={image} model={model} layer={layer} painting={painting} paintable={paintable}
           onStrokeStart={onStrokeStart} onStroke={onStroke} />
         <OrbitControls
           ref={controls}
           enablePan={false}
           minDistance={2.5}
           maxDistance={9}
-          mouseButtons={{ LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
-          touches={{ ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+          mouseButtons={paintable
+            ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
+            : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
+          touches={paintable
+            ? { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE }
+            : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
         <CameraRig view={view} controls={controls} />
       </Canvas>

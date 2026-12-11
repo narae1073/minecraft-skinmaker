@@ -149,6 +149,19 @@ export const WEB_DICT = {
   '의상을 고쳤어요.': 'Outfit updated.', '의상을 올렸어요.': 'Outfit posted.',
   '저장하지 않은 그림을 버리고 처음부터 시작할까요?': 'Discard the unsaved drawing and start over?',
   '기본 A': 'Base A', '기본 B': 'Base B', '새 의상': 'New outfit',
+  // Dress-up (2026-12-11)
+  '입혀보기를 열 수 없어요': 'Dress-up cannot open', '캐릭터를 준비하는 중...': 'Getting the character ready...',
+  '입혀본 캐릭터': 'The dressed character',
+  '부위마다 의상을 하나씩 골라 입혀 보세요. 고르지 않은 부위는 기본 옷을 입어요.': 'Pick one outfit per part. Parts you leave empty wear the default clothes.',
+  '바탕 캐릭터': 'Base character', '기본 옷': 'Default', '고르기': 'Choose', '추가': 'Add', '벗기기': 'Take off',
+  '어디서 고를까요': 'Where to choose from', '여기에는 아직 의상이 없어요.': 'No outfits here yet.',
+  '모두 벗기기': 'Take everything off', '코디로 올리기': 'Post as a look',
+  '지금 입힌 조합을 이름 붙여 올리면 코디 갤러리에 보여요.': 'Name this combination and post it: it appears in the looks gallery.',
+  '코디 이름': 'Look name', '예: 주말 나들이': 'e.g. Weekend outing', '이 코디에 저장': 'Save to this look',
+  '새 코디로 올리기': 'Post as a new look', '코디 올리기': 'Post look', '올리는 중...': 'Posting...',
+  '코디에 넣을 의상을 하나 이상 입혀 주세요.': 'Put on at least one outfit for the look.', '코디 이름을 입력해 주세요.': 'Please name the look.',
+  '코디를 올리려면 로그인해야 해요. 입힌 옷은 이 브라우저에 남아 있어요.': 'Sign in to post a look. What you put on stays in this browser.',
+  '코디를 고쳤어요.': 'Look updated.', '코디를 올렸어요.': 'Look posted.',
 };
 
 export const WEB_PATTERNS = [
@@ -181,4 +194,10 @@ export const WEB_PATTERNS = [
   [/^색 (#[0-9a-f]{6})$/, 'Colour $1'],
   [/^(.*) \(([A-Z])\)$/, (tr, name, key) => `${tr(name)} (${key})`],
   [/^(.*) 편집 화면$/, (tr, name) => `Editing ${name}`],
+  [/^(.*) 고르기$/, (tr, cat) => `Choose ${tr(cat).toLowerCase()}`],
+  [/^(.*) 그리기$/, (tr, cat) => `Draw ${tr(cat).toLowerCase()}`],
+  [/^아직 (.*) 의상이 없어요\.$/, (tr, cat) => `No ${tr(cat).toLowerCase()} outfits yet.`],
+  [/^(.*) 입혔어요\.$/, (tr, name) => `Put on ${name}.`],
+  [/^(.*) 벗기기$/, (tr, name) => `Take off ${name}`],
+  [/^'(.*)' 의상을 불러오지 못해 벗겼어요\.$/, (tr, name) => `Could not load '${name}', so it was taken off.`],
 ];
