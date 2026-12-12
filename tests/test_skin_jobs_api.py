@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 import backend.app as A
 from backend import jobs as JOBS
+from skinmaker import attribute_masks as AM
 from skinmaker.vlm.mock import MockTransport
 
 PHOTO = Path(__file__).resolve().parent / "fixtures" / "messi5.jpg"
@@ -27,6 +28,11 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "STATIC_DIR", static)
     monkeypatch.setattr(A, "make_transport", lambda: MockTransport(first=GOOD))
     monkeypatch.setattr(A, "_render_limiter", A.RateLimiter(limit=1000))
+    # /edit/{id} serves the site's app page (the new editor); a stub stands in for the build.
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>site app</title>", encoding="utf-8")
+    monkeypatch.setattr(A, "FRONTEND_DIST", dist)
     return static
 
 
@@ -178,7 +184,7 @@ def test_editor_endpoints_are_owner_only_and_validate_the_index(_isolated):
 def test_editor_page_is_owner_only_and_only_serves_editor_assets(_isolated):
     owner = TestClient(A.app)
     token = _generate(owner).json()["data"]["job"]["id"]
-    page = owner.get(f"/edit/{token}")
+    page = owner.get(f"/edit/{token}?legacy=1")
     assert page.status_code == 200
     assert f'window.MASK_EDITOR_JOB = "{token}"' in page.text
     assert "/edit/lib/app.js" in page.text and "/static/" not in page.text
@@ -393,7 +399,7 @@ def test_overlays_are_per_candidate_and_restore_works(_isolated):
 def test_editor_page_opens_each_candidate_by_index(_isolated):
     owner = TestClient(A.app)
     token = _two_candidate_job(owner)
-    page = owner.get(f"/edit/{token}?index=2")
+    page = owner.get(f"/edit/{token}?index=2&legacy=1")
     assert page.status_code == 200
     html = page.text
     assert "MASK_EDITOR_INDEX = 2" in html and 'data-index="2"' in html
@@ -524,7 +530,7 @@ def test_editor_lib_serves_every_imported_module(_isolated):
     """
     owner = TestClient(A.app)
     token = _generate(owner).json()["data"]["job"]["id"]
-    page = owner.get(f"/edit/{token}?index=1")
+    page = owner.get(f"/edit/{token}?index=1&legacy=1")
     assert page.status_code == 200, page.text
 
     imports = _editor_local_imports()
@@ -831,3 +837,80 @@ def test_split_preview_gives_the_layers_the_editor_composes_an_erase_from(_isola
     # No target, no extra render.
     j = owner.post(f"/api/v1/jobs/{token}/preview", json={"masks": masks, "index": 1, "split": True}).json()
     assert "base" in j and "under" not in j
+
+
+# ---- the site's skin editor (2026-12-12) --------------------------------------------
+
+def _grid_with(x, y, rgba):
+    grid = [[None] * 64 for _ in range(64)]
+    grid[y][x] = list(rgba)
+    return grid
+
+
+def test_edit_page_opens_the_site_editor_and_the_old_one_on_request(_isolated):
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    page = owner.get(f"/edit/{token}?index=1")
+    assert page.status_code == 200 and "<title>site app</title>" in page.text
+    assert TestClient(A.app).get(f"/edit/{token}").status_code == 403
+    assert owner.get(f"/edit/{token}?index=9").status_code == 404
+    legacy = owner.get(f"/edit/{token}?legacy=1")
+    assert legacy.status_code == 200 and "MASK_EDITOR_JOB" in legacy.text
+
+
+def test_drawing_round_trip_keeps_masks_and_reaches_the_download(_isolated):
+    from PIL import Image
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    first = owner.get(f"/api/v1/jobs/{token}/drawing", params={"index": 1})
+    assert first.status_code == 200, first.text
+    data = first.json()
+    assert data["base"].startswith("data:image/png;base64,") and data["grid"] is None
+    assert data["model"] in ("classic", "slim") and data["saved_model"] == data["model"]
+    assert set(data["enums"]) >= {"hair_style", "hair_length", "headwear", "top_garment", "bottom_garment"}
+    assert "tie" not in data["enums"]["neckwear"]
+    assert data["attributes"]["hair_style"] in data["enums"]["hair_style"]
+
+    # A hat brings a mask entry into the overlay; saving a drawing must keep it.
+    assert owner.post(f"/api/v1/jobs/{token}/attributes",
+                      json={"attributes": {"headwear": "cap"}, "index": 1}).status_code == 200
+    before = set(JOBS.effective_overlay(JOBS.load_record(token), 1))
+    saved = owner.put(f"/api/v1/jobs/{token}/drawing",
+                      json={"index": 1, "grid": _grid_with(20, 25, (10, 200, 30, 255)), "model": "slim"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["model"] == "slim"
+    record = JOBS.load_record(token)
+    after = set(JOBS.effective_overlay(record, 1))
+    assert before <= after and AM.OVERLAY_KEY in after
+
+    again = owner.get(f"/api/v1/jobs/{token}/drawing", params={"index": 1}).json()
+    assert again["model"] == "slim" and again["grid"][25][20] == [10, 200, 30, 255]
+    assert again["attributes"]["headwear"] == "cap"
+    # The base is the render WITHOUT the drawing...
+    import base64
+    import io
+    base = Image.open(io.BytesIO(base64.b64decode(again["base"].split(",", 1)[1]))).convert("RGBA")
+    assert base.getpixel((20, 25)) != (10, 200, 30, 255)
+    # ...and the download is the render WITH it, on the saved body type.
+    out = owner.post(f"/api/v1/jobs/{token}/render", json={"index": 1, "model": "slim"})
+    assert out.status_code == 200, out.text
+    png = Image.open(_isolated / Path(out.json()["skin"]).name).convert("RGBA")
+    assert png.getpixel((20, 25)) == (10, 200, 30, 255)
+
+    # Erasing everything removes the drawing.
+    assert owner.put(f"/api/v1/jobs/{token}/drawing", json={"index": 1, "grid": None}).status_code == 200
+    assert owner.get(f"/api/v1/jobs/{token}/drawing", params={"index": 1}).json()["grid"] is None
+
+
+def test_drawing_rejects_bad_input_and_strangers(_isolated):
+    owner = TestClient(A.app)
+    token = _generate(owner).json()["data"]["job"]["id"]
+    url = f"/api/v1/jobs/{token}/drawing"
+    assert owner.put(url, json={"index": 1, "grid": [[None] * 64] * 3}).status_code == 400
+    assert owner.put(url, json={"index": 1, "grid": _grid_with(0, 0, (1, 2, 3, 999))}).status_code == 400
+    assert owner.put(url, json={"index": 1, "grid": None, "model": "giant"}).status_code == 400
+    assert owner.put(url, json={"index": 9, "grid": None}).status_code == 404
+    assert owner.get(url, params={"model": "giant"}).status_code == 400
+    stranger = TestClient(A.app)
+    assert stranger.get(url).status_code == 403
+    assert stranger.put(url, json={"index": 1, "grid": None}).status_code == 403

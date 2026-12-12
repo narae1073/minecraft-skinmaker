@@ -642,3 +642,79 @@ def preview_png(record: dict, index: int, masks: dict | None = None,
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     return buf.getvalue(), problems
+
+
+# ---- the site's skin editor (/edit/{id}, 2026-12-12) -----------------------------
+# The outfit editor edits photo skins too: the skin rendered WITHOUT the drawing
+# is its background, and the drawing is the job's `overlay` grid (the same layer
+# the old pixel editor wrote, stamped last by the renderer). Mask entries are
+# left alone; the old editor still reads and writes them at ?legacy=1.
+
+STYLE_KEYS = ("hair_style", "hair_length", "headwear", "hood", "top_garment",
+              "bottom_garment", "neckwear", "eyewear")
+
+
+def candidate_model(record: dict, index: int) -> str:
+    """The body type this candidate's drawing is laid out for."""
+    chosen = (record.get("candidate_models") or {}).get(str(index))
+    return chosen if chosen in SKIN_MODELS else record["model"]
+
+
+def drawing_grid(record: dict, index: int) -> list | None:
+    entry = effective_overlay(record, index).get(AM.OVERLAY_KEY)
+    grid = entry.get("grid") if isinstance(entry, dict) else None
+    if isinstance(grid, list) and any(c for row in grid if isinstance(row, list) for c in row):
+        return grid
+    return None
+
+
+def drawing_payload(record: dict, index: int, model: str | None = None) -> dict:
+    """What the skin editor needs: the render without the drawing, the drawing,
+    and the attributes its style cards switch between."""
+    import base64
+    import io
+    from skinmaker import variants as V
+    body = model if model in SKIN_MODELS else candidate_model(record, index)
+    image, _flat, problems = render_candidate(
+        record, index, AM.without_overlay(effective_overlay(record, index)),
+        include_flat=False, model=body)
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    attrs = candidate_attributes(record, index)
+    photo = photo_attributes(record, index)
+    enums = {key: list(V.values_for(key)) if key in V.VARIANT_KEYS else list(A.ENUMS[key])
+             for key in STYLE_KEYS}
+    return {
+        "index": index,
+        "candidates": candidate_indices(record),
+        "model": body,
+        "saved_model": candidate_model(record, index),
+        "base": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii"),
+        "grid": drawing_grid(record, index),
+        "attributes": {key: attrs.get(key) for key in STYLE_KEYS},
+        "photo": {key: photo.get(key) for key in STYLE_KEYS},
+        "enums": enums,
+        "overrides": dict(record.get("attr_overrides") or {}),
+        "hat_color": record.get("hat_color"),
+        "revision": int(record.get("revision", 0)),
+        "problems": problems,
+    }
+
+
+def save_drawing(record: dict, index: int, grid: list | None, model: str | None = None) -> int:
+    """Store the editor's drawing in this candidate's own overlay (mask entries
+    are kept) and the body type it is laid out for. Returns the new revision."""
+    own = dict((record.get("overlays") or {}).get(str(index)) or {})
+    drawn = isinstance(grid, list) and any(c for row in grid if isinstance(row, list) for c in row)
+    if drawn:
+        own[AM.OVERLAY_KEY] = {"grid": grid}
+    elif AM.OVERLAY_KEY in (record.get("overlay") or {}):
+        # A legacy drawing in the shared overlay would show through: blank it.
+        own[AM.OVERLAY_KEY] = {"grid": []}
+    else:
+        own.pop(AM.OVERLAY_KEY, None)
+    if model in SKIN_MODELS:
+        models = dict(record.get("candidate_models") or {})
+        models[str(index)] = model
+        record["candidate_models"] = models
+    return save_candidate_overlay(record, index, own)
