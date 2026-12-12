@@ -12,6 +12,7 @@ import { compose, startingLayer } from '../editor/scene';
 import usePaint from '../editor/usePaint';
 import Workspace from '../editor/Workspace';
 import { NotFoundBody } from './NotFound';
+import useTitle from '../components/useTitle';
 
 const draftKey = (id) => `skinmaker.editor.${id || 'new'}`;
 
@@ -26,6 +27,7 @@ function readDraft(id) {
 export default function EditorPage() {
   const { id } = useParams();
   const editing = Boolean(id);
+  useTitle(editing ? '의상 수정' : '의상 만들기');
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();

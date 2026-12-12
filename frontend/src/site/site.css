@@ -320,7 +320,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 @media (max-width: 760px) {
   /* Row 1: brand, sign-in. Row 2: the two galleries and "make". The photo
      converter moves to the footer. */
-  .topbar { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; padding-top: 12px; padding-bottom: 8px; }
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding-top: 12px; padding-bottom: 8px; }
   .topbar-actions { display: contents; }
   .brand { grid-row: 1; grid-column: 1; align-self: center; font-size: 24px; }
   .brand::before { width: 20px; height: 20px; }
@@ -330,12 +330,23 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .topbar .btn-primary { grid-row: 2; grid-column: 2; align-self: center; min-height: 36px; margin-bottom: 8px; }
   .photo-link { display: none; }
   .footer-photo { display: inline; }
+  /* Fingers need room: the counts, hearts and sign-in grow to a 36 px target. */
+  .heart-btn, .download-count { min-height: 36px; min-width: 36px; }
+  .login-slot { min-height: 36px; display: inline-flex; align-items: center; }
+  .topnav { gap: 12px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .topnav a { white-space: nowrap; }
   .site main { width: calc(100% - 16px); margin: 14px auto 20px; padding: 22px 16px 28px; }
   .site h1 { font-size: 24px; }
   .detail { grid-template-columns: 1fr; gap: 24px; }
   .stage { height: 60vh; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 22px 12px; }
   .filters { margin: 20px 0; }
+}
+
+@media (max-width: 380px) {
+  .topbar { padding-left: 12px; padding-right: 12px; column-gap: 10px; }
+  .topbar .btn-primary { padding: 0 8px; }
+  .topnav { gap: 10px; }
 }
 
 /* ---- the editor (outfits on /create, photo skins on /edit/{id}) ----

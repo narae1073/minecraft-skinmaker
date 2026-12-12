@@ -19,6 +19,8 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -826,6 +828,34 @@ def spa_index():
 
 for _path in SPA_PATHS:
     app.add_api_route(_path, spa_index, methods=["GET"], include_in_schema=False)
+
+
+# An address no route knows (a typo, an old link) gets the app page, which shows
+# its own "page not found", instead of a bare JSON 404. API, file and editor
+# paths keep the JSON answer.
+_NOT_PAGES = ("/api/", "/static/", "/assets/", "/edit/lib/", "/fonts/")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def page_not_found(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if (exc.status_code == 404 and request.method == "GET" and not path.startswith(_NOT_PAGES)
+            and "." not in path.rsplit("/", 1)[-1]
+            and "text/html" in (request.headers.get("accept") or "")
+            and (FRONTEND_DIST / "index.html").is_file()):
+        return FileResponse(FRONTEND_DIST / "index.html", status_code=404, headers={"Cache-Control": "no-cache"})
+    return await http_exception_handler(request, exc)
+
+
+# Vite names every built file after its content, so a file under /assets/ never
+# changes: browsers and the CDN may keep it for a year. The page itself
+# (index.html) stays no-cache, so a deploy is picked up at once.
+@app.middleware("http")
+async def cache_built_assets(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/assets/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 def mount_frontend(application: FastAPI, dist: Path = FRONTEND_DIST) -> None:

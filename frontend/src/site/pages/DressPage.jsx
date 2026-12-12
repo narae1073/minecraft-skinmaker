@@ -9,6 +9,7 @@ import { useNotice } from '../components/notice';
 import { loadBases, loadImage, toDataURL } from '../editor/images';
 import PaintViewer from '../editor/PaintViewer';
 import { SLOT_ORDER, emptyWardrobe, fromLook, sameSlots, takeOff, toSlots, wear, worn } from '../dress/wardrobe';
+import useTitle from '../components/useTitle';
 
 const STORE = 'skinmaker.dress';
 const SOURCES = [
@@ -90,6 +91,7 @@ export default function DressPage() {
   const navigate = useNavigate();
   const notice = useNotice();
   const { user, login } = useAuth();
+  useTitle('입혀보기');
 
   const [bases, setBases] = useState(null);
   const [w, setW] = useState(null);

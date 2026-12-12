@@ -10,6 +10,7 @@ import ModerateButton from '../components/ModerateButton';
 import ReportForm from '../components/ReportForm';
 import Viewer from '../components/Viewer';
 import { NotFoundBody } from './NotFound';
+import useTitle from '../components/useTitle';
 
 export default function ItemPage() {
   const { id } = useParams();
@@ -27,6 +28,7 @@ export default function ItemPage() {
   }, [id]);
 
   const { item, error } = state;
+  useTitle(item?.name || (error ? '의상을 찾을 수 없어요' : null));
   if (error?.status === 404) return <NotFoundBody title="의상을 찾을 수 없어요" />;
   if (error) return <p className="page-error" role="alert">{error.message}</p>;
   if (!item) return <p className="page-loading">불러오는 중...</p>;
