@@ -26,7 +26,7 @@ would restyle the site; **user text must carry `data-i18n-skip`** (or a pattern
 with a function replacement) or the English locale rewrites words inside names
 ("네이비 줄Pattern 티"); free drawing crosses UV gaps
 (`compose.clear_unused`), and image routes must not end in `.png` (Cloudflare
-edge cache). Login needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and
+edge cache). The site's look is a Minecraft GUI (2026-12-12, `site/site.css`): dirt-tile page, one light-grey inventory panel per page, cards as item slots, stone/grass/redstone buttons, the pixel font everywhere at 16 px multiples. It is drawn in CSS plus `public/dirt-dark.png` only; do not add game art (the photo page's `wallpaper.png` is official key art and stays there). Login needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and
 `SKINMAKER_PUBLIC_URL` in the release `.env`; without them it is simply off.
 
 ## Where the work is right now (2026-11-29)
