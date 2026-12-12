@@ -533,6 +533,32 @@ def test_client_routes_serve_the_page_and_api_routes_do_not(tmp_path, monkeypatc
     assert client.get("/api/v1/nothing-here").status_code == 404
 
 
+def test_unknown_pages_get_the_app_page_with_a_404_and_assets_cache_for_a_year(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>app</title>")
+    monkeypatch.setattr(A, "FRONTEND_DIST", dist)
+    client = TestClient(A.app)
+    html = {"accept": "text/html,application/xhtml+xml"}
+    page = client.get("/no-such-page", headers=html)
+    assert page.status_code == 404 and "<title>app</title>" in page.text
+    # API, files and non-browser requests keep the JSON answer.
+    assert client.get("/api/v1/no-such-thing", headers=html).json() == {"detail": "Not Found"}
+    assert client.get("/no-such-page").json() == {"detail": "Not Found"}
+    assert client.get("/missing.png", headers=html).json() == {"detail": "Not Found"}
+    # Built files are content-named: cacheable for a year. The mount serves the real dist.
+    assets = A.REPO_ROOT / "frontend" / "dist" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    probe = assets / "cache-probe-test.js"
+    probe.write_text("1")
+    try:
+        r = client.get("/assets/cache-probe-test.js")
+        assert r.status_code == 200 and r.headers["cache-control"] == "public, max-age=31536000, immutable"
+    finally:
+        probe.unlink()
+    assert "immutable" not in client.get("/privacy").headers.get("cache-control", "")
+
+
 def test_the_privacy_page_is_served_without_the_app():
     r = TestClient(A.app).get("/privacy")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")

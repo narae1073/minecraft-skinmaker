@@ -13,6 +13,7 @@ import StylePanel from '../editor/StylePanel';
 import usePaint from '../editor/usePaint';
 import { gridToImage, imageToGrid, skinScene } from '../editor/skinScene';
 import Workspace from '../editor/Workspace';
+import useTitle from '../components/useTitle';
 
 const ERRORS = {
   403: '이 스킨은 만든 브라우저에서만 편집할 수 있어요.',
@@ -24,6 +25,7 @@ export default function SkinEditPage() {
   const [params] = useSearchParams();
   const index = Number(params.get('index')) || 1;
   const notice = useNotice();
+  useTitle('사진으로 만든 스킨');
 
   const [job, setJob] = useState(null);       // {model, attributes, enums, photo, hat_color, candidates}
   const [base, setBase] = useState(null);     // the photo skin, without the drawing

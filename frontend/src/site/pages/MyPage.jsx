@@ -4,6 +4,7 @@ import { api, get, loginHref } from '../api';
 import { useAuth } from '../auth';
 import Card from '../components/Card';
 import { useNotice } from '../components/notice';
+import useTitle from '../components/useTitle';
 
 const TABS = [
   { id: 'mine-items', label: '내 의상', kind: 'items', query: 'owner=me', empty: '아직 올린 의상이 없어요.' },
@@ -109,6 +110,7 @@ function Account() {
 export default function MyPage() {
   const { loading, user, login } = useAuth();
   const [tab, setTab] = useState(TABS[0]);
+  useTitle('내 페이지');
   if (loading) return <p className="page-loading">불러오는 중...</p>;
   if (!user) {
     return (

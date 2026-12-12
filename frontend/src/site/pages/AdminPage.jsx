@@ -4,6 +4,7 @@ import { api, get } from '../api';
 import { useAuth } from '../auth';
 import { Figure } from '../components/Card';
 import { useNotice } from '../components/notice';
+import useTitle from '../components/useTitle';
 
 const PATH = { item: 'items', outfit: 'outfits' };
 
@@ -14,6 +15,7 @@ export default function AdminPage() {
   const [reports, setReports] = useState(null);
   const [banned, setBanned] = useState([]);
   const [error, setError] = useState('');
+  useTitle('관리');
 
   const load = useCallback(async () => {
     try {

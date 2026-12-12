@@ -169,6 +169,7 @@ export const WEB_DICT = {
   '그 스킨을 찾을 수 없어요. 보관 기간이 지났을 수 있어요.': 'That skin was not found. It may have expired.',
   '스킨을 불러오는 중...': 'Loading the skin...', '저장했어요.': 'Saved.',
   '옷과 머리를 사진에서 읽은 대로 되돌릴까요? 직접 그린 그림은 그대로 남아요.': 'Put the clothes and hair back to what the photo showed? Your drawing stays.',
+  '내 페이지': 'My page', '코디 갤러리': 'Looks gallery',
   '스타일': 'Style', '스타일 종류': 'Style kinds', '안경': 'Glasses', '길이': 'Length', '모자를 지금 색으로': 'Hat in the current colour',
   '앞치마': 'Apron', '멜빵': 'Overalls', '후드 없음': 'No hood', '후드 올림': 'Hood up', '스커트': 'Skirt',
   '숏': 'Short', '보브': 'Bob', '롱 스트레이트': 'Long straight', '롱 웨이브': 'Long wavy', '컬리': 'Curly', '번': 'Bun',
@@ -231,6 +232,8 @@ export const WEB_PATTERNS = [
   [/^(.*) \(([A-Z])\)$/, (tr, name, key) => `${tr(name)} (${key})`],
   [/^붓 (\d)×(\d) \(\[ \]\)$/, 'Brush $1×$2 ([ ])'],
   [/^(머리|몸|팔|다리) (보이기|숨기기)$/, (tr, part, act) => `${act === '보이기' ? 'Show' : 'Hide'} ${tr(part).toLowerCase()}`],
+  // Page titles: a page name is translated, a user's outfit name is kept as written.
+  [/^(.+) · 스킨메이커$/, (tr, name) => `${Object.prototype.hasOwnProperty.call(WEB_DICT, name) ? tr(name) : name} · Skinmaker`],
   [/^후보 (\d+) · (.*)$/, (tr, n, rest) => `Candidate ${n} · ${tr(rest)}`],
   [/^미리보기를 만들지 못했어요: (.*)$/, (tr, why) => `Could not make the previews: ${tr(why)}`],
   [/^스킨을 받지 못했어요 \((\d+)\)$/, 'Could not get the skin ($1)'],

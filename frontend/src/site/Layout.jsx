@@ -31,6 +31,7 @@ export default function Layout() {
         <nav className="topnav" aria-label="갤러리">
           <NavLink to="/" end>의상</NavLink>
           <NavLink to="/outfits">코디</NavLink>
+          <NavLink to="/dress">입혀보기</NavLink>
         </nav>
         <div className="topbar-actions">
           <a className="photo-link" href="/photo">사진으로 만들기</a>

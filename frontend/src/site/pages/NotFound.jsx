@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
+import useTitle from '../components/useTitle';
 
 export function NotFoundBody({ title = '페이지를 찾을 수 없어요' }) {
+  useTitle(title);
   return (
     <div className="empty page-empty">
       <h1>{title}</h1>

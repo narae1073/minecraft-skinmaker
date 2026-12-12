@@ -57,7 +57,7 @@ html, body, #root {
 /* Restored Minecraft wallpaper (mobile override at the bottom). */
 html:root {
   background-color: #bfe3ff;
-  background-image: url('/wallpaper.png');
+  background-image: url('/wallpaper.webp');
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
@@ -150,5 +150,5 @@ code {
   :root { font-size: 16px; }
   h1 { font-size: 32px; margin: 18px 0; }
   h2 { font-size: 32px; }
-  html:root { background-image: url('/wallpaper-mobile.png'); }
+  html:root { background-image: url('/wallpaper-mobile.webp'); }
 }

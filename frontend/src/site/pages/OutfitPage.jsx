@@ -11,6 +11,7 @@ import ModerateButton from '../components/ModerateButton';
 import ReportForm from '../components/ReportForm';
 import Viewer from '../components/Viewer';
 import { NotFoundBody } from './NotFound';
+import useTitle from '../components/useTitle';
 
 export default function OutfitPage() {
   const { id } = useParams();
@@ -28,6 +29,7 @@ export default function OutfitPage() {
   }, [id]);
 
   const { outfit, error } = state;
+  useTitle(outfit?.name || (error ? '코디를 찾을 수 없어요' : null));
   if (error?.status === 404) return <NotFoundBody title="코디를 찾을 수 없어요" />;
   if (error) return <p className="page-error" role="alert">{error.message}</p>;
   if (!outfit) return <p className="page-loading">불러오는 중...</p>;

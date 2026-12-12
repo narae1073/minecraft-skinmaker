@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { get } from '../api';
 import { CATEGORIES, CATEGORY_LIST, SORTS } from '../categories';
 import Card from '../components/Card';
+import useTitle from '../components/useTitle';
 
 const COPY = {
   items: { title: '모두가 그린 마크 의상', lead: '마음에 드는 의상에 하트를 누르고, PNG로 받아 바로 입어 보세요.',
@@ -12,6 +13,7 @@ const COPY = {
 };
 
 export default function Gallery({ kind }) {
+  useTitle(kind === 'outfits' ? '코디 갤러리' : null);
   const [params, setParams] = useSearchParams();
   const category = kind === 'items' ? params.get('category') || '' : '';
   const sort = SORTS.some((s) => s.id === params.get('sort')) ? params.get('sort') : 'popular';
