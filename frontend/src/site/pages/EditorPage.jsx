@@ -8,7 +8,10 @@ import { useNotice } from '../components/notice';
 import AtlasCanvas from '../editor/AtlasCanvas';
 import { fromDataURL, loadBases, loadImage, loadLook, toDataURL } from '../editor/images';
 import PaintViewer from '../editor/PaintViewer';
-import { History, fill, getPixel, hexToRgb, isEmpty, paint, rgbToHex } from '../editor/pixels';
+import {
+  History, apply, brush, dyeAll, dyeOp, eraseOp, fill, footprint, getPixel, hexToRgb, isEmpty, meanLuma, rgbToHex,
+  setOp, shadeOp,
+} from '../editor/pixels';
 import { compose, startingLayer } from '../editor/scene';
 import { NotFoundBody } from './NotFound';
 
@@ -22,7 +25,16 @@ const TOOLS = [
   { id: 'eraser', label: '지우개', key: 'e' },
   { id: 'fill', label: '채우기', key: 'g' },
   { id: 'picker', label: '스포이트', key: 'i' },
+  { id: 'darken', label: '어둡게', key: 'd' },
+  { id: 'lighten', label: '밝게', key: 'l' },
+  { id: 'dye', label: '물들이기', key: 'r' },
 ];
+// Tools that take the brush size; fill and the eyedropper work on one texel.
+const BRUSHED = new Set(['pen', 'eraser', 'darken', 'lighten', 'dye']);
+// Tools that lay down the current colour (a swatch click switches to the pen otherwise).
+const COLOURED = new Set(['pen', 'fill', 'dye']);
+const SIZES = [1, 2, 3];
+const GRAIN = 0.07;
 const OTHERS = [
   { id: 'show', label: '보이기' },
   { id: 'dim', label: '흐리게' },
@@ -59,6 +71,8 @@ export default function EditorPage() {
   const [color, setColor] = useState('#3c44aa');
   const [recent, setRecent] = useState([]);
   const [mirror, setMirror] = useState(false);
+  const [size, setSize] = useState(1);
+  const [grain, setGrain] = useState(false);
   const [layer, setLayer] = useState('L1');
   const [others, setOthers] = useState('show');
   const [view, setView] = useState(null);
@@ -68,7 +82,7 @@ export default function EditorPage() {
 
   const drawing = useRef(blank());
   const history = useRef(new History());
-  const stroke = useRef({ active: false, changed: false });
+  const stroke = useRef({ active: false, changed: false, op: null, touched: null });
   const pristine = useRef(true);
 
   const base = useMemo(() => bases?.find((b) => b.id === meta.baseId) || null, [bases, meta.baseId]);
@@ -189,51 +203,88 @@ export default function EditorPage() {
 
   // ---- strokes -------------------------------------------------------------------------
   const rgb = useMemo(() => hexToRgb(color), [color]);
-  const applyAt = useCallback((i) => {
-    if (tool === 'pen') return paint(drawing.current, model, i, rgb, mirror);
-    if (tool === 'eraser') return paint(drawing.current, model, i, null, mirror);
-    return false;
-  }, [tool, model, rgb, mirror]);
+  // The op a stroke applies, fixed when it starts (dyeing reads the drawing's
+  // average brightness once, so a long stroke stays even).
+  const opFor = useCallback((t) => {
+    if (t === 'pen' || t === 'fill') return setOp(rgb, grain ? GRAIN : 0);
+    if (t === 'eraser') return eraseOp;
+    if (t === 'darken') return shadeOp(-1);
+    if (t === 'lighten') return shadeOp(1);
+    if (t === 'dye') {
+      const ref = meanLuma(drawing.current);
+      return ref === null ? null : dyeOp(rgb, ref);
+    }
+    return null;
+  }, [rgb, grain]);
+
+  const cursor = useCallback((i) => {
+    if (tool === 'picker') return [i];
+    if (tool === 'fill') return footprint(model, i, 1, mirror);
+    return footprint(model, i, size, mirror);
+  }, [tool, model, size, mirror]);
+
+  const pickAt = useCallback((i) => {
+    const px = getPixel(scene.full, i);
+    if (px[3] < 128) return false;
+    setColor(rgbToHex(px));
+    return true;
+  }, [scene]);
 
   const onStrokeStart = useCallback((i) => {
     if (tool === 'picker') {
-      const px = getPixel(scene.full, i);
-      if (px[3] >= 128) {
-        setColor(rgbToHex(px));
-        setTool('pen');
-      }
+      if (pickAt(i)) setTool('pen');
       return;
     }
+    const op = opFor(tool);
+    if (!op) return;
     history.current.push(drawing.current);
-    stroke.current = { active: true, changed: false };
+    stroke.current = { active: true, changed: false, op, touched: new Set() };
     const changed = tool === 'fill'
-      ? fill(drawing.current, model, i, rgb, mirror)
-      : applyAt(i);
+      ? fill(drawing.current, model, i, op, mirror)
+      : apply(drawing.current, model, brush(model, i, size), op, mirror, stroke.current.touched);
     if (changed) {
       stroke.current.changed = true;
       pristine.current = false;
       bump();
     }
-  }, [tool, scene, model, rgb, mirror, applyAt]);
+  }, [tool, model, mirror, size, opFor, pickAt]);
 
   const onStroke = useCallback((indices) => {
-    if (tool !== 'pen' && tool !== 'eraser') return;
+    const { active, op, touched } = stroke.current;
+    if (!active || !BRUSHED.has(tool)) return;
     let changed = false;
-    for (const i of indices) changed = applyAt(i) || changed;
+    for (const i of indices) changed = apply(drawing.current, model, brush(model, i, size), op, mirror, touched) || changed;
     if (changed) {
       stroke.current.changed = true;
       pristine.current = false;
       bump();
     }
-  }, [tool, applyAt]);
+  }, [tool, model, size, mirror]);
 
   const onStrokeEnd = useCallback(() => {
     if (!stroke.current.active) return;   // the eyedropper does not start a stroke
     if (!stroke.current.changed) history.current.undoStack.pop();
-    else if (tool !== 'eraser') setRecent((r) => [color, ...r.filter((c) => c !== color)].slice(0, 8));
-    stroke.current = { active: false, changed: false };
+    else if (COLOURED.has(tool)) setRecent((r) => [color, ...r.filter((c) => c !== color)].slice(0, 8));
+    stroke.current = { active: false, changed: false, op: null, touched: null };
     bump();
   }, [tool, color]);
+
+  const dyeEverything = () => {
+    const before = new Uint8ClampedArray(drawing.current);
+    if (!dyeAll(drawing.current, model, rgb)) {
+      notice('물들일 그림이 없어요. 먼저 칠해 주세요.', 'error');
+      return;
+    }
+    history.current.push(before);
+    pristine.current = false;
+    setRecent((r) => [color, ...r.filter((c) => c !== color)].slice(0, 8));
+    bump();
+  };
+
+  const chooseColor = (c) => {
+    setColor(c);
+    if (!COLOURED.has(tool)) setTool('pen');
+  };
 
   const undo = useCallback(() => {
     const prev = history.current.undo(drawing.current);
@@ -246,7 +297,7 @@ export default function EditorPage() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.closest('input, textarea, select')) return;
+      if (e.target.closest?.('input, textarea, select')) return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
@@ -254,6 +305,9 @@ export default function EditorPage() {
       const t = TOOLS.find((x) => x.key === k);
       if (t) setTool(t.id);
       if (k === 'm') setMirror((m) => !m);
+      if (k === 'n') setGrain((g) => !g);
+      if (k === '[') setSize((n) => Math.max(1, n - 1));
+      if (k === ']') setSize((n) => Math.min(SIZES.length, n + 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -310,6 +364,23 @@ export default function EditorPage() {
   if (!scene || authLoading) return <p className="page-loading">에디터를 준비하는 중...</p>;
 
   const cat = CATEGORIES[meta.category];
+  const toolButtons = TOOLS.map((t) => (
+    <button key={t.id} type="button" className="tool" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}
+      title={`${t.label} (${t.key.toUpperCase()})`}>
+      {t.label}
+    </button>
+  ));
+  const undoButtons = (
+    <>
+      <button type="button" className="tool" onClick={undo} disabled={!hist.undo} title="실행 취소 (Ctrl+Z)">되돌리기</button>
+      <button type="button" className="tool" onClick={redo} disabled={!hist.redo} title="다시 실행 (Ctrl+Shift+Z)">다시</button>
+    </>
+  );
+  const swatchList = [...recent, ...PALETTE.filter((c) => !recent.includes(c))];
+  const swatch = (c) => (
+    <button key={c} type="button" className="swatch-btn" style={{ background: c }} aria-label={`색 ${c}`}
+      aria-pressed={c === color} onClick={() => chooseColor(c)} />
+  );
   const bgValue = meta.lookId || meta.baseId;
   const label = `${meta.name || '새 의상'} 편집 화면`;
 
@@ -349,21 +420,25 @@ export default function EditorPage() {
 
       <div className="editor-body">
         <aside className="toolbox" aria-label="도구">
-          <div className="tool-group" role="group" aria-label="그리기 도구">
-            {TOOLS.map((t) => (
-              <button key={t.id} type="button" className="tool" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}
-                title={`${t.label} (${t.key.toUpperCase()})`}>
-                {t.label}
+          <div className="tool-group main-tools" role="group" aria-label="그리기 도구">{toolButtons}</div>
+          <div className="tool-group undo-tools" role="group" aria-label="실행 취소">{undoButtons}</div>
+          <div className="tool-group sizes" role="group" aria-label="붓 크기">
+            <span className="group-label">붓 크기</span>
+            {SIZES.map((n) => (
+              <button key={n} type="button" className="tool tool-size" aria-pressed={size === n} onClick={() => setSize(n)}
+                title={`붓 ${n}×${n} ([ ])`} disabled={!BRUSHED.has(tool)}>
+                <span className="size-dot" style={{ '--n': n }} aria-hidden="true" />
+                <span className="sr-only">{`${n}×${n}`}</span>
               </button>
             ))}
-          </div>
-          <div className="tool-group" role="group" aria-label="실행 취소">
-            <button type="button" className="tool" onClick={undo} disabled={!hist.undo} title="실행 취소 (Ctrl+Z)">되돌리기</button>
-            <button type="button" className="tool" onClick={redo} disabled={!hist.redo} title="다시 실행 (Ctrl+Shift+Z)">다시</button>
           </div>
           <label className="toggle">
             <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
             좌우 대칭 (M)
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={grain} onChange={(e) => setGrain(e.target.checked)} />
+            질감 넣기 (N)
           </label>
           <fieldset className="choice">
             <legend>3D에서 칠할 층</legend>
@@ -378,15 +453,12 @@ export default function EditorPage() {
           </fieldset>
           <div className="palette" role="group" aria-label="색">
             <label className="current-color">
-              <input type="color" value={color} onChange={(e) => { setColor(e.target.value); if (tool === 'eraser' || tool === 'picker') setTool('pen'); }} />
+              <input type="color" value={color} onChange={(e) => chooseColor(e.target.value)} />
               <span>{color}</span>
             </label>
-            <div className="swatches">
-              {[...recent, ...PALETTE.filter((c) => !recent.includes(c))].map((c) => (
-                <button key={c} type="button" className="swatch-btn" style={{ background: c }} aria-label={`색 ${c}`}
-                  aria-pressed={c === color} onClick={() => { setColor(c); if (tool !== 'fill') setTool('pen'); }} />
-              ))}
-            </div>
+            <div className="swatches">{swatchList.map(swatch)}</div>
+            <button type="button" className="tool dye-all" onClick={dyeEverything}
+              title="그림의 명암은 그대로 두고 색만 바꿔요">이 색으로 전체 물들이기</button>
           </div>
           <div className="tool-group start" role="group" aria-label="다시 시작">
             <button type="button" className="btn-text" onClick={() => restart(true)}>기본 옷에서 다시 시작</button>
@@ -400,7 +472,7 @@ export default function EditorPage() {
             <button type="button" aria-pressed={pane === '2d'} onClick={() => setPane('2d')}>펼친 그림</button>
           </div>
           <section className={`pane pane-3d${pane === '3d' ? ' is-open' : ''}`} aria-label="3D">
-            <PaintViewer image={scene.shown} model={model} layer={layer} view={view}
+            <PaintViewer image={scene.shown} model={model} layer={layer} view={view} cursor={cursor}
               onStrokeStart={onStrokeStart} onStroke={onStroke} onStrokeEnd={onStrokeEnd} label={label} />
             <div className="view-buttons" role="group" aria-label="방향">
               {[['front', '앞'], ['back', '뒤'], ['left', '왼쪽'], ['right', '오른쪽']].map(([v, l]) => (
@@ -410,10 +482,20 @@ export default function EditorPage() {
             <p className="pane-hint">왼쪽 버튼(한 손가락)으로 칠하고, 오른쪽 버튼(두 손가락)으로 돌려요.</p>
           </section>
           <section className={`pane pane-2d${pane === '2d' ? ' is-open' : ''}`} aria-label="펼친 그림">
-            <AtlasCanvas image={scene.shown} model={model} mirror={mirror}
+            <AtlasCanvas image={scene.shown} model={model} cursor={cursor} onPick={pickAt}
               onStrokeStart={onStrokeStart} onStroke={onStroke} onStrokeEnd={onStrokeEnd} label={label} />
-            <p className="pane-hint">회색 칸은 스킨이 쓰지 않는 자리예요. 파란 바둑판은 바깥 층(겉옷·머리 볼륨)이에요.</p>
+            <p className="pane-hint">회색 칸은 스킨이 쓰지 않는 자리예요. 파란 바둑판은 바깥 층(겉옷·머리 볼륨)이에요. 오른쪽 버튼으로 색을 집어요.</p>
           </section>
+        </div>
+      </div>
+
+      {/* Phones: the tools, undo and colours stay at the bottom of the screen while you paint. */}
+      <div className="quickbar" role="toolbar" aria-label="빠른 도구">
+        <div className="quickbar-row">{toolButtons}</div>
+        <div className="quickbar-colors">
+          <input type="color" className="quick-color" value={color} aria-label="색 고르기" onChange={(e) => chooseColor(e.target.value)} />
+          <div className="quickbar-row">{swatchList.slice(0, 12).map(swatch)}</div>
+          {undoButtons}
         </div>
       </div>
     </div>

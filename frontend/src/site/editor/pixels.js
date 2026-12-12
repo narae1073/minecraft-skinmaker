@@ -49,25 +49,135 @@ export function getPixel(image, i) {
   return [image[i * 4], image[i * 4 + 1], image[i * 4 + 2], image[i * 4 + 3]];
 }
 
-// Paint (rgba) or erase (null) texel i, and its mirror when asked. Unused
-// texels are never touched. Returns true when something changed.
-export function paint(image, model, i, rgba, mirror = false) {
-  let changed = false;
-  const targets = [i];
-  if (mirror) {
-    const m = mirrorIndex(model, i);
-    if (m !== null && m !== i) targets.push(m);
+// ---- operations ---------------------------------------------------------------
+// An op takes a texel's current [r, g, b, a] and returns the new value, or null
+// to leave it alone. Shading and dyeing only touch painted texels.
+
+const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+export const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+// noise (0..1): each texel gets a slightly different brightness, the grain that
+// makes cloth and hair read as a Minecraft texture instead of a flat fill.
+export function jitter(rgb, noise = 0, rand = Math.random) {
+  if (!noise) return rgb;
+  const f = 1 + (rand() * 2 - 1) * noise;
+  return rgb.map((c) => clamp(c * f));
+}
+
+export const setOp = (rgb, noise = 0) => () => [...jitter(rgb, noise), 255];
+export const eraseOp = () => [0, 0, 0, 0];
+
+// dir < 0 darkens a step, dir > 0 lightens a step.
+export function shadeRgb(rgb, dir) {
+  return dir < 0 ? rgb.map((c) => clamp(c * 0.85)) : rgb.map((c) => clamp(c + (255 - c) * 0.18));
+}
+export const shadeOp = (dir) => (px) => (px[3] < 128 ? null : [...shadeRgb(px.slice(0, 3), dir), 255]);
+
+// Recolour while keeping the shading: every texel becomes the target colour,
+// moved by how much brighter or darker it was than the drawing's average.
+export function dyeRgb(rgb, target, ref) {
+  const delta = luma(rgb) - ref;
+  return target.map((c) => clamp(c + delta));
+}
+export const dyeOp = (target, ref) => (px) => (px[3] < 128 ? null : [...dyeRgb(px.slice(0, 3), target, ref), 255]);
+
+// The average brightness of the painted texels (null when nothing is painted).
+export function meanLuma(image) {
+  let sum = 0;
+  let n = 0;
+  for (let p = 0; p < image.length; p += 4) {
+    if (image[p + 3] < 128) continue;
+    sum += luma([image[p], image[p + 1], image[p + 2]]);
+    n += 1;
   }
-  const value = rgba ? [rgba[0], rgba[1], rgba[2], 255] : [0, 0, 0, 0];
-  for (const t of targets) {
+  return n ? sum / n : null;
+}
+
+// The texels themselves plus their mirrors, without repeats.
+export function withMirror(model, indices) {
+  const out = new Set(indices);
+  for (const i of indices) {
+    const m = mirrorIndex(model, i);
+    if (m !== null) out.add(m);
+  }
+  return [...out];
+}
+
+// Apply op to the texels (and their mirrors when asked). Unused texels are
+// never touched. touched, a Set kept for one stroke, stops a drag from shading
+// or re-graining a texel it already passed over. Returns true when something changed.
+export function apply(image, model, indices, op, mirror = false, touched = null) {
+  let changed = false;
+  for (const t of mirror ? withMirror(model, indices) : indices) {
     if (!isUsed(model, t)) continue;
+    if (touched) {
+      if (touched.has(t)) continue;
+      touched.add(t);
+    }
+    const next = op(getPixel(image, t));
+    if (!next) continue;
     const p = t * 4;
-    if (image[p] !== value[0] || image[p + 1] !== value[1] || image[p + 2] !== value[2] || image[p + 3] !== value[3]) {
-      image.set(value, p);
+    if (image[p] !== next[0] || image[p + 1] !== next[1] || image[p + 2] !== next[2] || image[p + 3] !== next[3]) {
+      image.set(next, p);
       changed = true;
     }
   }
   return changed;
+}
+
+// Paint (rgba) or erase (null) texel i, and its mirror when asked.
+export function paint(image, model, i, rgba, mirror = false) {
+  return apply(image, model, [i], rgba ? setOp(rgba) : eraseOp, mirror);
+}
+
+// The square brush of `size` texels around i, kept inside i's face so a big
+// brush never spills across a UV seam onto an unrelated part.
+export function brush(model, i, size = 1) {
+  const t = texelMap(model).get(i);
+  if (!t) return [];
+  const [fx, fy, fw, fh] = t.rect;
+  const x = i % TEXTURE;
+  const y = Math.floor(i / TEXTURE);
+  const lo = -Math.floor((size - 1) / 2);
+  const out = [];
+  for (let dy = lo; dy < lo + size; dy++) {
+    for (let dx = lo; dx < lo + size; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= fx && nx < fx + fw && ny >= fy && ny < fy + fh) out.push(ny * TEXTURE + nx);
+    }
+  }
+  return out;
+}
+
+// What a click at i would change: the brush, mirrored when asked.
+export function footprint(model, i, size = 1, mirror = false) {
+  const b = brush(model, i, size);
+  return mirror ? withMirror(model, b) : b;
+}
+
+// A copy of the image with the texels under the cursor marked: dark texels
+// lighten, light ones darken, empty ones turn a pale grey, so the mark shows on any colour.
+export function highlight(image, indices) {
+  if (!indices?.length) return image;
+  const out = new Uint8ClampedArray(image);
+  for (const i of indices) {
+    const p = i * 4;
+    if (out[p + 3] < 128) {
+      out.set([235, 235, 235, 255], p);
+      continue;
+    }
+    const light = luma([out[p], out[p + 1], out[p + 2]]) > 140;
+    for (let c = 0; c < 3; c++) out[p + c] = light ? out[p + c] * 0.45 : out[p + c] + (255 - out[p + c]) * 0.55;
+  }
+  return out;
+}
+
+// Dye every painted texel of the drawing (see dyeRgb).
+export function dyeAll(image, model, target) {
+  const ref = meanLuma(image);
+  if (ref === null) return false;
+  return apply(image, model, [...texelMap(model).keys()], dyeOp(target, ref));
 }
 
 // Texels on the straight line between two atlas points (Bresenham), so a fast
@@ -91,12 +201,11 @@ export function line(x0, y0, x1, y1) {
   return out;
 }
 
-// Flood fill within one face: every texel connected to i with the same colour
-// (transparent counts as a colour) becomes rgba (or is erased). Mirrored when asked.
-export function fill(image, model, i, rgba, mirror = false) {
-  const map = texelMap(model);
-  const start = map.get(i);
-  if (!start) return false;
+// The texels connected to i inside its face that have i's exact colour
+// (transparent counts as a colour).
+export function fillRegion(image, model, i) {
+  const start = texelMap(model).get(i);
+  if (!start) return [];
   const [fx, fy, fw, fh] = start.rect;
   const target = getPixel(image, i).join(',');
   const seen = new Set([i]);
@@ -115,9 +224,14 @@ export function fill(image, model, i, rgba, mirror = false) {
       if (getPixel(image, n).join(',') === target) queue.push(n);
     }
   }
-  let changed = false;
-  for (const t of region) changed = paint(image, model, t, rgba, mirror) || changed;
-  return changed;
+  return region;
+}
+
+// Flood fill within one face with a colour (rgb), nothing (null) or an op.
+// Mirrored when asked.
+export function fill(image, model, i, what, mirror = false) {
+  const op = typeof what === 'function' ? what : what ? setOp(what) : eraseOp;
+  return apply(image, model, fillRegion(image, model, i), op, mirror);
 }
 
 export function isEmpty(image) {
