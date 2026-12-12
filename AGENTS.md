@@ -309,9 +309,13 @@ that exposes the Gemini key client-side, and keep the upload/rate limits in
   `skinmaker/attribute_seeds.py` (procedural seeds),
   `skinmaker/mask_publish.py` (selective publish), asset in
   `assets/attribute_masks.json`. Policy and A/B method: `docs/attribute-masks.md`.
-- Developer editors: `tools/mask_editor/` (standalone) and the job editor
-  (`/edit/{id}`). Note `EDITOR_LIB_FILES` in `backend/app.py`: the job route
-  serves an allowlist, so a new editor module must be added there.
+- Editors: ONE user editor in the site app (2026-12-12) serves outfits
+  (`/create`, `/items/:id/edit`) and photo skins (`/edit/{id}` ->
+  `site/pages/SkinEditPage.jsx`, API `GET/PUT /api/v1/jobs/{id}/drawing`); the
+  drawing is the job's `overlay` grid over the render without it, styles are
+  picture cards (`/variants`). The old vanilla editor `tools/mask_editor/` is
+  the developer mask editor and still opens a job at `/edit/{id}?legacy=1`;
+  `EDITOR_LIB_FILES` in `backend/app.py` is that route's allowlist.
 - Design history: `docs/superpowers/`, `docs/ledger/`.
 
 ## Browser QA (headless Chrome)
@@ -342,11 +346,10 @@ Getting this wrong is the biggest time sink in a session — follow the order.
   (~3.5 min, 907 tests) once before merging. CI (`test`, `test-windows`, `web`)
   is ~2 min; wait on it with `gh pr checks <n> --watch` rather than a sleep.
 - **After deploying an editor change, open the real `/edit/{id}` and check it
-  boots**: every `/edit/lib/*.js` the page imports must return 200 (the job
-  route serves an allowlist, unlike the standalone dev server), and the console
-  must be clean. A single 404 in that module graph leaves the atlas and the
-  attribute panel blank with no visible error. `npm`/standalone checks do not
-  cover this.
+  boots** (a demo job: `POST /api/v1/jobs/demo`): the photo skin, the style
+  cards and the console. For the legacy mask editor (`?legacy=1`) every
+  `/edit/lib/*.js` it imports must also return 200 (an allowlist): a single 404
+  in that module graph blanks it with no visible error.
 
 ## Handoff
 

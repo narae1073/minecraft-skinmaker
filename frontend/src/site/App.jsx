@@ -11,6 +11,7 @@ import OutfitPage from './pages/OutfitPage';
 // three.js comes with the editor; keep it out of the gallery's first load.
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const DressPage = lazy(() => import('./pages/DressPage'));
+const SkinEditPage = lazy(() => import('./pages/SkinEditPage'));
 const editor = (
   <Suspense fallback={<p className="page-loading">에디터를 준비하는 중...</p>}>
     <EditorPage />
@@ -35,6 +36,11 @@ export default function App() {
         <Route path="create" element={editor} />
         <Route path="items/:id/edit" element={editor} />
         <Route path="dress" element={dressUp} />
+        <Route path="edit/:token" element={(
+          <Suspense fallback={<p className="page-loading">에디터를 준비하는 중...</p>}>
+            <SkinEditPage />
+          </Suspense>
+        )} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

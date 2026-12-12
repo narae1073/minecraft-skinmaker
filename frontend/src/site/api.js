@@ -36,6 +36,23 @@ export async function api(method, url, body) {
 
 export const get = (url) => api('GET', url);
 
+// The skin-job routes (/api/v1/jobs/...) answer plain JSON, not {status, data}.
+export async function jobApi(method, url, body) {
+  const init = { method, credentials: 'same-origin', headers: {} };
+  if (method !== 'GET') {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body ?? {});
+  }
+  let res;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new ApiError('서버에 연결하지 못했어요. 인터넷 연결을 확인해주세요.', 0, 'network');
+  }
+  if (!res.ok) throw await failure(res);
+  return res.json();
+}
+
 // The download routes answer a POST with the skin as an attachment (that POST is
 // what counts as a download). Save it under the name the server gives.
 export async function download(url, fallbackName = 'skin', body) {

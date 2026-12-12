@@ -157,3 +157,36 @@ describe('editor scene', async () => {
     expect(isEmpty(startingLayer(base, 'hat'))).toBe(true);
   });
 });
+
+describe('skin editor scene', async () => {
+  const { gridToImage, imageToGrid, skinScene } = await import('./skinScene');
+  const solid = (rgb) => { const a = blank(); for (let i = 0; i < 4096; i++) a.set([...rgb, 255], i * 4); return a; };
+
+  it('round-trips the drawing through the stored grid', () => {
+    const img = blank();
+    img.set([10, 20, 30, 255], at(8, 8) * 4);
+    const grid = imageToGrid(img);
+    expect(grid).toHaveLength(64);
+    expect(grid[8][8]).toEqual([10, 20, 30, 255]);
+    expect(grid[0][0]).toBeNull();
+    expect(gridToImage(grid)).toEqual(img);
+    expect(imageToGrid(blank())).toBeNull();
+    expect(gridToImage(null)).toEqual(blank());
+  });
+
+  it('stamps the drawing on the photo skin and fades or hides the rest', () => {
+    const base = solid([100, 100, 100]);
+    const drawing = blank();
+    drawing.set([200, 0, 0, 255], at(8, 8) * 4);
+    const { full, shown } = skinScene(base, drawing, 'show');
+    expect(getPixel(full, at(8, 8))).toEqual([200, 0, 0, 255]);
+    expect(getPixel(full, at(9, 8))).toEqual([100, 100, 100, 255]);
+    expect(shown).toBe(full);
+    const dim = skinScene(base, drawing, 'dim').shown;
+    expect(getPixel(dim, at(8, 8))).toEqual([200, 0, 0, 255]);
+    expect(getPixel(dim, at(9, 8))[0]).toBeGreaterThan(100);
+    const hide = skinScene(base, drawing, 'hide');
+    expect(getPixel(hide.shown, at(9, 8))[3]).toBe(0);
+    expect(getPixel(hide.full, at(9, 8))[3]).toBe(255);   // the eyedropper still reads the skin
+  });
+});

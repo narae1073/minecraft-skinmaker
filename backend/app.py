@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from backend import jobs as JOBS
 from backend import stats as STATS
 from backend.community.routes import router as community_router
+from skinmaker import attribute_masks as AM
 from skinmaker import job_codec as JC
 from backend.features import job_editor_on
 from backend.limits import RateLimiter, client_ip, max_upload_bytes
@@ -672,6 +673,47 @@ async def job_variants(token: str, request: Request):
                                     "skin": V.png_data_url(it["image"])} for it in items]}
 
 
+@app.get("/api/v1/jobs/{token}/drawing")
+async def job_drawing(token: str, request: Request, index: int = 1, model: str | None = None):
+    """The skin editor's start: this skin rendered without its drawing, the
+    drawing itself (64x64 grid of null | [r, g, b, a]) and its style attributes."""
+    record = _job_for_owner(request, token)
+    if JOBS.candidate(record, index) is None:
+        fail(404, "not_found", "그 후보가 없어요.")
+    if model is not None and model not in JOBS.SKIN_MODELS:
+        fail(400, "bad_model", "체형은 classic 또는 slim 이어야 해요.")
+    if not _render_limiter.allow(client_ip(request)):
+        fail(429, "rate_limited", "잠시 후 다시 시도해주세요.")
+    payload = await asyncio.to_thread(JOBS.drawing_payload, record, index, model)
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
+
+
+@app.put("/api/v1/jobs/{token}/drawing")
+async def job_drawing_put(token: str, request: Request):
+    """Save the skin editor's drawing (and the body type it is drawn for)."""
+    _require_json(request)
+    record = _job_for_owner(request, token)
+    body = await request.json()
+    if not isinstance(body, dict):
+        fail(400, "bad_drawing", "JSON 객체가 필요해요.")
+    index = _candidate_index(body.get("index"))
+    if JOBS.candidate(record, index) is None:
+        fail(404, "not_found", "그 후보가 없어요.")
+    grid = body.get("grid")
+    if grid is not None:
+        if not isinstance(grid, list) or len(grid) != 64:
+            fail(400, "bad_drawing", "그림은 64x64 이어야 해요.")
+        errors = JOBS.validate_masks({AM.OVERLAY_KEY: {"grid": grid}}, JOBS.EDITOR_BODY_MAX_BYTES)
+        if errors:
+            fail(400, "bad_drawing", "; ".join(errors[:5]))
+    model = body.get("model")
+    if model is not None and model not in JOBS.SKIN_MODELS:
+        fail(400, "bad_model", "체형은 classic 또는 slim 이어야 해요.")
+    revision = JOBS.save_drawing(record, index, grid, model)
+    JOBS.save_record(record)
+    return {"ok": True, "revision": revision, "index": index, "model": JOBS.candidate_model(record, index)}
+
+
 @app.post("/api/v1/jobs/{token}/render")
 async def job_render(token: str, request: Request):
     _require_json(request)
@@ -712,7 +754,9 @@ body[data-job] #comboTitle, body[data-job] #comboPanel, body[data-job] #srcBtn, 
 
 
 @app.get("/edit/{token}")
-def job_editor_page(token: str, request: Request, index: int = 1):
+def job_editor_page(token: str, request: Request, index: int = 1, legacy: int = 0):
+    """The site's editor (the React app, which reads /api/v1/jobs/{token}/drawing).
+    ``?legacy=1`` still opens the old mask editor on this skin."""
     if not job_editor_on():
         return HTMLResponse("<!doctype html><meta charset=utf-8><p>스킨 편집 기능이 현재 꺼져 있어요.</p>",
                             status_code=404)
@@ -722,6 +766,8 @@ def job_editor_page(token: str, request: Request, index: int = 1):
                             status_code=403)
     if JOBS.candidate(record, index) is None:
         return HTMLResponse("<!doctype html><meta charset=utf-8><p>그 후보가 없어요.</p>", status_code=404)
+    if not legacy:
+        return spa_index()
     html = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
     html = html.replace("/static/", "/edit/lib/")
     # Job mode saves to this skin's overlay, not the developer draft file.

@@ -15,9 +15,12 @@ const MESHES = [
   ['lleg', 'l_leg', 0, [-0.25, 0.75, 0]], ['lleg2', 'l_leg', 1, [-0.25, 0.75, 0]],
   ['leg', 'r_leg', 0, [0.25, 0.75, 0]], ['leg2', 'r_leg', 1, [0.25, 0.75, 0]],
 ];
+// The body-part toggles (보기 > 부위) hide whole groups, to reach an inner arm.
+const GROUP = { head: 'head', body: 'body', r_arm: 'arms', l_arm: 'arms', r_leg: 'legs', l_leg: 'legs' };
+const NONE = new Set();
 const NO_RAYCAST = () => null;
 
-function Character({ image, model, layer, painting, paintable, onStrokeStart, onStroke, onHover }) {
+function Character({ image, model, layer, hidden = NONE, painting, paintable, onStrokeStart, onStroke, onHover }) {
   const { armX, geos } = useMemo(() => characterGeometries(model), [model]);
   const canvas = useMemo(() => {
     const c = document.createElement('canvas');
@@ -67,7 +70,7 @@ function Character({ image, model, layer, painting, paintable, onStrokeStart, on
 
   return (
     <group position={[0, -2, 0]}>
-      {MESHES.map(([key, part, l, pos]) => {
+      {MESHES.filter(([, part]) => !hidden.has(GROUP[part])).map(([key, part, l, pos]) => {
         const position = pos === 'left' ? [-armX, 2.25, 0] : pos === 'right' ? [armX, 2.25, 0] : pos;
         const active = paintable && l === (layer === 'L2' ? 1 : 0);
         return (
@@ -103,13 +106,13 @@ function CameraRig({ view, controls }) {
 // With paintable={false} it is a plain viewer: any button or finger turns it.
 // cursor(i) -> the texels a click at i would change; they are marked while the
 // mouse is over the character.
-export default function PaintViewer({ image, model, layer = 'L2', view, paintable = true, cursor, onStrokeStart, onStroke, onStrokeEnd, label }) {
+export default function PaintViewer({ image, model, layer = 'L2', hidden, view, paintable = true, cursor, onStrokeStart, onStroke, onStrokeEnd, label, children }) {
   const painting = useRef(false);
   const controls = useRef(null);
   const [hover, setHover] = useState(null);
   const shown = useMemo(
-    () => (hover === null || !cursor ? image : highlight(image, cursor(hover))),
-    [image, hover, cursor],
+    () => (hover === null || !cursor || !paintable ? image : highlight(image, cursor(hover))),
+    [image, hover, cursor, paintable],
   );
   useEffect(() => {
     const end = () => {
@@ -131,7 +134,7 @@ export default function PaintViewer({ image, model, layer = 'L2', view, paintabl
         <ambientLight intensity={1.1} />
         <directionalLight position={[4, 8, 6]} intensity={1.8} />
         <directionalLight position={[-4, 4, -6]} intensity={0.7} />
-        <Character image={shown} model={model} layer={layer} painting={painting} paintable={paintable}
+        <Character image={shown} model={model} layer={layer} hidden={hidden} painting={painting} paintable={paintable}
           onStrokeStart={onStrokeStart} onStroke={onStroke} onHover={paintable ? setHover : undefined} />
         <OrbitControls
           ref={controls}
@@ -147,6 +150,7 @@ export default function PaintViewer({ image, model, layer = 'L2', view, paintabl
         />
         <CameraRig view={view} controls={controls} />
       </Canvas>
+      {children}
     </div>
   );
 }

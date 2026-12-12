@@ -19,7 +19,11 @@ composition (done: `assets/bases/`, `compose.dress`, browser twin
 frontend shell and gallery (done: `frontend/src/site/`), 4 pixel editor (done:
 `/create`, `/items/:id/edit`, `frontend/src/site/editor/`; since 2026-12-12 also
 darken/lighten/recolour brushes, brush sizes 1-3 kept inside a face, a texture
-toggle, a 3D hover cursor and a fixed phone toolbar `.quickbar`), 5 dress-up and
+toggle, a 3D hover cursor and a fixed phone toolbar `.quickbar`; the same editor
+now opens photo skins at `/edit/{id}` in the old mask editor's layout (flat skin |
+tool rail | 3D | side panel, `editor/Workspace.jsx` + `usePaint.js`), with picture-card
+styles, body type, part toggles and "back to the photo estimate" instead of the
+attribute dropdowns; the old editor stays at `/edit/{id}?legacy=1`), 5 dress-up and
 looks (done: `/dress`, `frontend/src/site/dress/`), 6 admin page and backups
 (done: `/admin`, `skinmaker-backup.timer` daily, `/privacy`). Traps already met: the site and the photo page are
 **separate entries** (`main.jsx` picks `site/main.jsx` or `photoMain.jsx` by path,
@@ -461,8 +465,8 @@ guessed `sleep`.** CI is ~2-3 minutes; a deploy well under a minute.
 
 ## After deploying an editor change
 
-Open the real `/edit/{id}` and confirm it boots: every `/edit/lib/*.js` must
-return 200 and the console must be clean. The job route serves an **allowlist**,
-so a new editor module that is not added to `EDITOR_LIB_FILES` in
-`backend/app.py` blanks the atlas and attribute panel with no visible error.
-`npm` and the standalone dev server do not catch this.
+Open the real `/edit/{id}` (the site editor) and confirm the photo skin, the
+style cards and a clean console. The legacy mask editor at `/edit/{id}?legacy=1`
+is served from an **allowlist**: a module not added to `EDITOR_LIB_FILES` in
+`backend/app.py` blanks it with no visible error, and `npm` and the standalone
+dev server do not catch this.
