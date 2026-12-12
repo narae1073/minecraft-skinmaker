@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import jobs as JOBS
 from backend import stats as STATS
+from backend.community import share as SHARE
 from backend.community.routes import router as community_router
 from skinmaker import attribute_masks as AM
 from skinmaker import job_codec as JC
@@ -769,7 +770,7 @@ def job_editor_page(token: str, request: Request, index: int = 1, legacy: int = 
     if JOBS.candidate(record, index) is None:
         return HTMLResponse("<!doctype html><meta charset=utf-8><p>그 후보가 없어요.</p>", status_code=404)
     if not legacy:
-        return spa_index()
+        return spa_index(request)
     html = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
     html = html.replace("/static/", "/edit/lib/")
     # Job mode saves to this skin's overlay, not the developer draft file.
@@ -803,11 +804,11 @@ def job_editor_asset(name: str):
 
 
 app.include_router(community_router)
+app.include_router(SHARE.router)
 
 # Client-side routes of the community site. A reload or a shared link on any of
 # them must get the page itself; StaticFiles(html=True) only does that for "/".
-SPA_PATHS = ("/create", "/dress", "/me", "/photo", "/admin", "/outfits",
-             "/items/{rest:path}", "/outfits/{rest:path}")
+SPA_PATHS = ("/", "/create", "/dress", "/me", "/photo", "/admin", "/outfits")
 # A plain server page, not part of the app: Google's consent screen links to it,
 # so it must load without JavaScript.
 PRIVACY_PAGE = ROOT / "pages" / "privacy.html"
@@ -819,15 +820,24 @@ def privacy_page():
                         headers={"Cache-Control": "public, max-age=300"})
 
 
-def spa_index():
-    index = FRONTEND_DIST / "index.html"
-    if not index.is_file():
-        raise HTTPException(404, "Not Found")
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+def spa_index(request: Request):
+    """The app page, with the site's link-preview tags (backend/community/share.py)."""
+    return SHARE.page(request, FRONTEND_DIST / "index.html")
 
 
 for _path in SPA_PATHS:
     app.add_api_route(_path, spa_index, methods=["GET"], include_in_schema=False)
+
+
+@app.get("/items/{rest:path}", include_in_schema=False)
+def item_page(rest: str, request: Request):
+    """An outfit's page: its own preview (name, author, picture) when shared."""
+    return SHARE.page(request, FRONTEND_DIST / "index.html", "items", rest)
+
+
+@app.get("/outfits/{rest:path}", include_in_schema=False)
+def outfit_page(rest: str, request: Request):
+    return SHARE.page(request, FRONTEND_DIST / "index.html", "outfits", rest)
 
 
 # An address no route knows (a typo, an old link) gets the app page, which shows
@@ -843,7 +853,7 @@ async def page_not_found(request: Request, exc: StarletteHTTPException):
             and "." not in path.rsplit("/", 1)[-1]
             and "text/html" in (request.headers.get("accept") or "")
             and (FRONTEND_DIST / "index.html").is_file()):
-        return FileResponse(FRONTEND_DIST / "index.html", status_code=404, headers={"Cache-Control": "no-cache"})
+        return SHARE.page(request, FRONTEND_DIST / "index.html", status_code=404)
     return await http_exception_handler(request, exc)
 
 
