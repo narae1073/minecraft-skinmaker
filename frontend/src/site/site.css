@@ -129,8 +129,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .photo-link { color: var(--light-soft) !important; text-decoration: none; text-shadow: 2px 2px 0 #000; }
 .photo-link:hover { color: var(--hover-text) !important; text-decoration: underline; }
 .login-slot { min-width: 64px; color: var(--light); text-shadow: 2px 2px 0 #000; }
-.login-link { background: none; border: 0; padding: 0; cursor: pointer; color: #8fd0ff; text-decoration: none; text-shadow: 2px 2px 0 #000; }
-.login-link:hover { color: var(--hover-text); }
+.login-link { background: none; border: 0; padding: 0; cursor: pointer; color: #8fd0ff !important; text-decoration: none; text-shadow: 2px 2px 0 #000; }
+.login-link:hover { color: var(--hover-text) !important; }
 .me-link { color: var(--light) !important; text-decoration: none; }
 .me-link:hover { color: var(--hover-text) !important; text-decoration: underline; }
 .login-off { color: var(--light-soft); }
