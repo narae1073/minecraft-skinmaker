@@ -9,8 +9,55 @@ const COPY = {
   items: { title: '모두가 그린 마크 의상', lead: '마음에 드는 의상에 하트를 누르고, PNG로 받아 바로 입어 보세요.',
     empty: '아직 올라온 의상이 없어요. 첫 의상을 그려 보세요.' },
   outfits: { title: '맞춰 입은 코디', lead: '여러 의상을 한 캐릭터에 입힌 조합이에요.',
-    empty: '아직 올라온 코디가 없어요.' },
+    empty: '아직 올라온 코디가 없어요. 입혀보기에서 의상을 골라 첫 코디를 올려 보세요.' },
 };
+
+const QUICK = ['hair', 'top', 'bottom', 'shoes'];
+
+// An empty gallery is the first thing a new visitor sees: instead of "nothing
+// here", the three ways in, and the default clothes to start drawing from.
+function StartPanel() {
+  return (
+    <section className="start-panel" aria-labelledby="start-title">
+      <div className="start-bases" aria-hidden="true">
+        <img src="/api/v1/bases/a/thumb" alt="" />
+        <img src="/api/v1/bases/b/thumb" alt="" />
+      </div>
+      <div className="start-body">
+        <h2 id="start-title">아직 올라온 의상이 없어요. 첫 의상을 올려 보세요!</h2>
+        <ul className="start-ways">
+          <li>
+            <a className="start-way" href="/photo">
+              <span className="start-way-title">사진으로 스킨 만들기</span>
+              <span>사진 한 장으로 내 캐릭터 스킨을 만들고, 에디터에서 다듬어요.</span>
+            </a>
+          </li>
+          <li>
+            <Link className="start-way" to="/create">
+              <span className="start-way-title">의상 그리기</span>
+              <span>기본 옷에서 시작해 픽셀로 칠하고, 갤러리에 올려요.</span>
+            </Link>
+          </li>
+          <li>
+            <Link className="start-way" to="/dress">
+              <span className="start-way-title">입혀보기</span>
+              <span>기본 캐릭터에 옷을 바꿔 입혀 보고, 코디로 올려요.</span>
+            </Link>
+          </li>
+        </ul>
+        <div className="start-quick">
+          <span>기본 옷에서 바로 그리기</span>
+          {QUICK.map((id) => (
+            <Link key={id} className="chip" style={{ '--dye': CATEGORIES[id].dye }} to={`/create?category=${id}`}>
+              <span className="swatch" aria-hidden="true" />
+              {CATEGORIES[id].label}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function Gallery({ kind }) {
   useTitle(kind === 'outfits' ? '코디 갤러리' : null);
@@ -86,10 +133,14 @@ export default function Gallery({ kind }) {
         </div>
       )}
       {!state.error && !state.loading && state.list.length === 0 && (
-        <div className="empty">
-          <p>{category ? `${CATEGORIES[category].label} 카테고리에는 아직 의상이 없어요.` : copy.empty}</p>
-          {kind === 'items' && <Link className="btn btn-primary" to="/create">의상 만들기</Link>}
-        </div>
+        kind === 'items' && !category ? <StartPanel /> : (
+          <div className="empty">
+            <p>{category ? `${CATEGORIES[category].label} 카테고리에는 아직 의상이 없어요.` : copy.empty}</p>
+            {kind === 'items'
+              ? <Link className="btn btn-primary" to={`/create?category=${category}`}>{`${CATEGORIES[category].label} 그리기`}</Link>
+              : <Link className="btn btn-primary" to="/dress">입혀보기</Link>}
+          </div>
+        )
       )}
       <div className="grid" aria-busy={state.loading}>
         {state.list.map((t) => <Card key={t.id} kind={kind} target={t} onChange={replace} />)}

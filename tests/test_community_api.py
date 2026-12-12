@@ -665,3 +665,67 @@ def test_admins_see_hidden_items_and_can_hide_any(monkeypatch):
     assert seen["hidden"] is True and seen["mine"] is False
     assert mod.get(f"/api/v1/items/{item_id}/thumb").status_code == 200
     assert TestClient(A.app).get(f"/api/v1/items/{item_id}").status_code == 404
+
+
+# ---- link previews (2026-12-12) ------------------------------------------------------
+
+def _app_page(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir(exist_ok=True)
+    (dist / "index.html").write_text("<!doctype html><html><head><title>스킨메이커</title></head><body></body></html>",
+                                     encoding="utf-8")
+    monkeypatch.setattr(A, "FRONTEND_DIST", dist)
+
+
+def _og(html: str) -> dict:
+    import re
+    return dict(re.findall(r'<meta (?:property|name)="([^"]+)" content="([^"]*)" />', html))
+
+
+def test_shared_links_carry_the_outfits_name_author_and_picture(tmp_path, monkeypatch):
+    _app_page(tmp_path, monkeypatch)
+    owner = login("sharer")
+    owner.put("/api/v1/me", json={"name": "도트공방"})
+    made = make_item(owner, name='파란 <후드> & "티"', category="top")
+    look = owner.post("/api/v1/outfits", json={"name": "주말 룩", "base": "a", "slots": {"top": made["id"]}})
+    assert look.status_code == 200, look.text
+    look_id = look.json()["data"]["outfit"]["id"]
+    # Set after posting: an https address makes the session cookie Secure, which
+    # the plain-http test client would no longer send.
+    monkeypatch.setenv("SKINMAKER_PUBLIC_URL", "https://skin.example")
+    crawler = TestClient(A.app)   # no cookie, no JavaScript
+    page = crawler.get(f"/items/{made['id']}")
+    assert page.status_code == 200
+    og = _og(page.text)
+    assert og["og:title"] == '파란 &lt;후드&gt; &amp; &quot;티&quot; · 스킨메이커'
+    assert "도트공방님이 그린 상의" in og["og:description"]
+    assert og["og:image"].startswith(f"https://skin.example/api/v1/og/items/{made['id']}?v=")
+    assert og["og:url"] == f"https://skin.example/items/{made['id']}"
+    assert "<title>파란 &lt;후드&gt;" in page.text and "<후드>" not in page.text
+    picture = crawler.get(og["og:image"].replace("https://skin.example", "").replace("&amp;", "&"))
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(picture.content)).size == (1200, 630)
+
+    og = _og(crawler.get(f"/outfits/{look_id}").text)
+    assert og["og:title"] == "주말 룩 · 스킨메이커" and "도트공방님의 코디" in og["og:description"]
+    assert crawler.get(f"/api/v1/og/outfits/{look_id}").status_code == 200
+
+
+def test_a_hidden_or_missing_outfit_shares_only_the_site_preview(tmp_path, monkeypatch):
+    _app_page(tmp_path, monkeypatch)
+    monkeypatch.setenv("SKINMAKER_ADMIN_EMAILS", "mod@example.com")
+    owner = login("hider")
+    item_id = make_item(owner, name="비밀 의상")["id"]
+    mod = login("mod2", "mod@example.com")
+    assert mod.post(f"/api/v1/admin/items/{item_id}/hidden", json={"hidden": True}).status_code == 200
+    crawler = TestClient(A.app)
+    for path in (f"/items/{item_id}", "/items/nothing-here", f"/items/{item_id}/edit", "/", "/dress"):
+        page = crawler.get(path)
+        assert page.status_code == 200, path
+        og = _og(page.text)
+        assert og["og:title"] == "스킨메이커 · 마크 의상 갤러리", path
+        assert og["og:image"].endswith("/api/v1/og/site") and "비밀" not in page.text, path
+    assert crawler.get(f"/api/v1/og/items/{item_id}").status_code == 404
+    site = crawler.get("/api/v1/og/site")
+    assert site.status_code == 200 and Image.open(io.BytesIO(site.content)).size == (1200, 630)
+    assert crawler.get("/api/v1/bases/a/thumb").status_code == 200

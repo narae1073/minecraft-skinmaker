@@ -181,6 +181,11 @@ def bases_list():
 
 @router.get("/api/v1/bases/{base_id}/{layer}")
 def bases_layer(base_id: str, layer: str):
+    if base_id in CO.base_ids() and layer == "thumb":
+        # The base in its default clothes, front and back (the gallery's card picture).
+        base = CO.load_base(base_id)
+        data = _cached_thumb(("base", base_id), lambda: CO.thumbnail(CO.dress(base, []), base.model))
+        return Response(content=data, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
     if base_id not in CO.base_ids() or layer not in ("body",) + CO.DEFAULT_LAYERS:
         fail(404, "not_found", "찾을 수 없어요.")
     return Response(content=IM.encode(CO.load_base(base_id).layers[layer]), media_type="image/png",
