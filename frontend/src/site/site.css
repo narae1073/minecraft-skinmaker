@@ -378,6 +378,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
   box-shadow: inset -3px -3px 0 rgb(0 0 0 / .22), inset 3px 3px 0 rgb(255 255 255 / .18);
 }
 .swatch-btn[aria-pressed="true"] { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 5px #000; position: relative; z-index: 1; }
+.sizes { align-items: center; }
+.group-label { color: #3f3f3f; margin-right: 4px; }
+.tool-size { width: 40px; padding: 0; display: inline-grid; place-items: center; }
+.size-dot { width: calc(var(--n) * 5px + 1px); height: calc(var(--n) * 5px + 1px); background: currentColor; box-shadow: 2px 2px 0 rgb(0 0 0 / .45); }
+.dye-all { width: 100%; }
 .start { flex-direction: column; align-items: flex-start; gap: 2px; padding-top: 10px; border-top: 2px solid var(--line); }
 
 .canvases { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 512px); gap: 24px; align-items: start; }
@@ -402,11 +407,38 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .pane { display: none; }
   .pane.is-open { display: flex; }
 }
+/* The phone toolbar: hidden on wide screens, where the toolbox is beside the canvas. */
+.quickbar { display: none; }
+
 @media (max-width: 760px) {
+  .editor { padding-bottom: 112px; }
+  .toolbox .main-tools, .toolbox .undo-tools { display: none; }
+  .quickbar {
+    --focus: #ffff55;
+    display: flex; flex-direction: column; gap: 6px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: rgb(10 8 6 / .94); border-top: 2px solid #000;
+    box-shadow: inset 0 4px 0 #4b8a2c;
+  }
+  /* Rows scroll sideways; the faded right edge says there is more. */
+  .quickbar-row {
+    display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 24px 2px 0;
+    overflow-x: auto; scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  }
+  .quickbar-row::-webkit-scrollbar { display: none; }
+  .quickbar-colors { display: flex; align-items: center; gap: 6px; }
+  .quickbar-colors .quickbar-row { flex: 1; }
+  .quickbar .tool { flex-shrink: 0; min-height: 38px; padding: 0 10px; }
+  .quickbar .swatch-btn { flex-shrink: 0; width: 30px; height: 30px; aspect-ratio: auto; }
+  .quickbar .swatch-btn[aria-pressed="true"] { outline-color: #ffff55; }
+  .quick-color { flex-shrink: 0; width: 38px; height: 34px; padding: 0; border: 2px solid #fff; background: none; }
+  .site:has(.quickbar) .notice-region { bottom: 124px; }
   .editor-body { grid-template-columns: 1fr; }
   .canvases { order: -1; }
   .toolbox { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .palette, .tool-group:first-child { grid-column: 1 / -1; }
+  .palette, .toolbox .sizes { grid-column: 1 / -1; }
   /* Narrow and tall would crop the arms (the camera's field of view is vertical). */
   .paint-viewer { height: min(62vh, 110vw); }
   .editor-bar-actions { width: 100%; justify-content: space-between; margin-left: 0; }

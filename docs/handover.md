@@ -17,7 +17,9 @@ download counts and reports. Stages: 1 backend (done: `backend/community/`,
 composition (done: `assets/bases/`, `compose.dress`, browser twin
 `frontend/src/community/compose.js` pinned by `compose_parity.json`), 3 new
 frontend shell and gallery (done: `frontend/src/site/`), 4 pixel editor (done:
-`/create`, `/items/:id/edit`, `frontend/src/site/editor/`), 5 dress-up and
+`/create`, `/items/:id/edit`, `frontend/src/site/editor/`; since 2026-12-12 also
+darken/lighten/recolour brushes, brush sizes 1-3 kept inside a face, a texture
+toggle, a 3D hover cursor and a fixed phone toolbar `.quickbar`), 5 dress-up and
 looks (done: `/dress`, `frontend/src/site/dress/`), 6 admin page and backups
 (done: `/admin`, `skinmaker-backup.timer` daily, `/privacy`). Traps already met: the site and the photo page are
 **separate entries** (`main.jsx` picks `site/main.jsx` or `photoMain.jsx` by path,

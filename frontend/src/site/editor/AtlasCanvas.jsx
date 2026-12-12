@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TEXTURE, layout, usedMask } from '../../community/compose';
-import { line, mirrorIndex } from './pixels';
+import { line } from './pixels';
 
 const SCALE = 8;
 const SIZE = TEXTURE * SCALE;
@@ -8,7 +8,9 @@ const SIZE = TEXTURE * SCALE;
 // The flat 64x64 skin, drawn 8x. Every texel a face reads is paintable; the
 // gaps between faces are shaded and refuse paint. Outer-layer (L2) texels that
 // are still empty show a blue-tinted checker, so the two layers stay apart.
-export default function AtlasCanvas({ image, model, mirror, onStrokeStart, onStroke, onStrokeEnd, label }) {
+// cursor(i) -> the texels a click at i would change (outlined under the mouse);
+// the right button picks the colour under it (onPick).
+export default function AtlasCanvas({ image, model, cursor, onStrokeStart, onStroke, onStrokeEnd, onPick, label }) {
   const ref = useRef(null);
   const last = useRef(null);
   const [hover, setHover] = useState(null);
@@ -29,17 +31,17 @@ export default function AtlasCanvas({ image, model, mirror, onStrokeStart, onStr
       const y = Math.floor(i / TEXTURE);
       const a = image[i * 4 + 3];
       if (!used[i]) {
-        ctx.fillStyle = '#c3c8d2';
+        ctx.fillStyle = '#9d9d9d';
       } else if (a >= 128) {
         ctx.fillStyle = `rgb(${image[i * 4]},${image[i * 4 + 1]},${image[i * 4 + 2]})`;
       } else {
         const even = (x + y) % 2 === 0;
-        ctx.fillStyle = outer[i] ? (even ? '#eef3ff' : '#dfe7fa') : (even ? '#ffffff' : '#eceef3');
+        ctx.fillStyle = outer[i] ? (even ? '#dfe6f7' : '#ccd6ee') : (even ? '#efefef' : '#dedede');
       }
       ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
     }
     // Face outlines.
-    ctx.strokeStyle = 'rgba(28, 34, 51, 0.35)';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
     ctx.lineWidth = 1;
     for (const part of Object.values(layout(model))) {
       for (const [x, y, w, h] of Object.values(part.faces)) {
@@ -47,18 +49,19 @@ export default function AtlasCanvas({ image, model, mirror, onStrokeStart, onStr
       }
     }
     if (hover !== null) {
-      const marks = [hover];
-      if (mirror) {
-        const m = mirrorIndex(model, hover);
-        if (m !== null && m !== hover) marks.push(m);
-      }
-      marks.forEach((i, n) => {
-        ctx.strokeStyle = n === 0 ? '#1c2233' : '#2546a8';
+      const marks = cursor ? cursor(hover) : [hover];
+      for (const i of marks) {
+        const x = (i % TEXTURE) * SCALE;
+        const y = Math.floor(i / TEXTURE) * SCALE;
+        ctx.strokeStyle = '#000';
         ctx.lineWidth = 2;
-        ctx.strokeRect((i % TEXTURE) * SCALE + 1, Math.floor(i / TEXTURE) * SCALE + 1, SCALE - 2, SCALE - 2);
-      });
+        ctx.strokeRect(x + 1, y + 1, SCALE - 2, SCALE - 2);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 2.5, y + 2.5, SCALE - 5, SCALE - 5);
+      }
     }
-  }, [image, model, hover, mirror]);
+  }, [image, model, hover, cursor]);
 
   const texel = (e) => {
     const r = ref.current.getBoundingClientRect();
@@ -69,9 +72,13 @@ export default function AtlasCanvas({ image, model, mirror, onStrokeStart, onStr
   };
 
   const down = (e) => {
-    if (e.button !== 0) return;
     const p = texel(e);
     if (!p) return;
+    if (e.button === 2) {
+      onPick?.(p[1] * TEXTURE + p[0]);
+      return;
+    }
+    if (e.button !== 0) return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic or already released pointer */ }
     last.current = p;
     onStrokeStart(p[1] * TEXTURE + p[0]);
@@ -104,6 +111,7 @@ export default function AtlasCanvas({ image, model, mirror, onStrokeStart, onStr
       onPointerUp={up}
       onPointerCancel={up}
       onPointerLeave={() => setHover(null)}
+      onContextMenu={(e) => e.preventDefault()}
     />
   );
 }

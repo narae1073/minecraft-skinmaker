@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { TEXTURE } from '../../community/compose';
-import { texelFromUV } from './pixels';
+import { highlight, texelFromUV } from './pixels';
 import { characterGeometries } from '../../skinModel';
 
 // Mesh -> [part, layer] and its place on the body (same as Skin3DViewer).
@@ -17,7 +17,7 @@ const MESHES = [
 ];
 const NO_RAYCAST = () => null;
 
-function Character({ image, model, layer, painting, paintable, onStrokeStart, onStroke }) {
+function Character({ image, model, layer, painting, paintable, onStrokeStart, onStroke, onHover }) {
   const { armX, geos } = useMemo(() => characterGeometries(model), [model]);
   const canvas = useMemo(() => {
     const c = document.createElement('canvas');
@@ -56,10 +56,13 @@ function Character({ image, model, layer, painting, paintable, onStrokeStart, on
       onStrokeStart(hit(e));
     },
     onPointerMove: (e) => {
+      // A mouse or pen shows where the brush will land; a finger has no hover.
+      if (e.pointerType !== 'touch') onHover?.(hit(e));
       if (!painting.current) return;
       e.stopPropagation();
       onStroke([hit(e)]);
     },
+    onPointerOut: () => onHover?.(null),
   } : {});
 
   return (
@@ -98,9 +101,16 @@ function CameraRig({ view, controls }) {
 
 // Left button / one finger paints; right button / two fingers turn and zoom.
 // With paintable={false} it is a plain viewer: any button or finger turns it.
-export default function PaintViewer({ image, model, layer = 'L2', view, paintable = true, onStrokeStart, onStroke, onStrokeEnd, label }) {
+// cursor(i) -> the texels a click at i would change; they are marked while the
+// mouse is over the character.
+export default function PaintViewer({ image, model, layer = 'L2', view, paintable = true, cursor, onStrokeStart, onStroke, onStrokeEnd, label }) {
   const painting = useRef(false);
   const controls = useRef(null);
+  const [hover, setHover] = useState(null);
+  const shown = useMemo(
+    () => (hover === null || !cursor ? image : highlight(image, cursor(hover))),
+    [image, hover, cursor],
+  );
   useEffect(() => {
     const end = () => {
       if (!painting.current) return;
@@ -121,8 +131,8 @@ export default function PaintViewer({ image, model, layer = 'L2', view, paintabl
         <ambientLight intensity={1.1} />
         <directionalLight position={[4, 8, 6]} intensity={1.8} />
         <directionalLight position={[-4, 4, -6]} intensity={0.7} />
-        <Character image={image} model={model} layer={layer} painting={painting} paintable={paintable}
-          onStrokeStart={onStrokeStart} onStroke={onStroke} />
+        <Character image={shown} model={model} layer={layer} painting={painting} paintable={paintable}
+          onStrokeStart={onStrokeStart} onStroke={onStroke} onHover={paintable ? setHover : undefined} />
         <OrbitControls
           ref={controls}
           enablePan={false}

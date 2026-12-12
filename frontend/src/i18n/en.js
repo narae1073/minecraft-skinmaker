@@ -148,6 +148,12 @@ export const WEB_DICT = {
   '저장하려면 로그인해야 해요. 그림은 이 브라우저에 남아 있어요.': 'Sign in to save. Your drawing stays in this browser.',
   '의상을 고쳤어요.': 'Outfit updated.', '의상을 올렸어요.': 'Outfit posted.',
   '저장하지 않은 그림을 버리고 처음부터 시작할까요?': 'Discard the unsaved drawing and start over?',
+  '어둡게': 'Darken', '밝게': 'Lighten', '물들이기': 'Recolour', '붓 크기': 'Brush size', '질감 넣기 (N)': 'Add texture (N)',
+  '이 색으로 전체 물들이기': 'Recolour everything with this colour', '그림의 명암은 그대로 두고 색만 바꿔요': 'Changes the colour and keeps the shading',
+  '물들일 그림이 없어요. 먼저 칠해 주세요.': 'There is nothing to recolour yet. Paint something first.',
+  '빠른 도구': 'Quick tools', '색 고르기': 'Pick a colour',
+  '회색 칸은 스킨이 쓰지 않는 자리예요. 파란 바둑판은 바깥 층(겉옷·머리 볼륨)이에요. 오른쪽 버튼으로 색을 집어요.':
+    'Grey cells are not used by the skin. The blue checks are the outer layer (jackets, hair volume). Right-click to pick a colour.',
   '기본 A': 'Base A', '기본 B': 'Base B', '새 의상': 'New outfit',
   // Dress-up (2026-12-11)
   '입혀보기를 열 수 없어요': 'Dress-up cannot open', '캐릭터를 준비하는 중...': 'Getting the character ready...',
@@ -202,6 +208,7 @@ export const WEB_PATTERNS = [
   [/^(.*) \((보통|얇은) 팔\)$/, (tr, name, w) => `${tr(name)} (${w === '보통' ? 'regular' : 'slim'} arms)`],
   [/^색 (#[0-9a-f]{6})$/, 'Colour $1'],
   [/^(.*) \(([A-Z])\)$/, (tr, name, key) => `${tr(name)} (${key})`],
+  [/^붓 (\d)×(\d) \(\[ \]\)$/, 'Brush $1×$2 ([ ])'],
   [/^(.*) 편집 화면$/, (tr, name) => `Editing ${name}`],
   [/^(.*) 고르기$/, (tr, cat) => `Choose ${tr(cat).toLowerCase()}`],
   [/^(.*) 그리기$/, (tr, cat) => `Draw ${tr(cat).toLowerCase()}`],
