@@ -305,12 +305,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 24px; padding: 18px max(20px, calc((100% - 1180px) / 2));
   background: rgb(10 8 6 / .82); border-top: 2px solid #000;
 }
-.site-footer a { color: var(--light-soft); text-shadow: 2px 2px 0 #000; }
+.site-footer { flex-wrap: wrap; row-gap: 10px; }
+.site-footer a { color: var(--light-soft); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 .site-footer a:hover { color: var(--hover-text); }
 .footer-photo { display: none; }
 .lang-toggle {
   margin-left: auto; background: var(--stone); border: 2px solid #000; box-shadow: var(--btn-bevel); border-radius: 0;
-  padding: 4px 12px; cursor: pointer; color: #fff; text-shadow: 2px 2px 0 #3f3f3f;
+  padding: 4px 12px; cursor: pointer; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; white-space: nowrap;
 }
 .lang-toggle:hover { background: #8a8a8a; color: var(--hover-text); }
 
