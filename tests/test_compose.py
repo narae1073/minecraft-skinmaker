@@ -203,3 +203,16 @@ def test_the_browser_parity_fixture_still_matches_this_module():
     spec.loader.exec_module(module)
     committed = json.loads((root / "tests" / "fixtures" / "compose_parity.json").read_text(encoding="utf-8"))
     assert module.build() == committed, "run scripts/make_compose_fixture.py and commit the fixture"
+
+
+@pytest.mark.parametrize("base_id", ["a", "b"])
+def test_the_base_body_keeps_no_hair_on_its_head(base_id):
+    """A hair texel under each ear was taken for an eyebrow and stayed on the body, so
+    it showed as a dark dot under any hair that leaves the ears free (2026-12-28)."""
+    base = CO.load_base(base_id)
+    layout = get_layout(base.model)
+    body = base.layers["body"]
+    for name in ("right", "left", "back", "top"):
+        f = layout.face("head", name, 0)
+        lums = [sum(body.getpixel((f.x + u, f.y + v))[:3]) / 3 for v in range(f.h) for u in range(f.w)]
+        assert min(lums) > 0.85 * max(lums), (base_id, name, min(lums), max(lums))

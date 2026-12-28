@@ -205,10 +205,13 @@ def build(base_id: str, spec: dict) -> dict[str, Image.Image]:
     shoes = cut(bare_render, shoe_mask)
 
     # Hair. On the head's inner layer the eyebrows also take the hair colour, and
-    # they belong to the face: they are the hair-coloured head cells of the
-    # short-haired bare render that are not hair.
-    head_l1 = Image.new("L", (64, 64), 0)
-    head_l1.paste(255, (0, 0, 32, 16))
+    # they belong to the face: they are the hair-coloured FRONT cells of the
+    # short-haired bare render that are not hair. Front only: the hair masks also
+    # add cells the renderer does not report as hair, and one under each ear was
+    # taken for an eyebrow and stayed on the body as a dark dot (2026-12-28).
+    face = get_layout(model).face("head", "front", 0)
+    front_l1 = Image.new("L", (64, 64), 0)
+    front_l1.paste(255, (face.x, face.y, face.x + face.w, face.y + face.h))
 
     def hair_mask_for(values: dict) -> tuple[Image.Image, Image.Image]:
         cells: set = set()
@@ -217,7 +220,7 @@ def build(base_id: str, spec: dict) -> dict[str, Image.Image]:
         return image, colour, head_cells_mask(cells, model)
 
     _short_img, short_colour, short_cells = hair_mask_for(bare)
-    eyebrows = ImageChops.subtract(ImageChops.multiply(short_colour, head_l1), short_cells)
+    eyebrows = ImageChops.subtract(ImageChops.multiply(short_colour, front_l1), short_cells)
     short_mask = ImageChops.subtract(ImageChops.lighter(short_colour, short_cells), eyebrows)
 
     with_hair = {**bare, "hair_style": v["hair_style"], "hair_length": v["hair_length"]}
