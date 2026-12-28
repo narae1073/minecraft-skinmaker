@@ -45,7 +45,9 @@ shoe colour swapped for two sentinels). Traps it handles:
 - With `bottom_garment=none` the renderer draws measured trousers unless the
   observed colours say the legs are bare (`lower_body_bare`).
 - Eyebrows take the hair colour: they are the hair-coloured head cells of the
-  short-haired bare render that are not hair, and stay on the body.
+  short-haired bare render that are not hair, and stay on the body. Front face
+  only: a mask-added hair cell under each ear once passed for an eyebrow and left
+  a dark dot (2026-12-28).
 - A long style draws the face around its strands, so the body takes its face
   from the short-haired render.
 - A skirt without a measured hem is a 2-row band; `skirt_hem_rows: 6` makes it

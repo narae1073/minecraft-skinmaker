@@ -114,6 +114,24 @@ after the masks), not the old flat bright block. The masks own every body face a
 every length for these styles, so the procedural ponytail strip and curly drape
 never show through.
 
+### Photo hair fixes (2026-12-28)
+
+Owner request, after the gallery hair items were redrawn:
+- **Lighten hair with `render.hair_shade`, never `shade`.** `shade` mixes in
+  white for factors above 1, which is grey on dark hair (dusty crown, grey bun).
+  `hair_shade` keeps the hue and caps the gain (`HAIR_LIFT_GAIN`); strand tones
+  scale the same way and stop at `HAIR_TONE_FLOOR` (they used to reach black).
+- Masks: pixie has a full hairline and a fringe swept from a parting (the old
+  diagonal bared the forehead up to the crown); bob and curly lost the skin
+  notches over the eyes; bun has a lower hairline and side locks; long_wavy lost
+  its loose cells; short/pixie show length at the nape (`body.back`), not as a
+  strip under the chin. `ponytail` and `long_straight` masks are untouched.
+- Cells a mask adds take the same strand tones as the rest of the head.
+- The base characters were regenerated: the generator took a hair cell under each
+  ear for an eyebrow, which left a dark dot on the body.
+- The gallery's hair items are separate drawings in the community store; they do
+  not follow these masks.
+
 ## Top garment styling: `skinmaker/garments.py` (2026-12-03)
 
 Every top used to be one flat block with the generic structure tags (one

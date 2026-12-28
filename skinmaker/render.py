@@ -285,6 +285,52 @@ def bottom_row(v: int) -> int:
     return 7 - v
 
 
+# The darkest strand keeps this share of its face's brightness. The tone deltas are
+# absolute, so on dark hair the lower rows fell to near black: a hard dark band
+# across the sides and back (2026-12-28).
+HAIR_TONE_FLOOR = 0.5
+
+
+def _luma(c: Color) -> float:
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _at_luma(c: Color, target: float) -> Color:
+    """``c`` at another brightness with its hue and saturation kept."""
+    target = max(0.0, min(255.0, target))
+    luma = _luma(c)
+    if luma < 1.0:
+        g = int(round(target))
+        return (g, g, g, c[3])
+    k = target / luma
+    top = max(c[:3])
+    if top * k <= 255.0:
+        return tuple(int(round(ch * k)) for ch in c[:3]) + (c[3],)
+    # Light hair: as bright as the hue goes, the rest towards white.
+    full = tuple(ch * 255.0 / top for ch in c[:3])
+    left = _luma(full + (255,))
+    t = min(1.0, (target - left) / (255.0 - left)) if left < 255.0 else 0.0
+    return tuple(int(round(ch + (255.0 - ch) * t)) for ch in full) + (c[3],)
+
+
+# How much a lit hair cell may gain, as a multiple of the factor's own lift. Mixing
+# in white nearly doubled the brightness of dark hair; with the hue kept, that
+# much light turns brown hair orange.
+HAIR_LIFT_GAIN = 1.8
+
+
+def hair_shade(c: Color, factor: float) -> Color:
+    """``shade`` for hair: a lit cell keeps its hue, and dark hair stays dark.
+
+    ``shade`` lightens by mixing in white. On dark hair that is grey, not light:
+    the crown (1.12) looked dusty and the bun (1.32) was a grey block
+    (owner report 2026-12-28)."""
+    out = shade(c, factor)
+    if factor <= 1.0:
+        return out
+    return _at_luma(c, min(_luma(out), _luma(c) * (1.0 + (factor - 1.0) * HAIR_LIFT_GAIN)))
+
+
 def _hair_tone(hair_c: Color, face_name: str, u: int, v: int, tones: dict | None) -> Color:
     """Hair colour for one head cell: face shade + reference L1 luma delta.
 
@@ -293,16 +339,16 @@ def _hair_tone(hair_c: Color, face_name: str, u: int, v: int, tones: dict | None
     vanish on dark hair). The pack's count-weighted effective span is ~17
     (L1_TONE_PACK_SPAN, measured on the rendered sides/back), so deltas
     scale by target(luma) / 17.
-    No tone map -> the old flat shade, byte-identical.
+    No tone map -> the flat face shade.
     """
-    c = shade(hair_c, FACE_SHADE[face_name])
+    c = hair_shade(hair_c, FACE_SHADE[face_name])
     t = (tones or {}).get("faces", {}).get(face_name)
     if not t or v >= len(t) or u >= len(t[v]) or not t[v][u]:
         return c
-    luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    luma = _luma(c)
     target = L1_TONE_SPAN_DARK + (L1_TONE_SPAN_LIGHT - L1_TONE_SPAN_DARK) * min(1.0, luma / 160.0)
     d = t[v][u] * target / L1_TONE_PACK_SPAN
-    return tuple(max(0, min(255, int(round(ch + d)))) for ch in c[:3]) + (c[3],)
+    return _at_luma(c, max(luma * HAIR_TONE_FLOOR, luma + d))
 
 
 def render_head(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes, stencil=None,
@@ -896,7 +942,7 @@ def _l2_color(hair_c: Color, face_name: str, tone: int = 100) -> Color:
     # Reference tone maps are relative to their own face median. Damp them so
     # they read as strands, not as large bright/dark patches.
     mul = L2_LIFT * (1.0 + (tone - 100) / 100.0 * 0.80)
-    return shade(shade(hair_c, FACE_SHADE[face_name]), mul)
+    return hair_shade(hair_shade(hair_c, FACE_SHADE[face_name]), mul)
 
 
 def hood_variant(seed: str) -> int:
@@ -1100,7 +1146,7 @@ def _template_head_l2(canvas: SkinCanvas, colors: dict[str, Color], stencil, tmp
                 if bit and allowed(face_name, u, v):
                     # Same tone as the L1 cell beneath (reference ratio 1.00).
                     c = _hair_tone(hair_c, face_name, u, v, tones)
-                    canvas.put("head", face_name, u, v, shade(c, lift) if lift != 1.0 else c, 1)
+                    canvas.put("head", face_name, u, v, hair_shade(c, lift) if lift != 1.0 else c, 1)
 
 
 def _legacy_head_l2(canvas, put, stencil, hair_length: str, length: str, style: str,
@@ -1201,7 +1247,7 @@ def _hair_mask_grid(masks, attrs: Attributes, face: str, layer: str, part: str =
 
 
 def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
-                     masks: dict, style: str, hair_cells: set) -> None:
+                     masks: dict, style: str, hair_cells: set, tones: dict | None = None) -> None:
     """Clip/add head hair and beard from the general attribute masks.
 
     Hair masks are keyed by hair_style.value and/or hair_length.value; when both
@@ -1223,10 +1269,11 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
             for v, row in enumerate(l1):
                 for u, bit in enumerate(row):
                     if bit and not covered(u, v):
-                        # Keep the pipeline's strand shading on cells it already
-                        # painted as hair; flat colour only for added cells.
+                        # Cells the pipeline already painted keep their strand
+                        # shading; added cells take the same tone map, so a mask
+                        # edit does not leave a flat patch in the strands.
                         if (face, u, v) not in hair_cells:
-                            canvas.put("head", face, u, v, shade(hair_c, FACE_SHADE.get(face, 1.0)), 0)
+                            canvas.put("head", face, u, v, _hair_tone(hair_c, face, u, v, tones), 0)
                     elif (face, u, v) in hair_cells:
                         canvas.put("head", face, u, v, shade(skin_c, FACE_SHADE.get(face, 1.0)), 0)
         l2 = _hair_mask_grid(masks, attrs, face, "L2", "head", style)
@@ -1235,7 +1282,8 @@ def apply_head_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attrib
                 for u, bit in enumerate(row):
                     if bit and not covered(u, v):
                         if canvas.get("head", face, u, v, 1)[3] == 0:
-                            canvas.put("head", face, u, v, _l2_color(hair_c, face), 1)
+                            canvas.put("head", face, u, v,
+                                       hair_shade(_hair_tone(hair_c, face, u, v, tones), L2_LIFT), 1)
                     else:
                         canvas.put("head", face, u, v, (0, 0, 0, 0), 1)
     beard = attrs.get("beard") or "none"
@@ -1276,7 +1324,7 @@ def shade_bun(canvas: SkinCanvas, colors: dict[str, Color], style: str) -> None:
             bun.add(cell)
             u, v = cell
             todo += [n for n in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)) if n in on and n not in bun]
-        base = shade(hair_c, FACE_SHADE.get(face, 1.0))
+        base = hair_shade(hair_c, FACE_SHADE.get(face, 1.0))
         for u, v in bun:
             # Row 0 continues over the edge onto the other face: not a rim there.
             rim = any(n not in bun for n in ((u + 1, v), (u - 1, v), (u, v + 1)) + (((u, v - 1),) if v else ()))
@@ -1285,7 +1333,7 @@ def shade_bun(canvas: SkinCanvas, colors: dict[str, Color], style: str) -> None:
             else:
                 # Lit from above: the inner cells nearest the crown are lightest.
                 k = 1.32 if (face == "top" or v <= 1) else 1.18
-            canvas.put("head", face, u, v, shade(base, k), 1)
+            canvas.put("head", face, u, v, hair_shade(base, k), 1)
 
 
 def apply_body_hair_masks(canvas: SkinCanvas, colors: dict[str, Color], attrs: Attributes,
@@ -1525,7 +1573,7 @@ def render_hair_overlay(canvas: SkinCanvas, colors: dict[str, Color], stencil, h
     # 번: 뒤통수 상단 4×3 밝은 덩어리. L1/실루엣은 그대로, L2 음영으로 묶음 표현.
     if style == "bun":
         back = canvas.layout.face("head", "back", 1)
-        bun_c = shade(hair_c, FACE_SHADE["back"] * 1.35)
+        bun_c = hair_shade(hair_c, FACE_SHADE["back"] * 1.35)
         for v in range(3):
             for u in range(2, 6):
                 canvas.put("head", "back", u, v, bun_c, 1)
@@ -1855,7 +1903,8 @@ def render(
                             hide_back_drape=hide_back_drape,
                             hide_body_back_hair=hide_body_back_hair,
                             allow_eye_fringe=attrs.get("hood") not in ("up", "down"))
-    apply_head_masks(canvas, colors, attrs, masks, style, hair_cells)
+    apply_head_masks(canvas, colors, attrs, masks, style, hair_cells,
+                     tones=RP.select_l1_tones(pack, seed) if pack else None)
     shade_bun(canvas, colors, style)
     apply_body_hair_masks(canvas, colors, attrs, masks, body_cells,
                           hide_body_back_hair or hide_back_drape or attrs.get("hood") == "up",

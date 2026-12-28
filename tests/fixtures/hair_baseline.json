@@ -1,5 +1,5 @@
 {
- "note": "hair style x length render hashes (2026-12-04): pixie/curly/ponytail/bun refined (ponytail/medium is the owner's drawing, unchanged); sha256 over every UV texel; regenerate only when a pixel change is intended",
+ "note": "hair style x length render hashes (2026-12-28): lit hair keeps its hue (render.hair_shade), short/pixie/bob/long_wavy/curly/bun masks fixed, ponytail and long_straight masks unchanged (colour only); sha256 over every UV texel; regenerate only when a pixel change is intended",
  "styles": [
   "short",
   "pixie",
@@ -28,52 +28,52 @@
  ],
  "renders": {
   "short": {
-   "short": "1ad9f7ea1caeb6686b00d48ffd25b325d056ea827caa1c6844216ff37cd677ec",
-   "medium": "72ac691a4071a183c70de3e692c1b7548d1f18c872fd85f8845ba0522d347586",
-   "long": "e4343578517b43fef3662ad6475f90e67bd5d77aa3ca4da2cc6d86b4b2b3554f",
-   "very_long": "5ccb5faf0d82d543521a74eebf88d6fccf3d19b68fb27c8e29b1e5b291d25e49"
+   "short": "7cd2007bafc916379d607438917e5564dcaa5d03897102eaa1cf1b5acfc7788f",
+   "medium": "a1c20ce4f40ffa1f6b51ac0f9774472f7284b8ce6e978e2c1019a4b0c6898765",
+   "long": "037065376762e716dc1531cbd01a13d04b268a5cc333a895a3f9bae08af94049",
+   "very_long": "08521da1f84c191cfde0310001068efbd0b053a88210545c7cc16b8d89e8dad4"
   },
   "pixie": {
-   "short": "b84f4f406c6ba0aecb58707dfa748205de8f58935708659f9cbf4de2d6dcb03f",
-   "medium": "a79ee3985c47ced9809baba1a0bb74d1316f1597aeb6dab10eac3931e1ec7c9c",
-   "long": "fa15876620be3f35c9310898219771a3178465e6b62b5ea87069d5070c634b4e",
-   "very_long": "b30f8015939d6454eb8606945e77ff7dd27ff30441999cb5d45cf562b201231e"
+   "short": "01e210705342bedb8f80548595187c73416609f0251337267bd14c05f0fb1804",
+   "medium": "5c77e42c979e357722499573014287ca5d98d57de16f91f6a2d2de688564aa0f",
+   "long": "0563023f059f95b2125accebdc74cb7765366b4dee202c11271fda983348e2b7",
+   "very_long": "9b813bf6c3aa2d4d6e090a879f997b4fbb0fcdf995b08fb37aa50b0a1f77cb93"
   },
   "bob": {
-   "short": "ae0b6bd3416f132114dd7fdf707257463fcd81e57fd87b13751912e924c14c7d",
-   "medium": "799233f17dd2e36851f49553d5c37255dd799e5d4b03ad60de86b5fcb7988a60",
-   "long": "5db3883e63ceefa80bdb635abf2e48a94bde02a840c149445c9e73e18ffb2160",
-   "very_long": "446a2b909f8f9ec48649ec95313e35a79d302e1cda6373d78fdda373eb0db6e1"
+   "short": "75c8305e93b4deae43c4101baea99808b944b64219682464bce77de01de49d5b",
+   "medium": "7a97059a1e5220b0a0e368474e4709621aec31e266778209a71a8793cf4444b7",
+   "long": "94962d93ed4fcc3b0958ed15053609146b2dfa8956cd5da827832fe4349095ce",
+   "very_long": "07c8e34797e20fde93a16e435d8f50647ac3a6b32c5c1bcf550a061132f8872b"
   },
   "long_straight": {
-   "short": "23a936c069046383280cbff303a4ca4efaddc5a47cadb6c419683f8c9de748f9",
-   "medium": "47e891a490bede897b41f755e0319e0ab5c3e701990e2d95c64d0a4322abe87c",
-   "long": "0142a7d08f069a88aa5b6e7663d54a0c2a2f70acc187ea670ce158586c8200fd",
-   "very_long": "17bf637eac69b46435c23d8d592db940484ccccea0ca1b8b2a149cc34e56c38b"
+   "short": "84f39e873920a3d96641ea4683398c73c28631173eae6af8b38f85250ce1aba8",
+   "medium": "fcd0f6ba8561e7ef3d71529f6a7bc7cac6f4c3049e0b1d6ce11184e0264d8e29",
+   "long": "c63799e15329f27765818de92fea232f6a3de5b3520a3cfb5d25784c34cf0ac4",
+   "very_long": "4d9b17804681966b08241459081b72b988c78b7141d29ce909778c88e2deb3cc"
   },
   "long_wavy": {
-   "short": "591473670f7cb164289de917009e895a532c4f8816e8272a3a2710a7649e733a",
-   "medium": "2fbbe34d21144131c63aff744e63aa2b569e3bfcc27b55c3de967e134c24d277",
-   "long": "89e4fb2452dcacd0d9e9996e577e8e10e1a66ecb1346116bee06eb1ff2102dbe",
-   "very_long": "b9a2cb4be37318b582430151cfb401de19186b076258ec4d41117d89307ce8e5"
+   "short": "823b6de78f00411703a4e7aab3a6f875bc97ac17860b5a0220c83cb4948be38f",
+   "medium": "a9d705f008ebe5705af969f87891f1746731c85f9ca37ea1b632a2bb86c11b0a",
+   "long": "6f0dcfd8e28c8938dc982f7a789b30411f6fa7039c1dd4816826076cb9f14894",
+   "very_long": "27f774e7d740a49ffe508dd8798f853f73475436496eb1e91cf38a792c29b6f3"
   },
   "curly": {
-   "short": "4f36b015d1560728421a5a4e57610304848612bc2a3785a5984fbee216af4b2f",
-   "medium": "61f433df59601787ec53fab03eb4f029385744480859601018f2ee43026c8bed",
-   "long": "8ad8444bde1dd5884f4fdf149f6fc2c8f0f351c66e6338f57b201fef0f5bf618",
-   "very_long": "18eb13206ce13570f65a86d59c428e737c907f8dc7fcd4106e8d092dfaed252c"
+   "short": "a3d93c2910d80e7f980148687ad0397d4798d60e076a9580bb199942eb5add17",
+   "medium": "239a79811d72b23686cbd9c88d539cc253b8d89f1b5b7a2b81fcbbe14a904a0d",
+   "long": "ea7b0f34d193034c6bf05312ac31d33b8417200be7ac51f434eb9a8316fd8bd2",
+   "very_long": "6de2280cdbb5b893948951e06c400d2734d4fd86a1c7e1999d0121bd0fce9040"
   },
   "ponytail": {
-   "short": "97464d7a05ba88495e3691ce4c59f87d1b375eab28a50eca8b090d42b55aa166",
-   "medium": "458d592623d2b5882ed57da4b533f2575546649dca3c0b7f342103e77df7b7bb",
-   "long": "fb0a9a109d7b960378c913b511ca34d7f186bc3b8c6faf76cad3f7ab7f596c9b",
-   "very_long": "37b125b5c6264dbb22b3401029c27ddfcf6254d2c1666cdcaad080859100bd0a"
+   "short": "ba4ba18e9d18e3e70af7075bdfbc5b4f4f460d8ccbfb5865c05ba375e3eb39e4",
+   "medium": "23c1b2b3d2722c8e82db8b6629bab3a28d0009a9a4e0edc2386dd917883320a8",
+   "long": "b7904513d52930ed410928d0855741bb4b827074445372b7cbeca9ad45366779",
+   "very_long": "ec41c6d44da3986f4b98e780949485609acf268ca0e290294a94c185f757e349"
   },
   "bun": {
-   "short": "fc2d7813e7a83aa619bf5ea81be948a23957da6e0b10640a3a2831367e064444",
-   "medium": "f10bf9aeb79c0a9bab412fed7be5b7be6b5d3b17c5bc18a10fef8ea156b95063",
-   "long": "6536602201a5257589ca75c9b3e9662412ef1235980bad8ce9af47422130d2fc",
-   "very_long": "52ef23b1f601e45677d73d991ddf79b80eef64cf04082b4cf6a0be9a8cf02045"
+   "short": "a14350359faa56d988eb91fa1a80f7ce957cd7ec4ad81994687a326f03ac281c",
+   "medium": "e65f08b3a0c673aa88ad55724f0ae993894c6ecab0d69860e105d4a0dd91f385",
+   "long": "c16c492fdc75a408df3fa3a0e8a55cd7e0f464b20147c56389ad96d62af906a2",
+   "very_long": "051dc3b18feab08f9025a260f111627d1facf66e904a1f64d4c73f43da10697a"
   }
  }
 }

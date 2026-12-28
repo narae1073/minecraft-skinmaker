@@ -57,11 +57,13 @@ from skinmaker import hairstencil as HS
 # used to take the shirt colour, so every hash moved.
 # Re-pinned 2026-12-03: the tee gained a crew neckline and hem (garments.py);
 # only body L1 pixels changed, hair/head/legs are identical.
+# Re-pinned 2026-12-28: lit hair keeps its hue (render.hair_shade); only hair
+# colours changed, no texel appeared or disappeared.
 NOISE_OFF_GOLDEN = {
-    "short": "50c7b2efd70db224",
-    "medium": "60b866cf62541be4",
-    "long": "7e784216e238c111",
-    "very_long": "2a487be3593b0d7b",
+    "short": "3efbe10660a33de6",
+    "medium": "3fd8c626074f4af8",
+    "long": "b28e3f39aa53845d",
+    "very_long": "825920a067cc3a23",
 }
 
 
@@ -1656,3 +1658,31 @@ def test_sunglasses_are_drawn_on_l2_and_leave_the_l1_eyes_alone():
                       mask_override={"eyewear.sunglasses": m})
     assert masked.get("head", "front", 2, 5, 1) == plain.get("head", "front", 2, 5, 1)
     assert masked.get("head", "right", 7, 5, 1)[3] == 255
+
+
+def _saturation(c) -> float:
+    return (max(c[:3]) - min(c[:3])) / max(1, max(c[:3]))
+
+
+@pytest.mark.parametrize("hair_hex", ["#5b3a26", "#33261d", "#a03a2a", "#d9b36c"])
+def test_lit_hair_keeps_its_hue(hair_hex):
+    """``shade`` lightens by mixing in white: on dark hair the crown and the bun came
+    out grey (owner report 2026-12-28)."""
+    hair = rgba(hair_hex)
+    for factor in (1.05, R.FACE_SHADE["top"], 1.32):
+        lit = R.hair_shade(hair, factor)
+        assert R._luma(lit) > R._luma(hair)
+        assert R._luma(lit) <= R._luma(shade(hair, factor)) + 1.0
+        assert abs(_saturation(lit) - _saturation(hair)) < 0.08, (hair_hex, factor, lit)
+
+
+def test_the_darkest_strand_is_not_black():
+    """The tone deltas are absolute, so brown hair used to end in a near-black band."""
+    from skinmaker import reference_pack as RP
+
+    hair = rgba("#5b3a26")
+    for tones in RP.load_pack()["hair_l1_tones"]:
+        for face in ("right", "back"):
+            flat = R._luma(R.hair_shade(hair, R.FACE_SHADE[face]))
+            darkest = min(R._luma(R._hair_tone(hair, face, u, v, tones)) for u in range(8) for v in range(8))
+            assert darkest >= flat * R.HAIR_TONE_FLOOR - 1.0

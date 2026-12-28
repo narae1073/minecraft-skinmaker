@@ -1,8 +1,8 @@
 {
  "approved": true,
- "approved_by": "editor",
- "approved_at": "2026-12-04",
+ "approved_by": "owner request (photo hair fix)",
+ "approved_at": "2026-12-28",
  "policy": "attribute-masks-2026-11-02",
- "sha256": "8a12feeaeebe07d7e8af215f96c99c60d4f0dfd690055a61d940d99662ac18b5",
+ "sha256": "daa90dba45230b4cee00b8535ec30947f261caf1619836ad6942ef641ba718e4",
  "artifact": "assets/attribute_masks.json"
 }
