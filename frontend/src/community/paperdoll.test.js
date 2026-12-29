@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEXTURE, blank, layout } from './compose';
-import { paperDoll, patternNet } from './paperdoll';
+import { paperDoll } from './paperdoll';
 
 const at = (d, x, y) => [...d.data.subarray((y * d.width + x) * 4, (y * d.width + x) * 4 + 4)];
 const set = (img, x, y, c) => img.set(c, (y * TEXTURE + x) * 4);
@@ -40,25 +40,5 @@ describe('paperDoll', () => {
     const [x, y] = layout()['head/1'].faces.front;
     set(img, x, y, BLUE);
     expect(at(paperDoll(img), 5, 1)).toEqual(BLUE);
-  });
-});
-
-describe('patternNet', () => {
-  it('unfolds the torso and one sleeve for a top', () => {
-    const img = blank();
-    const [bx, by] = layout()['body/0'].faces.front;
-    const [ax, ay] = layout()['r_arm/1'].faces.front;
-    set(img, bx, by, RED);
-    set(img, ax, ay, BLUE);
-    const net = patternNet(img, 'top');
-    expect([net.width, net.height]).toEqual([40, 16]);
-    expect(at(net, 4, 4)).toEqual(RED);
-    expect(at(net, 24 + 4, 4)).toEqual(BLUE);
-    expect(net.faces).toHaveLength(12);
-  });
-
-  it('uses the head for hair and one leg for shoes', () => {
-    expect(patternNet(blank(), 'hair').width).toBe(32);
-    expect(patternNet(blank(), 'shoes').width).toBe(16);
   });
 });

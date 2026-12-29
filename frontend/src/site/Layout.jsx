@@ -32,9 +32,9 @@ export default function Layout() {
           <NavLink to="/" end>의상</NavLink>
           <NavLink to="/outfits">코디</NavLink>
           <NavLink to="/dress">입혀보기</NavLink>
+          <a href="/photo">사진으로 만들기</a>
         </nav>
         <div className="topbar-actions">
-          <a className="photo-link" href="/photo">사진으로 만들기</a>
           <Link className="btn btn-primary" to="/create">의상 만들기</Link>
           <LoginButton />
         </div>
@@ -43,7 +43,6 @@ export default function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <a className="footer-photo" href="/photo">사진으로 만들기</a>
         <a href="/privacy">개인정보처리방침</a>
         <LangToggle />
       </footer>

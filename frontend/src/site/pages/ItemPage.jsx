@@ -13,22 +13,6 @@ import Viewer from '../components/Viewer';
 import { NotFoundBody } from './NotFound';
 import useTitle from '../components/useTitle';
 
-// The bare texture on the mat: only the texels this item paints.
-function PatternSheet({ item }) {
-  return (
-    <section className="sheet" aria-labelledby="sheet-title">
-      <div className="sheet-mat mat">
-        <img src={item.png_url} alt={`${item.name} 옷본`} draggable="false" />
-      </div>
-      <div className="sheet-copy">
-        <h2 id="sheet-title">옷본</h2>
-        <p>마인크래프트 스킨은 몸을 펼친 64×64 도안이에요. 이 의상이 칠한 칸만 보여요.</p>
-        <Link className="btn" to={`/create?category=${item.category}`}>{`${CATEGORIES[item.category].label} 직접 그리기`}</Link>
-      </div>
-    </section>
-  );
-}
-
 // Other items of the category; the page stands without them if they fail to load.
 function MoreLikeThis({ item }) {
   const [list, setList] = useState([]);
@@ -105,7 +89,7 @@ export default function ItemPage() {
   return (
     <>
       <article className="detail">
-        <Viewer skinUrl={item.skin_url} model={item.model} dye={cat.dye} label={`${item.name} 의상을 입은 캐릭터`} />
+        <Viewer skinUrl={item.skin_url} model={item.model} label={`${item.name} 의상을 입은 캐릭터`} />
         <div className="detail-info">
           <Link className="kind-link" to={`/?category=${item.category}`}>{cat.label}</Link>
           <h1 data-i18n-skip="">{item.name}</h1>
@@ -125,6 +109,10 @@ export default function ItemPage() {
             <Link className="btn" to={`/dress?item=${item.id}`}>입혀보기</Link>
           </div>
           <p className="quiet-note">{`PNG는 이 의상을 기본 ${item.model === 'slim' ? 'B' : 'A'} 캐릭터에 입힌 스킨이에요.`}</p>
+          <div className="flat">
+            <h2>펼친 그림</h2>
+            <img src={item.png_url} alt={`${item.name} 펼친 그림`} draggable="false" />
+          </div>
           <div className="detail-owner">
             {item.mine ? (
               <>
@@ -140,7 +128,6 @@ export default function ItemPage() {
           </div>
         </div>
       </article>
-      <PatternSheet item={item} />
       <MoreLikeThis item={item} />
     </>
   );

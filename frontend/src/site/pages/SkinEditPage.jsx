@@ -169,7 +169,7 @@ export default function SkinEditPage() {
   if (!scene) return <p className="page-loading">스킨을 불러오는 중...</p>;
 
   return (
-    <div className="editor skin-editor" style={{ '--dye': '#8b8b8b' }}>
+    <div className="editor skin-editor">
       <div className="editor-bar">
         <div className="editor-title">
           <h1>사진으로 만든 스킨</h1>

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get } from '../api';
-import { CATEGORIES, CATEGORY_LIST, SORTS, outfitDye } from '../categories';
+import { CATEGORIES, CATEGORY_LIST, SORTS } from '../categories';
 import Card, { Figure } from '../components/Card';
 import FittingRoom from '../components/FittingRoom';
 import useTitle from '../components/useTitle';
 
 const COPY = {
-  items: { title: '모두가 그린 의상', lead: '마음에 드는 의상에 하트를 누르고, PNG로 받아 바로 입어 보세요.',
+  items: { title: '의상',
     empty: '아직 올라온 의상이 없어요. 첫 의상을 그려 보세요.' },
-  outfits: { title: '맞춰 입은 코디', lead: '여러 의상을 한 캐릭터에 입힌 조합이에요.',
+  outfits: { title: '코디',
     empty: '아직 올라온 코디가 없어요. 입혀보기에서 의상을 골라 첫 코디를 올려 보세요.' },
 };
 
@@ -49,8 +49,7 @@ function StartPanel() {
         <div className="start-quick">
           <span>기본 옷에서 바로 그리기</span>
           {QUICK.map((id) => (
-            <Link key={id} className="chip" style={{ '--dye': CATEGORIES[id].dye }} to={`/create?category=${id}`}>
-              <span className="swatch" aria-hidden="true" />
+            <Link key={id} className="chip" to={`/create?category=${id}`}>
               {CATEGORIES[id].label}
             </Link>
           ))}
@@ -60,32 +59,36 @@ function StartPanel() {
   );
 }
 
-// A few looks standing in line, between the fitting room and the outfits.
-function LooksLine() {
+// The first screen: dress a character, with a few looks beside it.
+function Front() {
   const [looks, setLooks] = useState([]);
   useEffect(() => {
     let live = true;
     get('/api/v1/outfits?sort=popular&limit=6').then((d) => live && setLooks(d.outfits)).catch(() => {});
     return () => { live = false; };
   }, []);
-  if (!looks.length) return null;
   return (
-    <section className="looks-line" aria-labelledby="looks-title">
-      <div className="section-head">
-        <h2 id="looks-title">맞춰 입은 코디</h2>
-        <Link to="/outfits">코디 전체 보기</Link>
-      </div>
-      <ul>
-        {looks.map((t) => (
-          <li key={t.id}>
-            <Link to={`/outfits/${t.id}`}>
-              <Figure src={t.thumb_url} dye={outfitDye(t.slots)} alt="" cut="line" />
-              <span data-i18n-skip="">{t.name}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className={`front${looks.length ? '' : ' front-alone'}`}>
+      <FittingRoom />
+      {looks.length > 0 && (
+        <section className="front-looks" aria-labelledby="looks-title">
+          <div className="section-head">
+            <h2 id="looks-title">코디</h2>
+            <Link to="/outfits">더 보기</Link>
+          </div>
+          <ul>
+            {looks.map((t) => (
+              <li key={t.id}>
+                <Link to={`/outfits/${t.id}`}>
+                  <Figure src={t.thumb_url} alt="" />
+                  <span data-i18n-skip="">{t.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -126,12 +129,10 @@ export default function Gallery({ kind }) {
 
   return (
     <>
-      {front && <FittingRoom />}
-      {front && <LooksLine />}
+      {front && <Front />}
       <section className="gallery" aria-labelledby="gallery-title">
         <div className="gallery-head">
           <Title id="gallery-title">{copy.title}</Title>
-          <p className="lead">{copy.lead}</p>
         </div>
         <div className="filters">
           {kind === 'items' && (
@@ -144,11 +145,9 @@ export default function Gallery({ kind }) {
                   key={id}
                   type="button"
                   className="chip"
-                  style={{ '--dye': CATEGORIES[id].dye }}
                   aria-pressed={category === id}
                   onClick={() => setParam('category', id)}
                 >
-                  <span className="swatch" aria-hidden="true" />
                   {CATEGORIES[id].label}
                 </button>
               ))}

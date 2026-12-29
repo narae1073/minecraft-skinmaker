@@ -78,7 +78,7 @@ export default function AdminPage() {
           {(reports || []).map((r) => (
             <li key={`${r.type}-${r.id}`} className="report-row">
               <Link to={`/${PATH[r.type]}/${r.id}`} className="report-thumb" aria-label={`${r.name} 보기`}>
-                <Figure src={`/api/v1/${PATH[r.type]}/${r.id}/thumb`} dye="#8b8b8b" alt="" />
+                <Figure src={`/api/v1/${PATH[r.type]}/${r.id}/thumb`} alt="" />
               </Link>
               <div className="report-body">
                 <p className="report-title">

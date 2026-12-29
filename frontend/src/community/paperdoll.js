@@ -1,6 +1,5 @@
-// Flat drawings of a skin for the gallery page: the front of the character as a
-// paper doll (cut out with a white border), and the unfolded net of one part,
-// which is what a skin file really is: a sewing pattern.
+// The front of a dressed skin as a flat paper doll with a white border, for the
+// first page.
 //
 // Images are RGBA arrays like in compose.js; a drawing is {width, height, data}.
 import { TEXTURE, layout } from './compose';
@@ -44,30 +43,4 @@ export function paperDoll(skin, model = 'classic') {
   }
   for (const i of border) out.data.set([255, 255, 255, 255], i);
   return out;
-}
-
-// Which parts of the texture each kind of item is cut from.
-const NETS = { hair: ['head'], hat: ['head'], top: ['body', 'r_arm'], bottom: ['r_leg'], shoes: ['r_leg'] };
-
-// An item's own texels on the unfolded net of its parts, the outer layer over the
-// inner one. ``faces`` are the pattern's cut lines: [x, y, w, h] in texels.
-export function patternNet(image, category, model = 'classic') {
-  const parts = layout(model);
-  const names = NETS[category] || ['head'];
-  const width = names.reduce((sum, n) => sum + parts[`${n}/0`].region[2], 0);
-  const out = drawing(width, 16);
-  const faces = [];
-  let ox = 0;
-  for (const name of names) {
-    const [rx, ry, rw] = parts[`${name}/0`].region;
-    for (const layer of [0, 1]) {
-      const [lx, ly] = parts[`${name}/${layer}`].region;
-      for (const [x, y, w, h] of Object.values(parts[`${name}/${layer}`].faces)) {
-        if (layer === 0) faces.push([x - rx + ox, y - ry, w, h]);
-        for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) put(out, x - lx + ox + u, y - ly + v, image, x + u, y + v);
-      }
-    }
-    ox += rw;
-  }
-  return { ...out, faces };
 }
