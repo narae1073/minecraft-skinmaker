@@ -39,7 +39,7 @@ export default function HeartButton({ kind, target, onChange, size = 'small' }) 
       onClick={toggle}
     >
       <HeartIcon filled={on} />
-      <span>{target.heart_count}</span>
+      {(size === 'large' || target.heart_count > 0) && <span>{target.heart_count}</span>}
     </button>
   );
 }

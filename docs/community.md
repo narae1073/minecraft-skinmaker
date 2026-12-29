@@ -70,8 +70,9 @@ pytest checks the file against Python. Change both, regenerate, commit.
 - `/admin` (admins only, `SKINMAKER_ADMIN_EMAILS`): reported items and looks with
   their reasons, hide / show again (clears the reports), ban the author, lift
   bans. On anyone else's item or look page an admin also gets "관리: 숨기기".
-- `/` opens on the fitting room (a paper doll dressed in posted items; its button
-  goes to `/dress?base=<id>&wear=<id>,<id>`), then a line of looks, then the items.
+- `/` opens on the fitting room (a character dressed in posted items, one row per
+  part; its button goes to `/dress?base=<id>&wear=<id>,<id>`) with six looks beside
+  it, then the items.
   A link with `?category=` skips both and lands on the list.
 - `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
   "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
@@ -107,10 +108,9 @@ pytest checks the file against Python. Change both, regenerate, commit.
     `POST/PUT /api/v1/items` with the drawing trimmed to used texels.
   - Pure logic (mirror map, fill, lines, history, 3D hit to texel, scene) lives
     in `pixels.js` / `scene.js` with vitest coverage.
-- Cards are cloth swatches in the category's dye colour (`categories.js`), framed
-  to the part the category is about; the thumbnail strip is front | gap | back
-  and hovering or focusing a card shows the back. An item page also shows its bare
-  texture (옷본) and other items of the category.
+- Cards are framed to the part their category is about; the thumbnail strip is
+  front | gap | back and hovering or focusing a card shows the back. An item page
+  also shows its flat drawing (펼친 그림) and other items of the category.
 - The photo converter is the old page, unchanged, on `/photo` (its own entry,
   `photoMain.jsx`). Its '스킨 에디터' button was removed: the mask editor is a
   developer tool now; `/edit/{id}` still works.

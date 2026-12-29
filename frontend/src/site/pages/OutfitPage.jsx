@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { i18n } from '../../i18n/index.js';
 import { api, download, get } from '../api';
-import { CATEGORIES, outfitDye } from '../categories';
+import { CATEGORIES } from '../categories';
 import { Figure } from '../components/Card';
 import HeartButton from '../components/HeartButton';
 import { DownloadIcon } from '../components/Icons';
@@ -60,7 +60,7 @@ export default function OutfitPage() {
 
   return (
     <article className="detail">
-      <Viewer skinUrl={outfit.skin_url} model={outfit.model} dye={outfitDye(outfit.slots)}
+      <Viewer skinUrl={outfit.skin_url} model={outfit.model}
         label={`${outfit.name} 코디를 입은 캐릭터`} />
       <div className="detail-info">
         <Link className="kind-link" to="/outfits">코디</Link>
@@ -85,7 +85,7 @@ export default function OutfitPage() {
           {outfit.items.map((it) => (
             <li key={it.id}>
               <Link to={`/items/${it.id}`}>
-                <Figure src={it.thumb_url} dye={CATEGORIES[it.category].dye} alt="" cut={it.category} />
+                <Figure src={it.thumb_url} alt="" cut={it.category} />
                 <span className="worn-name" data-i18n-skip="">{it.name}</span>
                 <span className="worn-cat">{CATEGORIES[it.category].label}</span>
               </Link>

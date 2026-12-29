@@ -48,7 +48,7 @@ function Chooser({ category, wornIds, onPick, onClose }) {
 
   const cat = CATEGORIES[category];
   return (
-    <section className="chooser" aria-labelledby="chooser-title" style={{ '--dye': cat.dye }}>
+    <section className="chooser" aria-labelledby="chooser-title">
       <div className="chooser-head">
         <h2 id="chooser-title">{`${cat.label} 고르기`}</h2>
         <button type="button" className="btn-text" onClick={onClose}>닫기</button>
@@ -69,7 +69,7 @@ function Chooser({ category, wornIds, onPick, onClose }) {
         {state.list.map((it) => (
           <li key={it.id}>
             <button type="button" className="choice-btn" aria-pressed={wornIds.has(it.id)} onClick={() => onPick(it)}>
-              <Figure src={it.thumb_url} dye={cat.dye} alt="" cut={category} />
+              <Figure src={it.thumb_url} alt="" cut={category} />
               <span className="choice-name" data-i18n-skip="">{it.name}</span>
               <span className="choice-owner" data-i18n-skip="">{it.owner.name}</span>
             </button>
@@ -272,8 +272,8 @@ export default function DressPage() {
             const cat = CATEGORIES[c];
             const items = c === 'accessory' ? w.slots.accessory || [] : w.slots[c] ? [w.slots[c]] : [];
             return (
-              <li key={c} className="slot" style={{ '--dye': cat.dye }}>
-                <span className="slot-label"><span className="swatch" aria-hidden="true" />{cat.label}</span>
+              <li key={c} className="slot">
+                <span className="slot-label">{cat.label}</span>
                 <div className="slot-items">
                   {items.length === 0 && <span className="slot-empty">{c === 'hat' || c === 'accessory' || c === 'onepiece' ? '없음' : '기본 옷'}</span>}
                   {items.map((it) => (

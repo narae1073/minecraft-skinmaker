@@ -1,24 +1,15 @@
-// Item categories, in the order the gallery lists them. Each wears the colour of
-// a Minecraft dye: it tints the floor the character stands on, so a category
-// reads at a glance across the whole site.
+// Item categories, in the order the gallery lists them.
 export const CATEGORY_LIST = ['hair', 'hat', 'top', 'bottom', 'onepiece', 'shoes', 'accessory'];
 
 export const CATEGORIES = {
-  hair: { label: '헤어', dye: '#835432' },
-  hat: { label: '모자', dye: '#b02e26' },
-  top: { label: '상의', dye: '#3ab3da' },
-  bottom: { label: '하의', dye: '#3c44aa' },
-  onepiece: { label: '원피스', dye: '#c74ebd' },
-  shoes: { label: '신발', dye: '#474f52' },
-  accessory: { label: '액세서리', dye: '#fed83d' },
+  hair: { label: '헤어' },
+  hat: { label: '모자' },
+  top: { label: '상의' },
+  bottom: { label: '하의' },
+  onepiece: { label: '원피스' },
+  shoes: { label: '신발' },
+  accessory: { label: '액세서리' },
 };
-
-// The colour of a look (코디): its top or one-piece, else the first item it wears.
-export function outfitDye(slots = {}) {
-  const key = ['onepiece', 'top', 'bottom', 'hair', 'hat', 'shoes', 'accessory']
-    .find((k) => slots[k] && (!Array.isArray(slots[k]) || slots[k].length));
-  return key ? CATEGORIES[key].dye : '#8b8b8b';
-}
 
 export const SORTS = [
   { id: 'popular', label: '인기' },

@@ -20,9 +20,9 @@ class ViewerBoundary extends Component {
 }
 
 // One 3D character per page (WebGL contexts are scarce).
-export default function Viewer({ skinUrl, model, dye, label }) {
+export default function Viewer({ skinUrl, model, label }) {
   return (
-    <div className="stage" style={{ '--dye': dye }} role="img" aria-label={label}>
+    <div className="stage" role="img" aria-label={label}>
       <ViewerBoundary key={skinUrl}>
         <Suspense fallback={<div className="stage-loading">3D 불러오는 중...</div>}>
           <Skin3DViewer skinUrl={skinUrl} model={model} className="stage-canvas" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filenameFrom, loginHref } from './api';
-import { CATEGORIES, CATEGORY_LIST, outfitDye } from './categories';
+import { CATEGORIES, CATEGORY_LIST } from './categories';
 import { CATEGORIES as COMPOSE_CATEGORIES } from '../community/compose';
 import { WEB_DICT, WEB_PATTERNS } from '../i18n/en';
 import { createI18n } from '../i18n/engine';
@@ -17,11 +17,9 @@ describe('site helpers', () => {
     expect(loginHref('/items/abc?x=1')).toBe('/api/v1/auth/google/start?next=%2Fitems%2Fabc%3Fx%3D1');
   });
 
-  it('knows every category the server stacks, each with a dye', () => {
+  it('knows every category the server stacks, each with a label', () => {
     expect([...CATEGORY_LIST].sort()).toEqual([...COMPOSE_CATEGORIES].sort());
-    for (const id of CATEGORY_LIST) expect(CATEGORIES[id].dye).toMatch(/^#[0-9a-f]{6}$/);
-    expect(outfitDye({ top: 'x', hat: 'y' })).toBe(CATEGORIES.top.dye);
-    expect(outfitDye({ accessory: [] , hat: 'y' })).toBe(CATEGORIES.hat.dye);
+    for (const id of CATEGORY_LIST) expect(CATEGORIES[id].label).toBeTruthy();
   });
 
   it('never translates the name inside a sentence that carries one', () => {

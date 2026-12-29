@@ -210,12 +210,11 @@ export default function EditorPage() {
   }
   if (!scene || authLoading) return <p className="page-loading">에디터를 준비하는 중...</p>;
 
-  const cat = CATEGORIES[meta.category];
   const bgValue = meta.lookId || meta.baseId;
   const label = `${meta.name || '새 의상'} 편집 화면`;
 
   return (
-    <div className="editor" style={{ '--dye': cat.dye }}>
+    <div className="editor">
       <h1 className="sr-only">{editing ? '의상 수정' : '의상 만들기'}</h1>
       <div className="editor-bar">
         <label className="field field-name">
