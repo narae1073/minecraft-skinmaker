@@ -69,7 +69,7 @@ function Chooser({ category, wornIds, onPick, onClose }) {
         {state.list.map((it) => (
           <li key={it.id}>
             <button type="button" className="choice-btn" aria-pressed={wornIds.has(it.id)} onClick={() => onPick(it)}>
-              <Figure src={it.thumb_url} dye={cat.dye} alt="" />
+              <Figure src={it.thumb_url} dye={cat.dye} alt="" cut={category} />
               <span className="choice-name" data-i18n-skip="">{it.name}</span>
               <span className="choice-owner" data-i18n-skip="">{it.owner.name}</span>
             </button>
@@ -113,10 +113,18 @@ export default function DressPage() {
         let look = null;
         const lookId = params.get('outfit');
         const itemId = params.get('item');
+        // The fitting room on the first page hands over a base and several items.
+        const wearIds = (params.get('wear') || '').split(',').filter(Boolean).slice(0, SLOT_ORDER.length);
         if (lookId) {
           const data = await get(`/api/v1/outfits/${lookId}`);
           look = data.outfit;
           start = fromLook(look);
+        }
+        if (wearIds.length) {
+          const got = await Promise.all(wearIds.map((id) => get(`/api/v1/items/${id}`).then((d) => d.item).catch(() => null)));
+          const from = params.get('base');
+          start = emptyWardrobe(all.some((b) => b.id === from) ? from : 'a');
+          for (const item of got) if (item) start = wear(start, item);
         }
         if (itemId) {
           const { item } = await get(`/api/v1/items/${itemId}`);
@@ -133,7 +141,7 @@ export default function DressPage() {
         } else if (start.lookName) {
           setName(start.lookName);
         }
-        if (lookId || itemId) setParams({}, { replace: true });
+        if (lookId || itemId || wearIds.length) setParams({}, { replace: true });
       } catch (e) {
         if (live) setFailure(e.message);
       }

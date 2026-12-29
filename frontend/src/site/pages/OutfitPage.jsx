@@ -63,7 +63,7 @@ export default function OutfitPage() {
       <Viewer skinUrl={outfit.skin_url} model={outfit.model} dye={outfitDye(outfit.slots)}
         label={`${outfit.name} 코디를 입은 캐릭터`} />
       <div className="detail-info">
-        <span className="card-tag" style={{ '--dye': outfitDye(outfit.slots) }}>코디</span>
+        <Link className="kind-link" to="/outfits">코디</Link>
         <h1 data-i18n-skip="">{outfit.name}</h1>
         <p className="byline" data-i18n-skip="">{outfit.owner.name}</p>
         {outfit.hidden && <p className="warn-note">{outfit.mine ? '신고가 쌓여 지금은 나와 관리자에게만 보여요.' : '숨겨진 코디예요. 올린 사람과 관리자에게만 보여요.'}</p>}
@@ -85,7 +85,7 @@ export default function OutfitPage() {
           {outfit.items.map((it) => (
             <li key={it.id}>
               <Link to={`/items/${it.id}`}>
-                <Figure src={it.thumb_url} dye={CATEGORIES[it.category].dye} alt="" />
+                <Figure src={it.thumb_url} dye={CATEGORIES[it.category].dye} alt="" cut={it.category} />
                 <span className="worn-name" data-i18n-skip="">{it.name}</span>
                 <span className="worn-cat">{CATEGORIES[it.category].label}</span>
               </Link>

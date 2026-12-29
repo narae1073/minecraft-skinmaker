@@ -70,6 +70,9 @@ pytest checks the file against Python. Change both, regenerate, commit.
 - `/admin` (admins only, `SKINMAKER_ADMIN_EMAILS`): reported items and looks with
   their reasons, hide / show again (clears the reports), ban the author, lift
   bans. On anyone else's item or look page an admin also gets "관리: 숨기기".
+- `/` opens on the fitting room (a paper doll dressed in posted items; its button
+  goes to `/dress?base=<id>&wear=<id>,<id>`), then a line of looks, then the items.
+  A link with `?category=` skips both and lands on the list.
 - `/` and `/outfits` galleries (category chips, sort popular / downloads / new,
   "더 보기" paging), `/items/:id`, `/outfits/:id` (one 3D view per page), `/me`
   (my items and looks, hearted ones, nickname, sign out, delete account).
@@ -77,7 +80,8 @@ pytest checks the file against Python. Change both, regenerate, commit.
   category (accessories up to 3; a one-piece and a top/bottom exclude each
   other); empty parts wear the base's defaults. Composed in the browser with
   `compose.js`, shown in the 3D viewer (`PaintViewer paintable={false}`).
-  `?item=<id>` puts an item on (the item page's "입혀보기"), `?outfit=<id>` opens
+  `?item=<id>` puts an item on (the item page's "입혀보기"),
+  `?wear=<ids>&base=<id>` starts over with those items (the fitting room), `?outfit=<id>` opens
   a look. The wardrobe is kept in localStorage (`skinmaker.dress`), so it
   survives the item pages and the sign-in redirect.
   - "스킨 PNG 받기": an opened look that is unchanged downloads through
@@ -103,9 +107,10 @@ pytest checks the file against Python. Change both, regenerate, commit.
     `POST/PUT /api/v1/items` with the drawing trimmed to used texels.
   - Pure logic (mirror map, fill, lines, history, 3D hit to texel, scene) lives
     in `pixels.js` / `scene.js` with vitest coverage.
-- Cards are characters on a floor tinted by the category's dye colour
-  (`categories.js`); the thumbnail strip is front | gap | back and hovering or
-  focusing a card shifts it to show the back.
+- Cards are cloth swatches in the category's dye colour (`categories.js`), framed
+  to the part the category is about; the thumbnail strip is front | gap | back
+  and hovering or focusing a card shows the back. An item page also shows its bare
+  texture (옷본) and other items of the category.
 - The photo converter is the old page, unchanged, on `/photo` (its own entry,
   `photoMain.jsx`). Its '스킨 에디터' button was removed: the mask editor is a
   developer tool now; `/edit/{id}` still works.
