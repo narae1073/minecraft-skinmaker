@@ -27,8 +27,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Gallery kind="items" />} />
-        <Route path="outfits" element={<Gallery kind="outfits" />} />
+        <Route index element={<Gallery key="items" kind="items" />} />
+        <Route path="outfits" element={<Gallery key="outfits" kind="outfits" />} />
         <Route path="items/:id" element={<ItemPage />} />
         <Route path="outfits/:id" element={<OutfitPage />} />
         <Route path="me" element={<MyPage />} />
